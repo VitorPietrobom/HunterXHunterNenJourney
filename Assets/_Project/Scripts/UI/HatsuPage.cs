@@ -164,6 +164,18 @@ namespace HunterAwakening
             if (GUILayout.Button("Open the Hatsu folder", GUILayout.Height(26)))
                 Application.OpenURL("file:///" + HatsuLibrary.HatsuFolder.Replace('\\', '/'));
             GUILayout.EndHorizontal();
+
+            // Examples to load, learn from or remix.
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("<size=12>Examples:</size>", HudGui.Small, GUILayout.Width(120));
+            foreach (var example in HatsuExamples.All)
+                if (GUILayout.Button(new GUIContent(example.title.Split('(')[0].Trim(), example.blurb), GUILayout.Height(24)))
+                {
+                    draft = example.source;
+                    GUIUtility.keyboardControl = 0;
+                    status = $"Loaded the example <b>{example.title}</b> — {example.blurb} Check it, then Save & use (your own script is still saved until you do).";
+                }
+            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
 
             GUILayout.EndHorizontal();

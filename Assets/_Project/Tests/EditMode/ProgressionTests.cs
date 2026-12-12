@@ -282,6 +282,16 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void HatsuExamples_AllValidate()
+        {
+            foreach (var example in HatsuExamples.All)
+            {
+                Assert.IsTrue(HatsuRuntime.Validate(example.source, out var meta, out var error), $"{example.title}: {error}");
+                Assert.IsTrue(meta.type.HasValue, $"{example.title} declares its type");
+            }
+        }
+
+        [Test]
         public void SaveSlots_KeepTheOldSaveInSlotOne()
         {
             Assert.AreEqual("hunter_awakening_save.json", SaveService.FileFor(1), "saves from before slots stay in slot 1");
