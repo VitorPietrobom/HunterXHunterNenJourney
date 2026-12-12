@@ -38,6 +38,48 @@ namespace HunterAwakening
             }
         }
 
+        static GUIStyle gutter;
+        string numbersFor;
+        string numbers;
+
+        /// <summary>The line-number gutter: the code font and padding, dim, right-aligned, no box.</summary>
+        static GUIStyle Gutter
+        {
+            get
+            {
+                if (gutter != null) return gutter;
+                gutter = new GUIStyle(MonoArea) { alignment = TextAnchor.UpperRight };
+                gutter.normal.background = gutter.focused.background = gutter.hover.background = null;
+                gutter.normal.textColor = new Color(0.45f, 0.5f, 0.55f);
+                return gutter;
+            }
+        }
+
+        string LineNumbers(string text)
+        {
+            if (text == numbersFor) return numbers;
+            int lines = 1;
+            foreach (char c in text) if (c == '\n') lines++;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 1; i <= lines; i++) sb.Append(i).Append('\n');
+            numbersFor = text;
+            return numbers = sb.ToString().TrimEnd();
+        }
+
+        /// <summary>
+        /// MoonSharp reports positions like "hatsu:(12,4-10): ..."; quote that line of the draft so the problem is visible
+        /// without counting lines.
+        /// </summary>
+        public static string WithLine(string error, string source)
+        {
+            if (string.IsNullOrEmpty(error) || string.IsNullOrEmpty(source)) return error;
+            var m = System.Text.RegularExpressions.Regex.Match(error, @"\((\d+),");
+            if (!m.Success || !int.TryParse(m.Groups[1].Value, out int line)) return error;
+            var lines = source.Replace("\r\n", "\n").Split('\n');
+            if (line < 1 || line > lines.Length) return error;
+            return $"{error}\n<color=#9aa4b2>line {line}:</color> {lines[line - 1].Trim()}";
+        }
+
         string draft;
         string status;
         Vector2 codeScroll, refScroll;
@@ -91,7 +133,11 @@ namespace HunterAwakening
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.ExpandHeight(true));
             GUILayout.Label("Code (Lua) — it's yours: change the numbers, the targets, the whole idea.", HudGui.Section);
             codeScroll = GUILayout.BeginScrollView(codeScroll, GUILayout.ExpandHeight(true));
+            GUILayout.BeginHorizontal();
+            // Line numbers in a gutter with the editor's own font and padding, so they line up with the code.
+            GUILayout.Label(LineNumbers(draft ?? ""), Gutter, GUILayout.Width(34), GUILayout.ExpandHeight(true));
             draft = GUILayout.TextArea(draft ?? "", MonoArea, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            GUILayout.EndHorizontal();
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(status)) GUILayout.Label($"<size=12>{status}</size>", HudGui.Wrap);
             if (HatsuRuntime.Output.Count > 0)
@@ -110,7 +156,7 @@ namespace HunterAwakening
             if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
                     ? $"<color=#66dd77>Looks good:</color> {meta.name} — {meta.Summary()}"
-                    : $"<color=#ff7766>Problem:</color> {error}";
+                    : $"<color=#ff7766>Problem:</color> {WithLine(error, draft)}";
             if (GUILayout.Button("Save & use", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30)))
             {
                 if (HatsuRuntime.Validate(draft, out var meta, out var error))
@@ -126,7 +172,7 @@ namespace HunterAwakening
                     session.Save();
                     status = $"<color=#66dd77>Saved.</color> {meta.name} is ready.";
                 }
-                else status = $"<color=#ff7766>Not saved — fix this first:</color> {error}";
+                else status = $"<color=#ff7766>Not saved — fix this first:</color> {WithLine(error, draft)}";
             }
             if (GUILayout.Button("Discard changes", GUILayout.Width(140), GUILayout.Height(30)))
             {

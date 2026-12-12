@@ -292,6 +292,14 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void HatsuErrors_QuoteTheLine()
+        {
+            string source = "hatsu = { name = 'x' }\nfunction hatsu.activate(p)\n  nen.strike(foe, 1 +)\nend";
+            Assert.IsFalse(HatsuRuntime.Validate(source, out _, out var error));
+            StringAssert.Contains("nen.strike(foe, 1 +)", HatsuPage.WithLine(error, source), "the error quotes the broken line");
+        }
+
+        [Test]
         public void SaveSlots_KeepTheOldSaveInSlotOne()
         {
             Assert.AreEqual("hunter_awakening_save.json", SaveService.FileFor(1), "saves from before slots stay in slot 1");

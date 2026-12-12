@@ -292,7 +292,7 @@ namespace HunterAwakening
                 ? $"<color=#66dd77><b>It works.</b></color> {importMeta.name}" +
                   (importMeta.type.HasValue ? $" · {importMeta.type}" : " · <color=#ffc552>no type given (hatsu.type)</color>") +
                   $" — {importMeta.Summary()}"
-                : $"<color=#ff7766><b>Problem:</b></color> {error}";
+                : $"<color=#ff7766><b>Problem:</b></color> {HatsuPage.WithLine(error, imported)}";
             lastError = importOk ? null : error;
         }
 
