@@ -105,7 +105,8 @@ namespace HunterAwakening
             GUILayout.Space(6);
             bool learned = session.Player != null && session.Player.Aura.JajankenUnlocked;
             GUILayout.Label(learned
-                ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own."
+                ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own." +
+                  $" Mastery <b>{p.GetMastery(TechniqueId.Jajanken):0}</b>: power ×{HatsuRuntime.MasteryFactor(p.GetMastery(TechniqueId.Jajanken)):0.00} per use."
                 : "<color=#ffc552><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
             if (runtime != null && runtime.Loaded && session.Player != null
                 && GUILayout.Button(HatsuPractice.Current != null ? "Practice again (new dummies)" : $"Practice it now ({HatsuPractice.Duration:0} s, dummies)",

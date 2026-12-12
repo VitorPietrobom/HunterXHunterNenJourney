@@ -566,7 +566,8 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - Do not do anything at load time except define `hatsu`, local helpers and functions.
 - activate(power) runs each time the ability is used. power is 0.25..1: how long the player charged it (holding the key for `charge` seconds).
 - You can conjure things that last (orbs, blades, walls, zones, tethers), bind and mark foes, put damage over time on them, shield, heal, blink, and keep state: Lua globals persist between uses, and nen.store/nen.recall persist across saves (great for Specialist conditions, counters and growth).
-- Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow), where 1 power = one heavy punch. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
+- Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow, and up to x1.5 more as the player masters it), where 1 power = one heavy punch.
+- A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Keep every loop bounded: a script that runs too long is stopped.
 
@@ -661,6 +662,7 @@ SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.targ
         nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, level, type, name }
         nen.stat('strength' | 'max_output' | 'control_precision' | ...) -> value
         nen.power_left()   nen.time() -> seconds (game time)   nen.distance(a, b) ('me', foe or object)
+        nen.mastery() -> 0-100, how well you've mastered your Hatsu (it grows with use; unlock tricks at milestones)
 HIT     nen.strike(foe, power, { stagger, knockback }) -> damage   (1 power = a heavy punch)
         nen.burst(x, z, radius, power, { stagger, knockback }) -> foes hit
         nen.beam({ range, width, power, angle | target, color, stagger, knockback }) -> foes hit (a line)
@@ -686,7 +688,8 @@ TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)   (timers and con
 MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, default])   (saved with the game)
 SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
         nen.sound('surge' | 'whoosh' | 'drum' | 'boom')
-LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow); 24 conjured things at once; 64 timers;
+LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow, up to x1.5 more as it's mastered);
+        24 conjured things at once; 64 timers;
         a call that runs too long is stopped.";
 
         /// <summary>A hand-written Hatsu that shows off techniques, passives, conjuring and memory (used in the AI prompt).</summary>

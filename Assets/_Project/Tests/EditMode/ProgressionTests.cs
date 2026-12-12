@@ -292,6 +292,14 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Hatsu_GrowsWithMastery()
+        {
+            Assert.AreEqual(1f, HatsuRuntime.MasteryFactor(0f), 1e-4);
+            Assert.AreEqual(1.25f, HatsuRuntime.MasteryFactor(50f), 1e-4);
+            Assert.AreEqual(1.5f, HatsuRuntime.MasteryFactor(250f), 1e-4, "capped at mastery 100");
+        }
+
+        [Test]
         public void HatsuErrors_QuoteTheLine()
         {
             string source = "hatsu = { name = 'x' }\nfunction hatsu.activate(p)\n  nen.strike(foe, 1 +)\nend";

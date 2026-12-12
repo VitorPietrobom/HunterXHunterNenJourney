@@ -496,8 +496,8 @@ namespace HunterAwakening
         {
             if (!player.Aura.TrySpend(a.cost)) return;
             a.cooldownUntil = Time.time + a.cooldown;
-            // What one use may deal in total: a heavy's worth per 10 aura spent, more with a vow.
-            var use = new Use { power = a.cost / 10f * (string.IsNullOrEmpty(Info.vow) ? 1f : 1.25f) };
+            // What one use may deal in total: a heavy's worth per 10 aura spent, more with a vow, and more as it's mastered.
+            var use = new Use { power = a.cost / 10f * (string.IsNullOrEmpty(Info.vow) ? 1f : 1.25f) * MasteryFactor(P.GetMastery(TechniqueId.Jajanken)) };
             canRefund = true;
             firing = a;
             Call(use, a.fn, DynValue.NewNumber(power));
@@ -509,6 +509,9 @@ namespace HunterAwakening
             P.ApplyMastery(TechniqueId.Jajanken, 0.6f + 0.6f * power);
             P.ApplyMastery(TechniqueId.Ren, 0.4f);
         }
+
+        /// <summary>A Hatsu grows with use: up to 1.5x the power per use at mastery 100.</summary>
+        public static float MasteryFactor(float mastery) => 1f + 0.5f * Mathf.Clamp01(mastery / 100f);
 
         void RunTimers()
         {
@@ -977,6 +980,7 @@ namespace HunterAwakening
                 return Enum.TryParse(name, true, out AttributeId id) ? DynValue.NewNumber(P.GetAttribute(id)) : DynValue.Nil;
             });
             Fn("power_left", a => DynValue.NewNumber(current.power));
+            Fn("mastery", a => DynValue.NewNumber(P.GetMastery(TechniqueId.Jajanken)));
             Fn("time", a => DynValue.NewNumber(clock));
             Fn("distance", a =>
             {
