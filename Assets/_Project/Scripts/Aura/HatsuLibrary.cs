@@ -214,6 +214,7 @@ namespace HunterAwakening
             sb.AppendLine();
             sb.AppendLine(VowCheck(vowKind));
             sb.Append(body);
+            sb.Append(Extras(type));
 
             hunter.nenType = type;
             hunter.hatsuName = name;
@@ -221,6 +222,117 @@ namespace HunterAwakening
             hunter.hatsuVow = vow;
             hunter.hatsuSource = hunter.generatedSource = sb.ToString();
         }
+
+        /// <summary>The second move (key 1) and the passive each Nen type's generated Hatsu gets, as Lua.</summary>
+        static string Extras(NenType type) => type switch
+        {
+            NenType.Enhancer =>
+@"
+-- Key 1: harden the body for a moment.
+hatsu.techniques = {
+  { name = 'Iron Body', cost = 25, cooldown = 10, activate = function(power)
+      nen.shield(45, 5)
+      nen.buff({ defense = 0.8, seconds = 5 })
+      nen.callout('Iron Body')
+    end },
+}
+
+-- Passive: every fifth blow you land carries a little extra weight.
+blows = 0
+function hatsu.on_hit(foe, info)
+  if info.guarded then return end
+  blows = blows + 1
+  if blows % 5 == 0 then
+    nen.strike(foe, 0.5, { stagger = 0.3 })
+    nen.callout('5!', foe)
+  end
+end
+",
+            NenType.Transmuter =>
+@"
+-- Key 1: stretch your aura onto a foe and snap it back to you.
+hatsu.techniques = {
+  { name = 'Snap Back', cost = 20, cooldown = 6, activate = function(power)
+      local foe = nen.nearest(12)
+      if not foe then nen.cancel(); return end
+      nen.tether('me', foe, { seconds = 0.8, width = 0.08 })
+      nen.pull(foe, 12)
+      nen.slow(foe, 0.6, 1.5)
+    end },
+}
+
+-- Passive: your aura clings — whatever you hit moves a little slower for a moment.
+function hatsu.on_hit(foe, info)
+  if not foe.slowed then nen.slow(foe, 0.85, 1) end
+end
+",
+            NenType.Emitter =>
+@"
+-- Key 1: a straight beam of aura through everything in front of you.
+hatsu.techniques = {
+  { name = 'Aura Beam', cost = 30, cooldown = 7, charge = 0.6, activate = function(power)
+      local n = nen.beam({ range = 16, width = 1.2, power = 1.5 * power, stagger = 0.4, knockback = 3 })
+      if n == 0 then nen.say('The beam hits nothing.') end
+    end },
+}
+
+-- Passive: each foe you drop gives some of its aura back as warmth.
+function hatsu.on_kill(foe)
+  nen.heal(8)
+end
+",
+            NenType.Conjurer =>
+@"
+-- Key 1: conjure a wall in front of you; foes that touch it are slowed.
+hatsu.techniques = {
+  { name = 'Conjured Wall', cost = 20, cooldown = 9, activate = function(power)
+      nen.conjure({ shape = 'wall', width = 3.5, height = 2.2, length = 0.4, ahead = 2.5, lift = 1.1, seconds = 5,
+                    touch = function(foe) nen.slow(foe, 0.5, 1.5) end })
+    end },
+}
+
+-- Passive: a perfect parry leaves a small conjured blade in the attacker.
+function hatsu.on_parry()
+  local foe = nen.nearest(3)
+  if foe then nen.strike(foe, 0.6, { stagger = 0.4 }) end
+end
+",
+            NenType.Manipulator =>
+@"
+-- Key 1: tie a string to the nearest foe for 12 s.
+hatsu.techniques = {
+  { name = 'Puppet String', cost = 15, cooldown = 4, activate = function(power)
+      local foe = nen.nearest(12)
+      if not foe then nen.cancel(); return end
+      nen.mark(foe, 'string', 12)
+      nen.tether('me', foe, { seconds = 1, width = 0.04 })
+    end },
+}
+
+-- Passive: a foe on your string hits softer after you strike it.
+function hatsu.on_hit(foe, info)
+  if nen.marked(foe, 'string') then nen.weaken(foe, 0.75, 2) end
+end
+",
+            _ =>
+@"
+-- Key 1: roll fate's dice — anywhere from a tap to a crushing blow.
+hatsu.techniques = {
+  { name = ""Fate's Dice"", cost = 20, cooldown = 5, activate = function(power)
+      local foe = nen.nearest(8)
+      if not foe then nen.cancel(); return end
+      local roll = math.random(1, 6)
+      nen.callout('Rolled ' .. roll, foe)
+      nen.strike(foe, 0.35 * roll, { stagger = 0.1 * roll })
+    end },
+}
+
+-- Passive: a perfect dodge borrows a heartbeat of speed.
+function hatsu.on_dodge()
+  nen.buff({ speed = 1.3, seconds = 2 })
+end
+",
+        };
 
         static string VowCheck(string kind) => kind switch
         {

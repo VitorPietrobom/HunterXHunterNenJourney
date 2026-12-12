@@ -1036,7 +1036,7 @@ namespace HunterAwakening
             {
                 var e = Resolve(Arg(a, 0));
                 if (e == null) return DynValue.Nil;
-                float seconds = PayForEffect(1.2f, Mathf.Clamp(Num(a, 1, 1f), 0f, 3f));
+                float seconds = PayForEffect(0.86f, Mathf.Clamp(Num(a, 1, 1f), 0f, 3f)); // 0.3 power a second, as before
                 if (seconds > 0.05f) e.Stagger(seconds);
                 return DynValue.NewNumber(seconds);
             });
