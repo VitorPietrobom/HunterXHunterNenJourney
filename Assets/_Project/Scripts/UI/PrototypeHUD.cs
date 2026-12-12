@@ -259,7 +259,7 @@ namespace HunterAwakening
         /// <summary>A created Hunter's Hatsu: a chip per ability (V, 1, 2, 3) with its cooldown, the charge bar, the shield.</summary>
         void DrawHatsu()
         {
-            if (hatsu == null || !hatsu.Loaded || !player.Aura.JajankenUnlocked) return;
+            if (hatsu == null || !hatsu.Usable) return;
             var color = GameSession.Instance.Progression.Hunter.auraColor;
             const float w = 320f, h = 24f;
             var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.72f, w, h);
@@ -290,6 +290,9 @@ namespace HunterAwakening
                 GUI.Label(chip, $"<size=11><b><color=#ffc552>{key}</color></b> {Short(a.name)} · {state}</size>", HudGui.Center);
                 x += chipW + gap;
             }
+            if (HatsuPractice.Current != null)
+                HudGui.ShadowLabel(new Rect((Screen.width - 260f) / 2f, y + chipH + 2f, 260f, 18f),
+                    $"<size=11><color=#9aa4b2>Practice · {HatsuPractice.Current.Remaining:0}s left</color></size>", HudGui.Center);
             if (hatsu.Shield > 0f)
                 HudGui.ShadowLabel(new Rect((Screen.width - 200f) / 2f, y - 24f, 200f, 20f), $"<size=12><color=#{hex}>Shield {hatsu.Shield:0}</color></size>", HudGui.Center);
         }

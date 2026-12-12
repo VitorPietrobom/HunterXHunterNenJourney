@@ -140,6 +140,20 @@ namespace HunterAwakening
         /// <summary>Held in place (it can still turn and strike what's in reach).</summary>
         public void Root(float seconds) => rootUntil = Time.time + Mathf.Clamp(seconds, 0f, 6f);
 
+        bool dummy;
+        /// <summary>A practice dummy (Hatsu practice): it stands still and never attacks or guards.</summary>
+        public bool IsDummy => dummy;
+
+        public void MakeDummy(string name, float hp)
+        {
+            dummy = true;
+            displayName = name;
+            maxHealth = hp;
+            health.SetMax(hp, false);
+            health.RestoreFull();
+            baseGuardChance = adaptationGuardBonus = damageReduction = presence = 0f;
+        }
+
         void ClearNenEffects() => slowUntil = exposeUntil = weakenUntil = rootUntil = 0f;
 
         void Awake()
@@ -362,7 +376,7 @@ namespace HunterAwakening
 
         void TickChase(float dt)
         {
-            if (player == null) return;
+            if (player == null || dummy) return;
             Vector3 to = player.transform.position - transform.position;
             to.y = 0f;
             float distance = to.magnitude;

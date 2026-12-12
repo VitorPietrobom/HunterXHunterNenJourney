@@ -65,6 +65,13 @@ namespace HunterAwakening
             GUILayout.Label(learned
                 ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own."
                 : "<color=#ffc552><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
+            if (runtime != null && runtime.Loaded && session.Player != null
+                && GUILayout.Button(HatsuPractice.Current != null ? "Practice again (new dummies)" : $"Practice it now ({HatsuPractice.Duration:0} s, dummies)",
+                    HudGui.PrimaryButton, GUILayout.Height(30)))
+            {
+                session.DashboardOpen = false;
+                HatsuPractice.Begin(session.Player);
+            }
             if (runtime != null)
             {
                 string state = runtime.Loaded
@@ -87,6 +94,18 @@ namespace HunterAwakening
             draft = GUILayout.TextArea(draft ?? "", MonoArea, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(status)) GUILayout.Label($"<size=12>{status}</size>", HudGui.Wrap);
+            if (HatsuRuntime.Output.Count > 0)
+            {
+                GUILayout.Label("<size=11><color=#9aa4b2>Output (print and errors):</color></size>", HudGui.Small);
+                int from = Mathf.Max(0, HatsuRuntime.Output.Count - 5);
+                GUILayout.Label(string.Join("\n", HatsuRuntime.Output.GetRange(from, HatsuRuntime.Output.Count - from)), Mono, GUILayout.MaxHeight(90));
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Copy output for my AI", GUILayout.Width(180), GUILayout.Height(22)))
+                    GUIUtility.systemCopyBuffer = "My Hatsu script printed this in the game (newest last). Please fix any errors and send the whole script again in one ```lua block:\n\n"
+                                                  + string.Join("\n", HatsuRuntime.Output);
+                if (GUILayout.Button("Clear", GUILayout.Width(70), GUILayout.Height(22))) HatsuRuntime.Output.Clear();
+                GUILayout.EndHorizontal();
+            }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)

@@ -118,6 +118,15 @@ namespace HunterAwakening
         float shield, shieldUntil;
         HatsuConstruct shieldVisual;
 
+        /// <summary>The script's last print() lines and errors, newest last (shown on the Hatsu page).</summary>
+        public static readonly List<string> Output = new List<string>();
+
+        static void Log(string line)
+        {
+            Output.Add($"[{Time.time:0.0}] {line}");
+            if (Output.Count > 14) Output.RemoveAt(0);
+        }
+
         public Meta Info { get; private set; }
         public bool Loaded => script != null;
         public string LastError { get; private set; }
@@ -136,7 +145,9 @@ namespace HunterAwakening
         public float DefenseMultiplier => Time.time < buffUntil ? defenseBuff : 1f;
 
         ProgressionService P => GameSession.Instance.Progression;
-        bool Active => Loaded && P.IsCustomHunter && player.Aura.JajankenUnlocked;
+        /// <summary>The Hatsu can be used now: learned in the story, or during practice (HatsuPractice).</summary>
+        public bool Usable => Loaded && P.IsCustomHunter && (player.Aura.JajankenUnlocked || HatsuPractice.Current != null);
+        bool Active => Usable;
 
         void Awake() => player = GetComponent<PlayerContext>();
 
@@ -227,7 +238,12 @@ namespace HunterAwakening
             meta = default;
             error = null;
             var log = host;
-            script.Options.DebugPrint = text => { if (log != null) Debug.Log("[Hatsu] " + text); };
+            script.Options.DebugPrint = text =>
+            {
+                if (log == null) return;
+                Debug.Log("[Hatsu] " + text);
+                Log(text);
+            };
             script.Globals["nen"] = host != null ? host.BuildApi(script) : StubApi(script);
             try
             {
@@ -393,6 +409,7 @@ namespace HunterAwakening
         {
             LastError = error;
             Debug.LogWarning("[Hatsu] " + error);
+            Log("ERROR " + error);
             GameSession.Instance.PushNotice($"Your Hatsu faltered: {error}  (edit it in the dashboard, Tab → Hatsu)", 6f);
         }
 
@@ -485,6 +502,7 @@ namespace HunterAwakening
             firing = null;
             if (!canRefund) return; // cancelled: no mastery for a use that didn't happen
             canRefund = false;
+            if (!player.Aura.JajankenUnlocked) return; // practice: no mastery
             ImpactEffects.RenRaise(1.5f);
             P.ApplyMastery(TechniqueId.Jajanken, 0.6f + 0.6f * power);
             P.ApplyMastery(TechniqueId.Ren, 0.4f);
