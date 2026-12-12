@@ -61,7 +61,8 @@ namespace HunterAwakening
             new Beat("king", p => Encounter.All.Exists(e => e.IsBoss && e.Cleared),
                 "You actually did it. The King…",
                 "When I first met you, I thought you'd need years. You needed something else — the stubbornness to keep getting up.",
-                "There's always a stronger opponent somewhere. But today, you're a real Hunter. Ging would be proud. I am too."),
+                "There's always a stronger opponent somewhere. But today, you're a real Hunter. Ging would be proud. I am too.",
+                "Though… something tells me he isn't gone for good. If you ever want to test yourself again, the castle gate will answer."),
         };
 
         /// <summary>A created Hunter hears these instead ({name}, {type} and {hatsu} are filled in).</summary>
@@ -78,18 +79,22 @@ namespace HunterAwakening
             {
                 "So you're a{an} {type}. I had a feeling. The water never lies.",
                 "Your type is the direction your aura wants to flow. Train with it, not against it, and your Hatsu will grow from it.",
+                "You won't be able to use {hatsu} for real until your Ren is much stronger. But nothing stops you from rehearsing it. Tab, Hatsu, Practice — I'll set up some straw dummies.",
                 "Then prove it in the arena. Beat the Sparring Rival. A real fight teaches what drills can't — watch for the red wind-up, dodge or parry it, and punish the opening.",
             },
             ["jajanken"] = new[]
             {
                 "{hatsu}… I've never seen anything like it. It's yours — no one else could have made it.",
                 "And if it isn't quite right yet, change it. A Hatsu grows with its user. You'll find it in your notes: Tab, then Hatsu.",
+                "V is the heart of it. If you've given it more moves, they're on 1, 2 and 3 — and whatever reacts on its own will do so without asking you.",
+                "Use it often. The more you master it, the more it can do.",
             },
             ["king"] = new[]
             {
                 "You actually did it. The King…",
                 "When I first met you, I thought you'd need years. You needed something else — the stubbornness to keep getting up.",
                 "There's always a stronger opponent somewhere. But today, you're a real Hunter, {name}. I'm proud of you.",
+                "Though… something tells me he isn't gone for good. If you ever want to test yourself again, the castle gate will answer.",
             },
             ["returning"] = new[]
             {
