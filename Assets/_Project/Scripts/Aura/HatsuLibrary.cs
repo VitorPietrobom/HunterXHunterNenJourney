@@ -672,7 +672,7 @@ BIND    nen.stagger(foe, s)  nen.root(foe, s)  nen.slow(foe, factor 0.2-1, s)  n
         nen.mark(foe, name, seconds, { color, show })  nen.marked(foe, name) -> seconds left or false  nen.unmark(foe, name)
 CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20), lift,
                       at = foe | object | 'me' | x, z | ahead, follow = 'me' | foe | object, side, orbit = radius, orbit_speed,
-                      speed, angle | target, spin, touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
+                      speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
                       on_end = function(obj) }) -> obj { object, x, z, kind }
           shapes: sphere, cube, ring, pillar, blade, disc     colors: '#rrggbb' or { r, g, b }
         nen.zone({ radius, ... same options }) -> a ring on the ground (use every + on_tick for what's inside)

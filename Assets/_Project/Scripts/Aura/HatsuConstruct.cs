@@ -214,6 +214,12 @@ namespace HunterAwakening
             glideDuration = 0f;
         }
 
+        /// <summary>How bright the glow is (the shader's intensity; 1.5 by default).</summary>
+        public void SetGlow(float intensity)
+        {
+            if (material != null) material.SetFloat("_Intensity", Mathf.Clamp(intensity, 0.1f, 4f));
+        }
+
         public void Spin(float degreesPerSecond) => spin = Mathf.Clamp(degreesPerSecond, -1440f, 1440f);
 
         public void GlideTo(Vector3 to, float seconds)

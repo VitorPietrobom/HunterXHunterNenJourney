@@ -861,6 +861,7 @@ namespace HunterAwakening
                 c.Fly(dir.normalized * Opt(opts, "speed", 0f));
             }
             if (Opt(opts, "spin", 0f) != 0f) c.Spin(Opt(opts, "spin", 0f));
+            if (OptValue(opts, "glow").Type == DataType.Number) c.SetGlow(Opt(opts, "glow", 1.5f));
 
             // Callbacks run on the power of the use that conjured it.
             var use = current;
@@ -1243,6 +1244,7 @@ namespace HunterAwakening
                 shieldVisual = Register(HatsuConstruct.Create(HatsuConstruct.Shape.Sphere, transform.position, Vector3.one * 2.3f,
                     ParseColor(OptValue(opts, "color")), shieldUntil - Time.time));
                 shieldVisual.Follow(transform, Vector3.up * 0.9f);
+                shieldVisual.SetGlow(0.45f); // a bubble you can see through
                 return DynValue.NewNumber(amount);
             });
             Fn("dash", a =>
