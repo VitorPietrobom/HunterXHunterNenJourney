@@ -33,6 +33,7 @@ namespace HunterAwakening
         float lockoutTimer;
         float vulnerableTimer;
         float zetsuHiddenTime;
+        float zetsuBreathTime;
         bool suppressNoticeShown;
         bool renWasActive;
 
@@ -249,7 +250,16 @@ namespace HunterAwakening
                 }
             }
             // No passive regeneration: only stillness in Zetsu (here) or a rest at the bench brings aura back.
+            bool wasRecovering = ZetsuRecovering;
             ZetsuRecovering = ZetsuActive && !motor.IsMoving && Current < capacity;
+            // Zetsu Breathing: a long, still recovery trains Efficiency (RecoveryTraining).
+            if (ZetsuRecovering) zetsuBreathTime += dt;
+            else if (wasRecovering)
+            {
+                if (RecoveryTraining.CompleteZetsu(P, zetsuBreathTime))
+                    session.PushNotice("Zetsu Breathing — drawing your aura back without waste trains Efficiency.", 4f);
+                zetsuBreathTime = 0f;
+            }
             if (ZetsuRecovering)
                 P.SetAuraCurrent(Current + StatEffects.ZetsuAuraRecovery(P.GetAttribute(AttributeId.RecoveryRate)) * dt, capacity);
             if (ZetsuActive)

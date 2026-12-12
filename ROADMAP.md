@@ -47,11 +47,11 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 
 ## ⭐ Progression gaps
 
-- [ ] ⭐ **Every attribute needs a training source.** Today:
+- [x] ⚠️ **Every attribute needs a training source.** *Playtest the new recovery sources.* Today:
   - ~~Max Output — none~~ → Ren Circle
   - ~~Perception — none~~ → Gyo Reading (reading wind-ups with Gyo in sparring); gameplay effect: wider parry/dodge windows under Gyo
   - ~~Durability — only a Lift Rack side effect~~ → Sparring (every match now counts as training)
-  - Efficiency, Recovery Rate — Efficiency only weakly via the Aura Mat; Recovery Rate none
+  - ~~Efficiency, Recovery Rate — Efficiency only weakly via the Aura Mat; Recovery Rate none~~ → **Deliberate Rest** (a bench rest that begins tired — immediate fatigue 40+ — and lasts until recovered: Recovery Rate, some Endurance) and **Zetsu Breathing** (15–40 s of still Zetsu recovery in one go, at most once a minute: Efficiency, some Recovery Rate). Neither costs fatigue; both need awakened aura.
 - [ ] ⭐ **Routine training** (GDD §5.1 hybrid model): configure exercise order, intensity, sets and rest, then perform them in sequence.
 - [x] ⚠️ **Breakthroughs** (GDD §5.5): six challenges proven in play, each with a permanent reward — Perfect Form, Iron Body, Ten in Motion, Unbroken Ren, Read and Answer, Shadow Strike. Live progress in the dashboard. *Ten in Motion needs ~Endurance 20 (sprint stamina must last 8 s).*
 - [ ] ◻️ More breakthroughs that unlock new exercises/techniques (e.g. Ken from Ten + Ren), and multi-stage Attempt → Master → Integrate.

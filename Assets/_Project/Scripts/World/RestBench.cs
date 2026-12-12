@@ -14,6 +14,9 @@ namespace HunterAwakening
         PlayerContext player;
         bool resting;
         float restTime;
+        /// <summary>Immediate fatigue when the rest began (a tired rest seen through trains Recovery Rate).</summary>
+        float startFatigue;
+        bool restCounted;
 
         public override bool IsBusy => resting;
 
@@ -31,6 +34,8 @@ namespace HunterAwakening
             player = ctx;
             resting = true;
             restTime = 0f;
+            startFatigue = Progression.Fatigue.Immediate;
+            restCounted = false;
             Session.IsResting = true;
             player.Motor.SetLocked(true);
             player.SetPose(PlayerPose.Rest);
@@ -64,6 +69,12 @@ namespace HunterAwakening
                 Progression.SetAuraCurrent(aura.Current + rate * Time.deltaTime, aura.Capacity);
                 if (!wasFull && aura.Current >= aura.Capacity) Session.PushNotice("Aura fully restored.", 2f);
             }
+            if (!restCounted && Progression.Fatigue.Immediate <= RecoveryTraining.RestDoneFatigue)
+            {
+                restCounted = true;
+                if (RecoveryTraining.CompleteRest(Progression, startFatigue, restTime))
+                    Session.PushNotice("A deliberate rest after hard work — your body learns to recover (Recovery Rate).", 4f);
+            }
             if (player.Input.Move.sqrMagnitude > 0.25f) Stop();
         }
 
@@ -83,6 +94,8 @@ namespace HunterAwakening
             HudGui.DrillPanel("Resting", aura +
                 $"Immediate fatigue {f.Immediate:0} (readiness {HudGui.Pct(f.Readiness)})\n" +
                 $"Accumulated fatigue {f.Accumulated:0} (adaptation {HudGui.Pct(f.AdaptationEfficiency)}) — clears slowly; rest longer after hard days.\n" +
+                (Progression.IsAuraAwakened && !restCounted && startFatigue >= RecoveryTraining.RestMinFatigue
+                    ? "<color=#ffc552>Stay until recovered: this rest trains Recovery Rate.</color>\n" : "") +
                 $"<size=11>Rested {restTime:0}s · move or [E] to stand up</size>");
         }
     }

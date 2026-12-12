@@ -425,6 +425,23 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void RecoveryTraining_TrainsRecoveryRateAndEfficiency()
+        {
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            p.AwakenAura(100f);
+            double recovery = p.GetAttribute(AttributeId.RecoveryRate);
+            Assert.IsFalse(RecoveryTraining.CompleteRest(p, 10f, 30f), "resting while fresh trains nothing");
+            Assert.IsTrue(RecoveryTraining.CompleteRest(p, 70f, 30f));
+            Assert.Greater(p.GetAttribute(AttributeId.RecoveryRate), recovery);
+
+            double efficiency = p.GetAttribute(AttributeId.Efficiency);
+            Assert.IsFalse(RecoveryTraining.CompleteZetsu(p, 5f), "a short Zetsu isn't breathing practice");
+            Assert.IsTrue(RecoveryTraining.CompleteZetsu(p, 40f));
+            Assert.Greater(p.GetAttribute(AttributeId.Efficiency), efficiency);
+            Assert.AreEqual(0f, p.Fatigue.Immediate, 0.001f, "recovering costs no fatigue");
+        }
+
+        [Test]
         public void RequiresAura_BlocksAdaptationUntilAwakened()
         {
             definition.requiresAura = true;
