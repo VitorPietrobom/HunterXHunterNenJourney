@@ -558,7 +558,7 @@ THE INTERVIEW
 - Use the Hunter x Hunter personality chart to decide their type: Enhancers are simple, determined and honest; Transmuters whimsical, unpredictable, a bit deceptive; Emitters quick-tempered and impulsive but quick to forgive; Conjurers high-strung, serious and observant; Manipulators logical, argumentative and go at their own pace; Specialists individualistic and charismatic (rare).
 
 THE RESULT
-When you have enough, tell them their Nen type (and what Water Divination would show), then their Hatsu: its name, what it does, and a vow (a restriction that makes it stronger) that fits who they are — the vow must be enforced by the code. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game.
+When you have enough, tell them their Nen type (and what Water Divination would show), then their Hatsu: its name, what it does, and a vow (a restriction that makes it stronger) that fits who they are — the vow must be enforced by the code. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
 THE SCRIPT FORMAT (Lua 5.2, run in a sandbox)
 The script must define a global table `hatsu`. Give it any mix of: a main ability `hatsu.activate(power)` (key V), up to three more `hatsu.techniques` (keys 1, 2, 3), and passive reactions (`hatsu.on_hit`, `on_hurt`, `on_kill`, `on_parry`, `on_dodge`, `on_tick`). A real Hatsu can be a whole fighting style: a main move, a couple of follow-ups, and something that reacts on its own.
@@ -572,6 +572,15 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 
 THE NEN API
 {Reference}
+
+COMMON MISTAKES TO AVOID
+- A foe table is a snapshot from the moment you sensed it: inside nen.after / nen.every / touch callbacks, call nen.refresh(foe) to get its current position and hp (nil once it has fallen).
+- Every nen function may return nil (no foe in range, too many conjured things): check before using the result.
+- It is Lua 5.2: no `continue`, `!=` is `~=`, strings join with `..`, tables start at 1, `#list` is the length.
+- Only call nen.cancel() inside an ability's activate (it refunds the use); passives and timers can just return.
+- Don't spam effects every frame: on_tick runs every 0.5 s and passives are paid from a small reserve (3 power, refills slowly).
+- Lasting effects (slow, root, expose, weaken, shields, heals) cost power too; spend the budget where it makes the ability feel like the person.
+- Keep it to one script with one global `hatsu` table; helper functions and state variables can be local or global.
 
 A SIMPLE EXAMPLE (an Enhancer's Hatsu)
 ```lua
