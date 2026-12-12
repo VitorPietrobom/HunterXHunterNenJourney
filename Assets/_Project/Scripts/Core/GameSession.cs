@@ -71,7 +71,7 @@ namespace HunterAwakening
             Instance = this;
             if (config == null) config = ProgressionConfig.CreateRuntimeDefault();
 
-            Saves = new SaveService();
+            Saves = SaveService.ForSlot(SaveService.ActiveSlot);
             PlayerState state = null;
             string error = null;
             if (loadSaveOnStart && Saves.TryLoad(out state, out error))
@@ -167,6 +167,17 @@ namespace HunterAwakening
                 return;
             }
             leavingScene = true;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// <summary>Saves this Hunter and reloads into another save slot (an empty slot opens the creator).</summary>
+        public void SwitchSlot(int slot)
+        {
+            if (SaveService.Started(Progression.State)) Save(); // don't leave an untouched slot looking used
+            leavingScene = true;
+            SetPaused(false);
+            SaveService.ActiveSlot = slot;
+            TitleScreen.RequestSlot(SaveService.Started(SaveService.Peek(slot)));
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 

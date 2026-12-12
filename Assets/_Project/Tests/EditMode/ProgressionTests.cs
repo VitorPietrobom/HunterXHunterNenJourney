@@ -282,6 +282,14 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void SaveSlots_KeepTheOldSaveInSlotOne()
+        {
+            Assert.AreEqual("hunter_awakening_save.json", SaveService.FileFor(1), "saves from before slots stay in slot 1");
+            Assert.AreEqual("hunter_awakening_save_2.json", SaveService.FileFor(2));
+            Assert.AreNotEqual(SaveService.FileFor(2), SaveService.FileFor(3));
+        }
+
+        [Test]
         public void Aura_IsADailyBudget()
         {
             float pool = StatEffects.AuraCapacity(10);
