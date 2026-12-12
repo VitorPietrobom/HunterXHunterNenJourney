@@ -454,6 +454,9 @@ namespace HunterAwakening
         static bool Pressed(InputReader input, int slot) => slot == 0 ? input.HatsuPressed : input.TechniquePressed(slot - 1);
         static bool Held(InputReader input, int slot) => slot == 0 ? input.HatsuHeld : input.TechniqueHeld(slot - 1);
 
+        /// <summary>What an ability costs now (Signature Move makes every Hatsu cheaper).</summary>
+        public float CostOf(Ability a) => a.cost * (P.HasBreakthrough(Breakthroughs.SignatureMove) ? Breakthroughs.SignatureCostFactor : 1f);
+
         void TryUse(int slot)
         {
             var a = abilities[slot];
@@ -468,9 +471,9 @@ namespace HunterAwakening
                 session.PushNotice("Zetsu has sealed your aura — release it first (Z).", 2f);
                 return;
             }
-            if (player.Aura.Current < a.cost)
+            if (player.Aura.Current < CostOf(a))
             {
-                session.PushNotice($"Not enough aura for {a.name} ({a.cost:0} needed). Rest at the bench.", 2f);
+                session.PushNotice($"Not enough aura for {a.name} ({CostOf(a):0} needed). Rest at the bench.", 2f);
                 return;
             }
             if (a.charge > 0f)
@@ -494,7 +497,7 @@ namespace HunterAwakening
 
         void Fire(Ability a, float power)
         {
-            if (!player.Aura.TrySpend(a.cost)) return;
+            if (!player.Aura.TrySpend(CostOf(a))) return;
             a.cooldownUntil = Time.time + a.cooldown;
             // What one use may deal in total: a heavy's worth per 10 aura spent, more with a vow, and more as it's mastered.
             var use = new Use { power = a.cost / 10f * (string.IsNullOrEmpty(Info.vow) ? 1f : 1.25f) * MasteryFactor(P.GetMastery(TechniqueId.Jajanken)) };
@@ -1297,7 +1300,7 @@ namespace HunterAwakening
                 if (canRefund && firing != null)
                 {
                     canRefund = false;
-                    P.SetAuraCurrent(player.Aura.Current + firing.cost, player.Aura.Capacity);
+                    P.SetAuraCurrent(player.Aura.Current + CostOf(firing), player.Aura.Capacity);
                     firing.cooldownUntil = Time.time;
                     current.power = 0f;
                 }

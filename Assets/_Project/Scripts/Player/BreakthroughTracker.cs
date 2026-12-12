@@ -21,6 +21,9 @@ namespace HunterAwakening
         float renHold;
         int renAbsorbed;
         int gyoAnswers, ambushes;
+        /// <summary>Recent Hatsu / Jajanken damage (time, amount) for Signature Move's one-second window.</summary>
+        readonly System.Collections.Generic.Queue<(float time, float amount)> hatsuHits = new System.Collections.Generic.Queue<(float, float)>();
+        float hatsuWindow, bestHatsuWindow;
 
         ProgressionService P => GameSession.Instance.Progression;
 
@@ -34,10 +37,24 @@ namespace HunterAwakening
             player.Combat.Ambushed += OnAmbushed;
             GameSession.Instance.CombatReported += OnCombatReported;
             P.ExerciseApplied += OnExerciseApplied;
+            EnemyController.AnyHit += OnEnemyHit;
+        }
+
+        void OnEnemyHit(EnemyController e, HitInfo hit, HitResult result, float dealt)
+        {
+            // Every Hatsu strike (and every Jajanken hand) is tagged with the Jajanken technique.
+            if (hit.technique != TechniqueId.Jajanken || dealt <= 0f || e.IsDummy) return; // proven on real foes, not straw
+            float now = Time.time;
+            hatsuHits.Enqueue((now, dealt));
+            hatsuWindow += dealt;
+            while (hatsuHits.Count > 0 && now - hatsuHits.Peek().time > 1f) hatsuWindow -= hatsuHits.Dequeue().amount;
+            bestHatsuWindow = Mathf.Max(bestHatsuWindow, hatsuWindow);
+            if (hatsuWindow >= Breakthroughs.SignatureDamage) Unlock(Breakthroughs.SignatureMove);
         }
 
         void OnDestroy()
         {
+            EnemyController.AnyHit -= OnEnemyHit;
             if (player != null && player.Combat != null)
             {
                 player.Combat.HitTaken -= OnHitTaken;
@@ -124,6 +141,7 @@ namespace HunterAwakening
             Breakthroughs.UnbrokenRen => inMatch ? $"Ren held {renHold:0.0}/{RenHoldSeconds:0}s · hits absorbed {renAbsorbed}/{RenHitsAbsorbed}" : "start a match",
             Breakthroughs.ReadAndAnswer => inMatch ? $"{gyoAnswers}/{GyoAnswers} this match" : "start a match",
             Breakthroughs.ShadowStrike => inMatch ? $"{ambushes}/{AmbushesPerMatch} this match" : "start a match",
+            Breakthroughs.SignatureMove => $"best {bestHatsuWindow:0}/{Breakthroughs.SignatureDamage:0} in a second",
             _ => ""
         };
     }

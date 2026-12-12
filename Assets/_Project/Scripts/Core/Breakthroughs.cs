@@ -12,6 +12,11 @@ namespace HunterAwakening
         public const string ShadowStrike = "shadow_strike";
         public const string IronBody = "iron_body";
         public const string PerfectForm = "perfect_form";
+        public const string SignatureMove = "signature_move";
+
+        /// <summary>Signature Move's reward: the Hatsu (or Jajanken's chant) costs this much of its aura.</summary>
+        public const float SignatureCostFactor = 0.85f;
+        public const float SignatureDamage = 300f;
 
         public readonly struct Definition
         {
@@ -36,6 +41,7 @@ namespace HunterAwakening
             new Definition(UnbrokenRen, "Unbroken Ren", "In a match, hold Ren for 10 s and absorb 2 hits without it breaking.", "Ren is 30% less likely to break.", true),
             new Definition(ReadAndAnswer, "Read and Answer", "In one match, parry or perfectly dodge 3 attacks with Gyo active.", "Gyo's parry and dodge bonuses +50%.", true),
             new Definition(ShadowStrike, "Shadow Strike", "Land 2 ambushes from Zetsu in one match.", "Ambushes deal ×2 damage instead of ×1.6.", true),
+            new Definition(SignatureMove, "Signature Move", "Deal 300+ damage within one second with your Hatsu (Jajanken for Gon).", "Your Hatsu costs 15% less aura.", true),
         };
 
         public static Definition? Find(string id)

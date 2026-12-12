@@ -288,7 +288,8 @@ namespace HunterAwakening
                 Release(Hand.Rock);
                 return;
             }
-            float drain = RockCharge < 1f ? StatEffects.JajankenChantCost(P.GetAttribute(AttributeId.MaxOutput)) * dt / RockChargeTime : 0f;
+            float drain = RockCharge < 1f ? StatEffects.JajankenChantCost(P.GetAttribute(AttributeId.MaxOutput)) * dt / RockChargeTime
+                                            * (P.HasBreakthrough(Breakthroughs.SignatureMove) ? Breakthroughs.SignatureCostFactor : 1f) : 0f;
             if (!aura.TrySpend(drain))
             {
                 CancelChant("Your aura ran dry — the chant collapses.");
