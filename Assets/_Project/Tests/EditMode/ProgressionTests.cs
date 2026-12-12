@@ -258,6 +258,30 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Hatsu_CanHaveTechniquesPassivesAndMemory()
+        {
+            Assert.IsTrue(HatsuRuntime.Validate(HatsuLibrary.AdvancedExample, out var meta, out var error), error);
+            Assert.AreEqual(NenType.Conjurer, meta.type);
+            Assert.IsTrue(meta.hasActivate);
+            Assert.AreEqual(2, meta.techniques.Length);
+            Assert.AreEqual("Moth Lantern", meta.techniques[0].name);
+            CollectionAssert.AreEquivalent(new[] { "on_hit", "on_kill" }, meta.passives);
+            StringAssert.Contains("1: Moth Lantern", meta.Summary());
+
+            // A Hatsu can be passive only, or techniques only; not empty, and not more than three techniques.
+            Assert.IsTrue(HatsuRuntime.Validate("hatsu = { name = 'Echo' }\nfunction hatsu.on_hit(foe, info) end", out var passive, out error), error);
+            Assert.IsFalse(passive.hasActivate);
+            Assert.IsTrue(HatsuRuntime.Validate("hatsu = { techniques = { { name = 'A', activate = function(p) end } } }", out _, out error), error);
+            Assert.IsFalse(HatsuRuntime.Validate("hatsu = { name = 'Nothing' }", out _, out var empty));
+            StringAssert.Contains("does nothing", empty);
+            string four = "hatsu = { techniques = {}, activate = function(p) end }\nfor i = 1, 4 do hatsu.techniques[i] = { activate = function(p) end } end";
+            Assert.IsFalse(HatsuRuntime.Validate(four, out _, out var tooMany));
+            StringAssert.Contains("at most 3", tooMany);
+            Assert.IsFalse(HatsuRuntime.Validate("hatsu = { techniques = { { name = 'A' } } }", out _, out _), "a technique needs activate");
+            StringAssert.Contains("nen.conjure", HatsuLibrary.AiPrompt(new HunterProfile { name = "T" }), "the prompt teaches the new API");
+        }
+
+        [Test]
         public void Aura_IsADailyBudget()
         {
             float pool = StatEffects.AuraCapacity(10);

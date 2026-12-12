@@ -291,7 +291,7 @@ namespace HunterAwakening
             importStatus = importOk
                 ? $"<color=#66dd77><b>It works.</b></color> {importMeta.name}" +
                   (importMeta.type.HasValue ? $" · {importMeta.type}" : " · <color=#ffc552>no type given (hatsu.type)</color>") +
-                  $" · cost {importMeta.cost:0} · cooldown {importMeta.cooldown:0.#}s · charge {importMeta.charge:0.#}s"
+                  $" — {importMeta.Summary()}"
                 : $"<color=#ff7766><b>Problem:</b></color> {error}";
             lastError = importOk ? null : error;
         }

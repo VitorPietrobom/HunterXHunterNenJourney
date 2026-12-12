@@ -256,22 +256,47 @@ namespace HunterAwakening
                 : "You've conquered the sandbox. Keep pushing — no attribute has a cap.";
         }
 
-        /// <summary>Jajanken: the chant's progress, centred low on screen while it builds.</summary>
-        /// <summary>A created Hunter's Hatsu: its charge while V is held, and its cooldown.</summary>
+        /// <summary>A created Hunter's Hatsu: a chip per ability (V, 1, 2, 3) with its cooldown, the charge bar, the shield.</summary>
         void DrawHatsu()
         {
-            if (hatsu == null || !hatsu.Loaded) return;
+            if (hatsu == null || !hatsu.Loaded || !player.Aura.JajankenUnlocked) return;
+            var color = GameSession.Instance.Progression.Hunter.auraColor;
             const float w = 320f, h = 24f;
             var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.72f, w, h);
             if (hatsu.IsCharging)
             {
+                var a = hatsu.ChargingAbility;
                 HudGui.Panel(new Rect(r.x - 6f, r.y - 6f, w + 12f, h + 12f));
-                HudGui.Bar(r, hatsu.Charge, GameSession.Instance.Progression.Hunter.auraColor, $"{hatsu.Info.name} — release V");
+                HudGui.Bar(r, hatsu.Charge, color, $"{a.name} — release to unleash");
+                return;
             }
-            else if (hatsu.CooldownRemaining > 0f)
-                HudGui.ShadowLabel(new Rect(r.x, r.y, w, h), $"<size=12>{hatsu.Info.name} ready in {hatsu.CooldownRemaining:0.0}s</size>", HudGui.Center);
+
+            // The ability chips, centred above the hotbar line.
+            const float chipW = 150f, chipH = 22f, gap = 6f;
+            int count = 0;
+            for (int i = 0; i < 4; i++) if (hatsu.Slot(i) != null) count++;
+            float x = (Screen.width - (count * chipW + (count - 1) * gap)) / 2f, y = Screen.height - 64f;
+            string hex = ColorUtility.ToHtmlStringRGB(color);
+            for (int i = 0; i < 4; i++)
+            {
+                var a = hatsu.Slot(i);
+                if (a == null) continue;
+                var chip = new Rect(x, y, chipW, chipH);
+                HudGui.Panel(chip);
+                string key = i == 0 ? "V" : i.ToString();
+                float cd = a.CooldownRemaining;
+                bool affordable = player.Aura.Current >= a.cost;
+                string state = cd > 0f ? $"<color=#9aa4b2>{cd:0.0}s</color>" : affordable ? $"<color=#{hex}>ready</color>" : "<color=#ff7766>aura</color>";
+                GUI.Label(chip, $"<size=11><b><color=#ffc552>{key}</color></b> {Short(a.name)} · {state}</size>", HudGui.Center);
+                x += chipW + gap;
+            }
+            if (hatsu.Shield > 0f)
+                HudGui.ShadowLabel(new Rect((Screen.width - 200f) / 2f, y - 24f, 200f, 20f), $"<size=12><color=#{hex}>Shield {hatsu.Shield:0}</color></size>", HudGui.Center);
         }
 
+        static string Short(string name) => name.Length > 14 ? name.Substring(0, 13) + "…" : name;
+
+        /// <summary>Jajanken: the chant's progress, centred low on screen while it builds.</summary>
         void DrawChant()
         {
             var c = player.Combat;

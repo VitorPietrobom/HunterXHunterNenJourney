@@ -63,12 +63,12 @@ namespace HunterAwakening
             GUILayout.Space(6);
             bool learned = session.Player != null && session.Player.Aura.JajankenUnlocked;
             GUILayout.Label(learned
-                ? "<color=#66dd77><b>Learned</b></color> — hold or press <b>V</b> to use it."
+                ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own."
                 : "<color=#ffc552><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
             if (runtime != null)
             {
                 string state = runtime.Loaded
-                    ? $"<color=#66dd77>Running:</color> {runtime.Info.name} · cost {runtime.Info.cost:0} · cooldown {runtime.Info.cooldown:0.#}s · charge {runtime.Info.charge:0.#}s"
+                    ? $"<color=#66dd77>Running:</color> {runtime.Info.name} — {runtime.Info.Summary()}"
                     : $"<color=#ff7766>Not running:</color> {runtime.LastError ?? "no script."}";
                 GUILayout.Label($"<size=12>{state}</size>", HudGui.Wrap);
             }
@@ -90,7 +90,7 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
-                    ? $"<color=#66dd77>Looks good:</color> {meta.name} · cost {meta.cost:0} · cooldown {meta.cooldown:0.#}s · charge {meta.charge:0.#}s"
+                    ? $"<color=#66dd77>Looks good:</color> {meta.name} — {meta.Summary()}"
                     : $"<color=#ff7766>Problem:</color> {error}";
             if (GUILayout.Button("Save & use", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30)))
             {

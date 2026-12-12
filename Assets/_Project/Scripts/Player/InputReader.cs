@@ -11,6 +11,8 @@ namespace HunterAwakening
         InputAction move, look, sprint, jump, dodge, light, heavy, block, interact,
             ten, ren, zetsu, gyo, ko, hatsu, lockOn, pause, dashboard, previous, next, drillPrimary, save, load, help;
         InputAction[] all;
+        /// <summary>A created Hunter's extra techniques (hatsu.techniques), on 1, 2 and 3.</summary>
+        InputAction[] techniques;
 
         public Vector2 Move => move.ReadValue<Vector2>();
         public Vector2 Look => look.ReadValue<Vector2>();
@@ -39,6 +41,9 @@ namespace HunterAwakening
         public bool SavePressed => save.WasPressedThisFrame();
         public bool LoadPressed => load.WasPressedThisFrame();
         public bool HelpPressed => help.WasPressedThisFrame();
+        public bool TechniquePressed(int i) => techniques[i].WasPressedThisFrame();
+        public bool TechniqueHeld(int i) => techniques[i].IsPressed();
+        public const int TechniqueSlots = 3;
 
         void Awake()
         {
@@ -77,6 +82,8 @@ namespace HunterAwakening
 
             all = new[] { move, look, sprint, jump, dodge, light, heavy, block, interact, ten, ren, zetsu, gyo, ko, hatsu, lockOn, pause,
                           dashboard, previous, next, drillPrimary, save, load, help };
+            techniques = new[] { Button("Technique1", "<Keyboard>/1"), Button("Technique2", "<Keyboard>/2"), Button("Technique3", "<Keyboard>/3") };
+            all = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(all, techniques));
         }
 
         static InputAction Button(string name, params string[] bindings)

@@ -52,6 +52,9 @@ namespace HunterAwakening
         /// <summary>The source the interview generated, so edits can be undone.</summary>
         public string generatedSource = "";
         public List<string> interviewAnswers = new List<string>();
+        /// <summary>What the Hatsu remembers between sessions (nen.store / nen.recall): parallel keys and values.</summary>
+        public List<string> memoryKeys = new List<string>();
+        public List<string> memoryValues = new List<string>();
     }
 
     /// <summary>

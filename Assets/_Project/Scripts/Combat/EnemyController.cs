@@ -103,6 +103,45 @@ namespace HunterAwakening
         /// <summary>Struck while waiting at its post (field encounters engage the whole group).</summary>
         public event Action Provoked;
 
+        /// <summary>Any opponent took a hit (after damage): the target, the hit, how it landed and the damage dealt.</summary>
+        public static event Action<EnemyController, HitInfo, HitResult, float> AnyHit;
+        /// <summary>Any opponent fell.</summary>
+        public static event Action<EnemyController> AnyDefeated;
+
+        // ------------------------------------------------------------------ Nen effects (put on by a Hatsu)
+        float slowFactor = 1f, slowUntil, exposeFactor = 1f, exposeUntil, weakenFactor = 1f, weakenUntil, rootUntil;
+
+        /// <summary>How fast this opponent's time runs: below 1 while slowed (moves, winds up and recovers slower).</summary>
+        public float TimeScale => Time.time < slowUntil ? slowFactor : 1f;
+        public bool IsRooted => Time.time < rootUntil;
+        /// <summary>Damage taken multiplier (above 1 while exposed).</summary>
+        public float ExposeFactor => Time.time < exposeUntil ? exposeFactor : 1f;
+        /// <summary>Damage dealt multiplier (below 1 while weakened).</summary>
+        public float WeakenFactor => Time.time < weakenUntil ? weakenFactor : 1f;
+
+        public void Slow(float factor, float seconds)
+        {
+            slowFactor = Mathf.Clamp(factor, 0.2f, 1f);
+            slowUntil = Time.time + Mathf.Clamp(seconds, 0f, 10f);
+        }
+
+        public void Expose(float factor, float seconds)
+        {
+            exposeFactor = Mathf.Clamp(factor, 1f, 1.6f);
+            exposeUntil = Time.time + Mathf.Clamp(seconds, 0f, 10f);
+        }
+
+        public void Weaken(float factor, float seconds)
+        {
+            weakenFactor = Mathf.Clamp(factor, 0.4f, 1f);
+            weakenUntil = Time.time + Mathf.Clamp(seconds, 0f, 10f);
+        }
+
+        /// <summary>Held in place (it can still turn and strike what's in reach).</summary>
+        public void Root(float seconds) => rootUntil = Time.time + Mathf.Clamp(seconds, 0f, 6f);
+
+        void ClearNenEffects() => slowUntil = exposeUntil = weakenUntil = rootUntil = 0f;
+
         void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -189,6 +228,7 @@ namespace HunterAwakening
             health.RestoreFull();
             knockback = Vector3.zero;
             Enter(State.Inactive, 0f);
+            ClearNenEffects();
         }
 
         /// <summary>Shoves the opponent (Hatsu effects); it slides and slows like any knockback.</summary>
@@ -232,7 +272,7 @@ namespace HunterAwakening
             dealt = 0f;
             if (state == State.Inactive) Provoked?.Invoke();
             if (!IsActive) return HitResult.None;
-            float damage = hit.damage * (1f - damageReduction);
+            float damage = hit.damage * (1f - damageReduction) * ExposeFactor;
             var result = HitResult.Landed;
 
             if (hit.ambush)
@@ -277,14 +317,17 @@ namespace HunterAwakening
             {
                 Enter(State.Defeated, 0f);
                 if (tipOverOnDefeat) transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 90f);
+                ClearNenEffects();
                 Defeated?.Invoke();
+                AnyDefeated?.Invoke(this);
             }
+            AnyHit?.Invoke(this, hit, result, dealt);
             return result;
         }
 
         void Update()
         {
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime * TimeScale;
             if (controller.enabled && state != State.Defeated)
             {
                 verticalVelocity = controller.isGrounded ? -2f : verticalVelocity - 22f * dt;
@@ -345,7 +388,7 @@ namespace HunterAwakening
             cooldown -= dt * (Intimidated ? 0.4f : 1f) * (player.IsChargingRock ? 1.8f : 1f);
 
             FaceTowards(player.transform.position, 540f * dt);
-            Vector3 move = distance > attackRange * 0.85f ? to.normalized * moveSpeed : Vector3.zero;
+            Vector3 move = distance > attackRange * 0.85f && !IsRooted ? to.normalized * moveSpeed : Vector3.zero;
             move += Separation() * moveSpeed;
             if (move.sqrMagnitude > 0.0001f) controller.Move(move * dt);
             // In a group, one wind-up at a time: the others circle and wait their turn.
@@ -385,7 +428,7 @@ namespace HunterAwakening
             Vector3 to = player.transform.position - transform.position;
             to.y = 0f;
             if (to.magnitude <= attackRange + 0.4f && Vector3.Angle(transform.forward, to) < 70f)
-                player.ReceiveHit(attackDamage, this);
+                player.ReceiveHit(attackDamage * WeakenFactor, this);
             cooldown = attackCooldown;
             if (state == State.Telegraph) Enter(State.Recovery, recoveryTime); // a parry may already have staggered us
         }
