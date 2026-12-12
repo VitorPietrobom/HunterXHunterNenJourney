@@ -111,9 +111,14 @@ namespace HunterAwakening
             }
             else
             {
-                goal = "<color=#66dd77>The King has fallen</color>";
-                detail = "Keep training — Killua (Godspeed) waits at the arena.";
-                target = null;
+                int wins = session.Progression.State.kingDefeats;
+                goal = boss != null && boss.RematchLevel > 0
+                    ? $"Defeat the returned King  <color=#b98cff>★{boss.RematchLevel}</color>"
+                    : $"<color=#66dd77>The King has fallen</color>{(wins > 1 ? $"  <color=#9aa4b2>×{wins}</color>" : "")}";
+                detail = boss != null && boss.RematchLevel > 0
+                    ? "He waits on his throne, stronger than before."
+                    : "Keep training — Killua (Godspeed) waits at the arena, and the King can be called back at the castle gate, stronger each time.";
+                target = boss != null && boss.RematchLevel > 0 ? boss : null;
             }
             if (target != null && !target.Engaged)
             {

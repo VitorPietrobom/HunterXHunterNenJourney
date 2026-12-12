@@ -82,6 +82,8 @@ namespace HunterAwakening
         public HunterProfile hunter = new HunterProfile();
         /// <summary>Hunter experience from beating opponents (Hunter Level is derived from it).</summary>
         public double hunterXp;
+        /// <summary>Times the King has been beaten (each rematch brings him back stronger).</summary>
+        public int kingDefeats;
         public int trainingSessions;
         public double activePlaySeconds;
         public bool hasPosition;

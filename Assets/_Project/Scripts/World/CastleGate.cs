@@ -46,8 +46,26 @@ namespace HunterAwakening
             if (announce) Session.PushNotice("A tremor runs through the woods: the King's seal on the castle gate is gone.", 5f);
         }
 
+        Encounter King
+        {
+            get
+            {
+                foreach (var e in Encounter.All)
+                    if (e.IsBoss) return e;
+                return null;
+            }
+        }
+
         public override string GetPrompt()
         {
+            var king = King;
+            if (open && king != null && king.Cleared)
+            {
+                if (king.RematchLevel > 0) return $"The King waits on his throne (rematch ★{king.RematchLevel}).";
+                int n = Mathf.Max(1, Session.Progression.State.kingDefeats);
+                var (health, damage, _) = Encounter.RematchScale(n);
+                return $"[E] Call the King back — rematch ★{n} (health ×{health:0.0}, damage ×{damage:0.0}, more XP)";
+            }
             if (open) return "The castle gate stands open. The King waits inside.";
             int total = Encounter.SquadCount();
             int left = Encounter.SquadsLeft();
@@ -56,6 +74,14 @@ namespace HunterAwakening
 
         public override void Interact(PlayerContext player)
         {
+            var king = King;
+            if (open && king != null && king.Cleared && king.RematchLevel == 0)
+            {
+                king.Rematch();
+                Session.PushNotice($"A pressure fills the castle: the King has returned, stronger (rematch ★{king.RematchLevel}). He waits on his throne.", 5f);
+                ImpactEffects.RivalFlare(3f);
+                return;
+            }
             if (!open) Session.PushNotice($"The seal holds. {Encounter.SquadsLeft()} ant camp(s) still guard the woods.", 2.5f);
         }
     }

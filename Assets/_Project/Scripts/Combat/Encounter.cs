@@ -32,6 +32,37 @@ namespace HunterAwakening
 
         PlayerContext player;
         CombatTracker tracker;
+        /// <summary>The King's rematch level in this fight (0 = the story fight).</summary>
+        int rematch;
+        float xpFactor = 1f;
+
+        /// <summary>How strong the King is at rematch <paramref name="n"/>: health, damage and XP multipliers.</summary>
+        public static (float health, float damage, float xp) RematchScale(int n) => (1f + 0.4f * n, 1f + 0.2f * n, 1f + 0.5f * n);
+
+        /// <summary>
+        /// The King returns (after his first defeat): his members stand again at their posts, tougher with every win the
+        /// player already has over him.
+        /// </summary>
+        public void Rematch()
+        {
+            if (!isBoss || Engaged) return;
+            var progression = GameSession.Instance.Progression;
+            // A save from before rematches existed has beaten him once without counting it.
+            if (progression.State.kingDefeats < 1) progression.State.kingDefeats = 1;
+            rematch = progression.State.kingDefeats;
+            var (health, damage, xp) = RematchScale(rematch);
+            xpFactor = xp;
+            for (int i = 0; i < members.Length; i++)
+            {
+                var m = members[i];
+                m.gameObject.SetActive(true);
+                if (m.TryGetComponent(out CharacterController cc)) cc.enabled = true;
+                if (i < stats.Length) m.ApplyTier(stats[i].Scaled(health, damage, 1f));
+                m.ResetToIdle();
+            }
+        }
+
+        public int RematchLevel => rematch;
         float[] defeatedAt;
         bool fightLost;
 
@@ -195,7 +226,7 @@ namespace HunterAwakening
 
             var session = GameSession.Instance;
             var progression = session.Progression;
-            GrantXp(index < stats.Length ? stats[index].xp : 0f, m.transform.position);
+            GrantXp((index < stats.Length ? stats[index].xp : 0f) * xpFactor, m.transform.position);
 
             bool allDown = true;
             foreach (var other in members)
@@ -207,6 +238,15 @@ namespace HunterAwakening
             HitFeedback.SlowMotion(0.3f, isBoss ? 1.6f : 0.9f);
             if (isBoss)
             {
+                progression.State.kingDefeats++;
+                progression.NotifyChanged();
+                if (rematch > 0)
+                {
+                    session.PushNotice($"The King falls again (rematch ★{rematch}). Next time he'll be stronger still.", 6f);
+                    rematch = 0;
+                    xpFactor = 1f;
+                    return;
+                }
                 session.PushNotice("The King has fallen. You did it, Hunter — the Chimera Ant threat is over.", 10f);
                 if (!progression.HasHeardStory("ending") && session.TryGetComponent(out EndingScreen ending)) ending.ShowAfter(4f);
             }
