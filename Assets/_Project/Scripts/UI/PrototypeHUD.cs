@@ -209,6 +209,8 @@ namespace HunterAwakening
             string keys = "";
             if (a.CanKo || a.KoUnlocked) keys += "<color=#ffc552><b>F</b></color> Ko   ";
             if (a.JajankenUnlocked) keys += $"<color=#ffc552><b>V</b></color> {(p.IsCustomHunter ? p.Hunter.hatsuName : "Rock")}   ";
+            if (a.JajankenUnlocked && hatsu != null && hatsu.Loaded && hatsu.Info.techniques != null && hatsu.Info.techniques.Length > 0)
+                keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
             GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>Sessions {p.TrainingSessions} · <b>Tab</b> dashboard & guide · <b>F1</b> controls</color></size>", HudGui.Small);
@@ -245,7 +247,8 @@ namespace HunterAwakening
             if (!p.KnowsInsight(AuraController.KoInsight))
                 return $"Learn Ko: Ren mastery 40 and Max Output 18 from the Ren Circle (Ren {p.GetMastery(TechniqueId.Ren):0}, Max Output {p.GetAttribute(AttributeId.MaxOutput):0.0}).";
             if (!p.KnowsInsight(AuraController.JajankenInsight))
-                return $"Learn {(p.IsCustomHunter ? "your Hatsu, " + p.Hunter.hatsuName : "Jajanken")}: Ren mastery 50 (Ren {p.GetMastery(TechniqueId.Ren):0}) — keep fighting with Ren up and training at the Ren Circle.";
+                return $"Learn {(p.IsCustomHunter ? "your Hatsu, " + p.Hunter.hatsuName : "Jajanken")}: Ren mastery 50 (Ren {p.GetMastery(TechniqueId.Ren):0}) — keep fighting with Ren up and training at the Ren Circle."
+                       + (p.IsCustomHunter ? " (Try it already: Tab → Hatsu → Practice.)" : "");
             if (p.BestSparringTime("elite") <= 0f)
                 return "Beat Killua (Godspeed), the arena's strongest sparring partner.";
             int left = 0;

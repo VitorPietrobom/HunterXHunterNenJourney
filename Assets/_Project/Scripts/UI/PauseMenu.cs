@@ -95,6 +95,7 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Resume", HudGui.PrimaryButton, GUILayout.Height(38))) session.SetPaused(false);
             if (GUILayout.Button("Save", GUILayout.Width(96), GUILayout.Height(38)) && session.Save()) session.PushNotice("Game saved.");
+            if (GUILayout.Button("Title", GUILayout.Width(96), GUILayout.Height(38))) session.ReturnToTitle();
             if (GUILayout.Button("Quit", GUILayout.Width(96), GUILayout.Height(38)))
             {
                 session.Save();

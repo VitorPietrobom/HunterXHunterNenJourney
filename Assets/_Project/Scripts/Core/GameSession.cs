@@ -170,6 +170,16 @@ namespace HunterAwakening
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
+        /// <summary>Saves and goes back to the title screen (to switch Hunters, or just to see it again).</summary>
+        public void ReturnToTitle()
+        {
+            if (SaveService.Started(Progression.State)) Save();
+            leavingScene = true;
+            SetPaused(false);
+            TitleScreen.RequestTitle();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
         /// <summary>Saves this Hunter and reloads into another save slot (an empty slot opens the creator).</summary>
         public void SwitchSlot(int slot)
         {

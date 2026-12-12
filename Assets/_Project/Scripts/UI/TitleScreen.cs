@@ -83,6 +83,13 @@ namespace HunterAwakening
             else RequestNewGame();
         }
 
+        /// <summary>The pause menu's "Title": show the title again after the reload.</summary>
+        public static void RequestTitle()
+        {
+            shownThisLaunch = false;
+            creatorPending = false;
+        }
+
         /// <summary>Skips the title (tests, or anything that starts play programmatically).</summary>
         public static void SkipThisLaunch() => shownThisLaunch = true;
 
