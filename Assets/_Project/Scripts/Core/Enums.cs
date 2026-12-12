@@ -77,7 +77,16 @@ namespace HunterAwakening
         {
             TechniqueId.LightAttack => "Light Attack",
             TechniqueId.HeavyAttack => "Heavy Attack",
+            TechniqueId.Jajanken => HatsuLabel(),
             _ => id.ToString()
         };
+
+        /// <summary>The Hatsu's mastery is stored as Jajanken's; a created Hunter sees their own ability's name.</summary>
+        static string HatsuLabel()
+        {
+            var session = GameSession.Instance;
+            return session != null && session.Progression != null && session.Progression.IsCustomHunter
+                ? $"Hatsu ({session.Progression.Hunter.hatsuName})" : "Jajanken";
+        }
     }
 }
