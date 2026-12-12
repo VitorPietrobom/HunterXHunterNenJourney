@@ -394,6 +394,8 @@ namespace HunterAwakening
         bool Call(Use use, DynValue fn, params DynValue[] args)
         {
             if (script == null || fn == null || fn.Type != DataType.Function) return false;
+            // A callback from a script that has since been replaced (Save & use while a shot was in flight): drop it.
+            if (fn.Function.OwnerScript != script) return false;
             var saved = current;
             current = use ?? new Use();
             try
