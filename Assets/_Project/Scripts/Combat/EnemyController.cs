@@ -175,6 +175,13 @@ namespace HunterAwakening
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
+
+        // A destroyed opponent (a practice dummy, say) must stop listening to the player's attacks.
+        void OnDestroy()
+        {
+            if (player != null) player.AttackStarted -= OnPlayerAttackStarted;
+            player = null;
+        }
         HitFlash hitFlash;
 
         /// <summary>Loads an opponent tier's fixed stats (only between matches).</summary>
