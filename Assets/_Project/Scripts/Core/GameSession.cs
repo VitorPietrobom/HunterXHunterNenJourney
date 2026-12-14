@@ -95,6 +95,7 @@ namespace HunterAwakening
             if (GetComponent<EndingScreen>() == null) gameObject.AddComponent<EndingScreen>();
             if (GetComponent<CheatMenu>() == null) gameObject.AddComponent<CheatMenu>();
             if (GetComponent<QuestTracker>() == null) gameObject.AddComponent<QuestTracker>();
+            if (GetComponent<HunterExam>() == null) gameObject.AddComponent<HunterExam>();
             Progression.Notice += text => PushNotice(text, 5f);
         }
 
@@ -153,7 +154,9 @@ namespace HunterAwakening
         public bool Save()
         {
             if (leavingScene || Progression == null) return false;
-            if (player != null) Progression.CapturePosition(player.transform.position, player.transform.eulerAngles.y);
+            if (HunterExam.Instance != null && HunterExam.Instance.Running)
+                Progression.CapturePosition(HunterExam.Instance.HomePosition, HunterExam.Instance.HomeYaw); // the exam isn't saved midway
+            else if (player != null) Progression.CapturePosition(player.transform.position, player.transform.eulerAngles.y);
             try
             {
                 Saves.Save(Progression.State);

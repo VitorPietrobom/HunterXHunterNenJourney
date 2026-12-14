@@ -100,6 +100,8 @@ namespace HunterAwakening
         public double hunterXp;
         /// <summary>Times the King has been beaten (each rematch brings him back stronger).</summary>
         public int kingDefeats;
+        /// <summary>Times the Hunter Exam was attempted (failing is fine: apply again whenever you like).</summary>
+        public int examAttempts;
         /// <summary>Money (Jenny): quest rewards now; travel, the Hunter Portal and items later.</summary>
         public long jenny;
         /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>

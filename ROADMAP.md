@@ -9,7 +9,7 @@ This file tracks what exists, what is missing, and what to do next.
 
 ## Where we are
 
-**Direction now:** the open-world career below. Phase 1 (quests, the "nobody" start, discovering Nen, Nen defined at the first divination, the ants as a rumour) is done; **next is Phase 2, the Hunter Exam.** Everything else in this file is the systems those phases build on.
+**Direction now:** the open-world career below. Phases 1 (quests, the "nobody" start, discovering Nen, Nen at the first divination, the ants as a rumour) and 2 (the Hunter Exam) are done; **next is Phase 3, items and money.** Everything else in this file is the systems those phases build on.
 
 The first playable vertical slice exists: the `TrainingSandbox` scene (built by **Hunter Awakening → Build Prototype Scene**), three physical drills, aura awakening, Ten/Ren, an aura control drill, a fixed-stat sparring rival, fatigue, save/load and a progression dashboard. Killua is the animated player model (12 Mixamo clips).
 
@@ -56,11 +56,14 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
    - **The ants as a rumour:** camps and castle stay dormant until *Rumours from the Woods* and Kite's talk.
    - Old saves catch up silently.
    - *Verified in play by stepping components by hand; needs a real playthrough from a new save.*
-2. 🔥 **The Hunter Exam**
-   - Entry bar, then the exam as an event in phases: an endurance marathon, a dangerous zone, a final duel.
-   - Pass or fail; retake any time.
-   - The **Hunter License** and its perks; the post-exam Nen quest for Hunters who passed on strength alone.
-3. ◻️ **Items and money**
+2. ✅ **The Hunter Exam**
+   - **Registration booth** in town (next to the Guide board): shows the bar (Strength, Speed, Endurance 20) and takes applications.
+   - Three phases on the exam grounds (south-east): **the Marathon** (two laps of checkpoints against a clock set by the bar's running speed), **the Wilds** (four beasts in 150 s), **the Final Duel** (a seasoned examinee).
+   - Knocked out or out of time = fail, flown home; apply again at once, attempts are counted. The exam isn't saved midway.
+   - Passing grants the **Hunter License** (quest step, Netero's word, +10% XP from fights). The post-exam Nen path already opens from the license.
+   - *Verified in play by driving each phase from a harness (pass, knockout, timeout, retake); needs a real run with your hands.*
+   - Later: a real "airship" transition and its own area (Phase 5), more varied trials, more License perks (Phase 4's Portal).
+3. 🔥 **Items and money**
    - Enemies drop items. Jenny (already earned from quests) gets real uses.
    - An inventory; consumables (health, stamina, aura); materials to sell; maybe training gear that speeds up specific drills.
 4. ◻️ **The Hunter Portal** (licensed Hunters)

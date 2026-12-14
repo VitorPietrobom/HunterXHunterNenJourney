@@ -327,6 +327,7 @@ namespace HunterAwakening
         {
             var session = GameSession.Instance;
             if (session == null || xp <= 0f) return;
+            if (session.Progression.HasHeardStory(Quests.Licensed)) xp *= HunterExam.LicenseXpBonus;
             DamageNumbers.Callout(at + Vector3.up * 2.6f, $"+{xp:0} XP");
             if (session.Progression.AddHunterXp(xp) <= 0) return;
             var p = session.Player;
