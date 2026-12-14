@@ -49,8 +49,8 @@ namespace HunterAwakening
         // The shroud stays under the bloom threshold (intensity ~1) so it keeps its colour instead of turning white.
         static readonly Look Ten = new Look { alpha = 0.5f, intensity = 0.9f, thickness = 0.012f, flameHeight = 0.012f, rise = 0.5f, turbulence = 0.25f,
             rate = 30f, speed = 0.3f, size = 0.05f, life = 0.5f, surfaceRate = 90f, surfaceSize = 0.07f, surfaceOut = 0.05f, moteRate = 6f, light = 0.4f, ground = 0.25f };
-        static readonly Look Ren = new Look { alpha = 0.8f, intensity = 1.05f, thickness = 0.02f, flameHeight = 0.05f, rise = 1.6f, turbulence = 0.7f,
-            rate = 60f, speed = 1.4f, size = 0.13f, life = 0.6f, streakRate = 10f, surfaceRate = 320f, surfaceSize = 0.16f, surfaceOut = 0.35f, moteRate = 40f, light = 1.6f, ground = 1f };
+        static readonly Look Ren = new Look { alpha = 0.55f, intensity = 0.9f, thickness = 0.02f, flameHeight = 0.05f, rise = 1.6f, turbulence = 0.7f,
+            rate = 85f, speed = 1.9f, size = 0.16f, life = 0.7f, streakRate = 5f, surfaceRate = 280f, surfaceSize = 0.21f, surfaceOut = 0.55f, moteRate = 40f, light = 1.6f, ground = 1f };
         static readonly Look Ken = new Look { alpha = 0.95f, intensity = 1f, thickness = 0.035f, flameHeight = 0.02f, rise = 0.9f, turbulence = 0.35f,
             rate = 40f, speed = 0.6f, size = 0.09f, life = 0.45f, streakRate = 3f, surfaceRate = 380f, surfaceSize = 0.11f, surfaceOut = 0.12f, moteRate = 18f, light = 1.1f, ground = 0.7f };
         static readonly Look Broken = new Look { alpha = 0.9f, intensity = 1.3f, thickness = 0.02f, flameHeight = 0.08f, rise = 3f, turbulence = 1f,
@@ -209,6 +209,8 @@ namespace HunterAwakening
                 // The envelope: particles born on this mesh's real, animated surface.
                 var surface = CreateSurfaceSystem(source);
                 float weight = source.localBounds.size.sqrMagnitude; // bigger meshes (body, clothes) emit more
+                // Hair is layered: emitting from every layer stacks flames over the head into a white blob.
+                if (source.name.ToLowerInvariant().Contains("hair")) weight *= 0.35f;
                 surfaces.Add((surface, weight));
                 surfaceWeight += weight;
             }
@@ -462,7 +464,7 @@ namespace HunterAwakening
             // The aura's own colour, a touch brighter: saturated, not washed toward white.
             var p = new ParticleSystem.EmitParams
             {
-                startColor = new Color(color.r, color.g, color.b, 0.7f),
+                startColor = new Color(color.r, color.g, color.b, 0.45f), // many overlap: keep each faint so the sum stays coloured
                 applyShapeToPosition = true, // keep the mesh's surface as the birthplace
             };
             foreach (var (system, weight) in surfaces)
@@ -512,9 +514,9 @@ namespace HunterAwakening
             glowLight.range = 3f + 1.5f * current.ground;
 
             float g = Mathf.Clamp01(current.ground * current.alpha + flash * 0.8f);
-            float radius = 0.7f + 0.5f * current.ground + 0.6f * flash;
+            float radius = 0.9f + 0.6f * current.ground + 0.6f * flash;
             groundGlow.localScale = new Vector3(radius, 1f, radius);
-            var c = color * (0.55f * g);
+            var c = color * (0.9f * g);
             c.a = 1f;
             var colors = groundMesh.colors;
             if (colors[0] != c)
