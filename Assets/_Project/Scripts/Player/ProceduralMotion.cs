@@ -28,8 +28,8 @@ namespace HunterAwakening
         [SerializeField] float maxHipDrop = 0.35f;
 
         [Header("Lean")]
-        [SerializeField] float maxBank = 14f;
-        [SerializeField] float maxPitch = 9f;
+        [SerializeField] float maxBank = 8f;
+        [SerializeField] float maxPitch = 5f;
 
         Animator animator;
         PlayerContext player;
@@ -42,7 +42,8 @@ namespace HunterAwakening
         float bank, tilt;
         Vector3 lastVelocity, lastPosition;
         float lastYaw;
-        float dip, dipVelocity;
+        float dip, airTime, feetWeight, yawRateSmoothed;
+        Vector3 smoothVelocity, smoothAccel;
         float flinch;
         bool wasAirborne;
         float breathPhase;
@@ -115,9 +116,12 @@ namespace HunterAwakening
             }
             else animator.SetLookAtWeight(0f);
 
-            // Feet on the ground. Only when standing or moving on the ground; less at a sprint, where the feet barely touch.
+            // Feet on the ground — only when standing (nearly) still: mid-stride, the clip's own feet look better than
+            // feet pulled to the ground. Faded in and out so a landing or a first step never snaps the legs.
             bool grounded = player.Motor.IsGrounded && !driver.Airborne && !player.Motor.IsDodging;
-            float feet = grounded ? freedom * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(4f, 12f, SpeedNow())) : 0f;
+            float feetTarget = grounded && SpeedNow() < 1f ? freedom : 0f;
+            feetWeight = Mathf.MoveTowards(feetWeight, feetTarget, 3f * dt);
+            float feet = feetWeight;
             float dropL = PlaceFoot(AvatarIKGoal.LeftFoot, feet);
             float dropR = PlaceFoot(AvatarIKGoal.RightFoot, feet);
             // The hips sink by the lower foot's reach (never rise), plus the landing dip.
@@ -238,31 +242,37 @@ namespace HunterAwakening
             if (dt <= 0f) return;
             float freedom = Freedom();
 
-            // Motion in the body's own frame: forward acceleration and turn rate.
+            // Motion in the body's own frame. Keyboard movement starts, stops and turns instantly, so the raw numbers
+            // spike; everything is smoothed before it moves the spine, or each key press would jerk it.
             Vector3 velocity = (transform.position - lastPosition) / dt;
             lastPosition = transform.position;
             velocity.y = 0f;
-            if (velocity.sqrMagnitude > 2500f) velocity = lastVelocity; // a teleport, not a sprint
-            Vector3 accel = (velocity - lastVelocity) / dt;
-            lastVelocity = Vector3.Lerp(lastVelocity, velocity, 1f - Mathf.Exp(-20f * dt));
+            if (velocity.sqrMagnitude > 2500f) velocity = smoothVelocity; // a teleport, not a sprint
+            Vector3 previous = smoothVelocity;
+            smoothVelocity = Vector3.Lerp(smoothVelocity, velocity, 1f - Mathf.Exp(-6f * dt));
+            smoothAccel = Vector3.Lerp(smoothAccel, (smoothVelocity - previous) / dt, 1f - Mathf.Exp(-6f * dt));
+            lastVelocity = smoothVelocity;
             float yaw = transform.eulerAngles.y;
-            float yawRate = Mathf.DeltaAngle(lastYaw, yaw) / dt;
+            yawRateSmoothed = Mathf.Lerp(yawRateSmoothed, Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -540f, 540f), 1f - Mathf.Exp(-6f * dt));
             lastYaw = yaw;
-            float speed = velocity.magnitude;
-            float forwardAccel = Vector3.Dot(accel, transform.forward);
+            float speed = smoothVelocity.magnitude;
+            float forwardAccel = Vector3.Dot(smoothAccel, transform.forward);
 
             // Bank into the turn (more the faster you go), tip forward when speeding up and back when braking.
-            float bankTarget = Mathf.Clamp(-yawRate * speed * 0.012f, -maxBank, maxBank) * freedom;
-            float tiltTarget = Mathf.Clamp(forwardAccel * 0.6f + speed * 0.25f, -maxPitch * 0.7f, maxPitch) * freedom;
-            bank = Mathf.Lerp(bank, bankTarget, 1f - Mathf.Exp(-6f * dt));
-            tilt = Mathf.Lerp(tilt, tiltTarget, 1f - Mathf.Exp(-5f * dt));
-
-            // Landing: a spring that dips the hips and settles.
+            // Only on the ground: in the air the jump clip owns the body.
             bool airborne = driver.Airborne;
-            if (wasAirborne && !airborne) dipVelocity = Mathf.Min(0.18f, 0.06f + 0.02f * Mathf.Abs(velocity.magnitude)) * 12f;
+            float lean = airborne ? 0f : freedom;
+            float bankTarget = Mathf.Clamp(-yawRateSmoothed * speed * 0.004f, -maxBank, maxBank) * lean;
+            float tiltTarget = Mathf.Clamp(forwardAccel * 0.15f + speed * 0.12f, -maxPitch * 0.6f, maxPitch) * lean;
+            bank = Mathf.Lerp(bank, bankTarget, 1f - Mathf.Exp(-5f * dt));
+            tilt = Mathf.Lerp(tilt, tiltTarget, 1f - Mathf.Exp(-4f * dt));
+
+            // Landing: the hips give a little (more after a longer fall) and settle back, without bouncing.
+            if (airborne) airTime += dt;
+            else if (wasAirborne) dip = Mathf.Min(0.09f, 0.03f + 0.06f * airTime);
+            if (!airborne) airTime = 0f;
             wasAirborne = airborne;
-            dipVelocity += (-dip * 180f - dipVelocity * 18f) * dt;
-            dip = Mathf.Clamp(dip + dipVelocity * dt, -0.05f, 0.2f);
+            dip = Mathf.Lerp(dip, 0f, 1f - Mathf.Exp(-7f * dt));
 
             flinch = Mathf.MoveTowards(flinch, 0f, 4f * dt);
             float flinchAngle = -10f * flinch * flinch; // a sharp recoil backwards

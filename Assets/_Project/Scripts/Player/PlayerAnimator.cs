@@ -244,26 +244,21 @@ namespace HunterAwakening
             }
 
             float scale = animator.humanScale * animator.transform.lossyScale.y;
+            if (groundSpeed < idleThreshold) return State.Idle;
+
             if (hasLocomotion)
             {
-                // Pace: 0 standing, 1 at running speed, 2 at sprinting speed — blended, so speed changes never cut.
-                var p = GameSession.Instance.Progression;
-                double speedStat = p.GetAttribute(AttributeId.Speed);
-                float run = Mathf.Max(0.5f, StatEffects.RunSpeed(speedStat) * p.Fatigue.PerformanceMultiplier);
-                float sprint = Mathf.Max(run + 0.5f, StatEffects.SprintSpeed(speedStat) * p.Fatigue.PerformanceMultiplier);
-                float target = groundSpeed < idleThreshold ? 0f
-                    : groundSpeed <= run ? groundSpeed / run
-                    : 1f + Mathf.Clamp01((groundSpeed - run) / (sprint - run));
-                if (motor.IsSprinting) target = Mathf.Max(target, 1.2f); // leaning into the sprint from its first step
-                pace = Mathf.Lerp(pace, target, 1f - Mathf.Exp(-8f * Time.deltaTime));
+                // Only Run (1) and Sprint (2) blend; standing still is its own clip, faded to as before. Blending the
+                // idle fighting stance into the run by speed left the guard half-raised whenever speed and clip disagreed.
+                float target = motor.IsSprinting ? 2f : 1f;
+                pace = Mathf.Clamp(Mathf.Lerp(Mathf.Max(pace, 1f), target, 1f - Mathf.Exp(-6f * Time.deltaTime)), 1f, 2f);
                 animator.SetFloat(PaceParam, pace);
                 // Play the blend at the speed the feet need: the clips' own root speeds, mixed like the blend.
-                float clipSpeed = pace <= 1f ? runClipSpeed : Mathf.Lerp(runClipSpeed, sprintClipSpeed, pace - 1f);
-                playback = pace < 0.2f ? 1f : Mathf.Clamp(groundSpeed / (clipSpeed * scale), 0.6f, 2.4f);
+                float clipSpeed = Mathf.Lerp(runClipSpeed, sprintClipSpeed, pace - 1f);
+                playback = Mathf.Clamp(groundSpeed / (clipSpeed * scale), 0.6f, 2.4f);
                 return State.Locomotion;
             }
 
-            if (groundSpeed < idleThreshold) return State.Idle;
             if (motor.IsSprinting)
             {
                 playback = Mathf.Clamp(groundSpeed / (sprintClipSpeed * scale), 0.6f, 2.4f);
