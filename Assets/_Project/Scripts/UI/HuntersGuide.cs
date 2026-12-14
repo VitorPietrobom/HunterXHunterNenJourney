@@ -124,11 +124,11 @@ namespace HunterAwakening
                     "<b>Specialist</b> — anything else. Abilities that fit no other type.")),
 
             new Chapter("Your Hatsu",
-                new Entry("The ability", "", p => p.IsCustomHunter, "Gon's Hatsu is Jajanken (next chapter). A created Hunter's is written by Kite's interview.",
+                new Entry("The ability", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Gon's Hatsu is Jajanken (next chapter). A created Hunter's is written by Kite's interview at their first Water Divination.",
                     p => $"<b>{p.Hunter.hatsuName}</b> ({p.Hunter.nenType}). {p.Hunter.hatsuDescription}\n" +
                          "Learned with Ko and Ren mastery 50; then <b>V</b> uses it, <b>1 2 3</b> its techniques, and its passives react on their own. " +
                          "Before that, <b>Tab → Hatsu → Practice</b> lets you try it on straw dummies for 90 s."),
-                new Entry("It's code — change it", "", p => p.IsCustomHunter, "Only for created Hunters.",
+                new Entry("It's code — change it", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Only for created Hunters, once their Nen is revealed.",
                     p => "Your Hatsu is a Lua script, run safely inside the game. Open the dashboard (Tab → Hatsu) to read it, change numbers, " +
                          "targets or the whole idea, <b>Check</b> it and <b>Save & use</b>. The page lists everything the nen API can do. " +
                          "Each use can only deal so much power for the aura it costs, so make it clever rather than huge. " +

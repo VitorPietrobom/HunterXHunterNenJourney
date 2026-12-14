@@ -27,7 +27,8 @@ namespace HunterAwakening
             GUILayout.BeginArea(new Rect(area.x + 18, area.y + 12, area.width - 36, area.height - 24));
             GUILayout.Label("HUNTER: AWAKENING", HudGui.Eyebrow);
             var page = session.Page;
-            if (page == GameSession.DashboardPage.Hatsu && !p.IsCustomHunter) page = session.Page = GameSession.DashboardPage.Progression;
+            bool hasHatsu = p.IsCustomHunter && p.Hunter.NenRevealed; // a created Hunter's Hatsu exists after their first divination
+            if (page == GameSession.DashboardPage.Hatsu && !hasHatsu) page = session.Page = GameSession.DashboardPage.Progression;
             GUILayout.Label(page == GameSession.DashboardPage.Guide ? "Hunter's Guide" : page == GameSession.DashboardPage.Hatsu ? "Hatsu"
                 : page == GameSession.DashboardPage.Quests ? "Quests" : "Progression", HudGui.Title);
             GUILayout.BeginHorizontal();
@@ -43,7 +44,7 @@ namespace HunterAwakening
             Tab("Quests (J)", GameSession.DashboardPage.Quests);
             Tab("Progression", GameSession.DashboardPage.Progression);
             Tab("Hunter's Guide", GameSession.DashboardPage.Guide);
-            if (p.IsCustomHunter) Tab("Hatsu", GameSession.DashboardPage.Hatsu);
+            if (hasHatsu) Tab("Hatsu", GameSession.DashboardPage.Hatsu);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (page != GameSession.DashboardPage.Progression)

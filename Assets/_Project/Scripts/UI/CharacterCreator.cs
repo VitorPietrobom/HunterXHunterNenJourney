@@ -4,14 +4,14 @@ using UnityEngine;
 namespace HunterAwakening
 {
     /// <summary>
-    /// A new game's first choice: play as Gon, or create a Hunter. Creating one goes through a customization page
-    /// (name, body, height, aura colour — previewed live on the title screen's orbiting camera), Kite's interview,
-    /// and the result: the Nen type and an original Hatsu, written as a Lua script the player can read and edit.
-    /// Opened by the title screen; it keeps the title's input block until the player starts.
+    /// A new game's first choice: play as Gon, or create a Hunter — name, body, height and aura colour, previewed live
+    /// on the title screen's orbiting camera. A created Hunter starts with no Nen at all: their Nen type and Hatsu are
+    /// defined later, at their first Water Divination, where Kite interviews them (OpenNenInterview) — his eight
+    /// questions, or an open interview with the player's own AI — and writes the Hatsu as a Lua script.
     /// </summary>
     public class CharacterCreator : MonoBehaviour
     {
-        enum Page { Closed, Choice, Customize, Interview, Result, AiPrompt, AiImport }
+        enum Page { Closed, Choice, Customize, NenIntro, Interview, Result, AiPrompt, AiImport }
 
         static readonly Color[] Swatches =
         {
@@ -30,6 +30,8 @@ namespace HunterAwakening
         bool importOk;
         HatsuRuntime.Meta importMeta;
         System.Action onDone;
+        /// <summary>Opened at the divination glass (in play), not on the title screen.</summary>
+        bool nenMode;
 
         public bool IsOpen => page != Page.Closed;
 
@@ -40,12 +42,33 @@ namespace HunterAwakening
         {
             session ??= GetComponent<GameSession>(); // may be opened before its own Awake ran
             onDone = done;
-            profile = new HunterProfile { custom = true, name = "", body = "Gon" };
+            nenMode = false;
+            profile = new HunterProfile { custom = true, name = "", body = "Gon", hatsuName = "", hatsuSource = "", generatedSource = "" };
             picks.Clear();
             bodyIndex = 0;
             autoColor = true;
             page = Page.Choice;
         }
+
+        /// <summary>
+        /// A created Hunter's first Water Divination: before the water answers, Kite interviews them and their Nen type
+        /// and Hatsu are written. <paramref name="done"/> runs once they're defined (the pour then continues).
+        /// </summary>
+        public void OpenNenInterview(System.Action done)
+        {
+            session ??= GetComponent<GameSession>();
+            onDone = done;
+            nenMode = true;
+            var current = session.Progression.Hunter;
+            profile = JsonUtility.FromJson<HunterProfile>(JsonUtility.ToJson(current)); // edit a copy until it's settled
+            autoColor = profile.auraFromType;
+            picks.Clear();
+            session.NenInterviewOpen = true;
+            page = Page.NenIntro;
+        }
+
+        /// <summary>Where "Back" leads from the interview pages.</summary>
+        Page Start => nenMode ? Page.NenIntro : Page.Customize;
 
         PlayerBodies Bodies => session.Player != null ? session.Player.GetComponent<PlayerBodies>() : null;
 
@@ -57,6 +80,7 @@ namespace HunterAwakening
 
         void Finish(HunterProfile chosen)
         {
+            chosen.auraFromType = autoColor;
             session.Progression.SetHunter(chosen);
             session.Progression.MarkStory("chosen");
             if (session.Player.TryGetComponent(out HatsuRuntime runtime)) runtime.Reload();
@@ -64,6 +88,7 @@ namespace HunterAwakening
             if (bodies != null) bodies.Show(chosen.body, chosen.height);
             session.Save();
             page = Page.Closed;
+            session.NenInterviewOpen = false;
             onDone?.Invoke();
         }
 
@@ -72,9 +97,12 @@ namespace HunterAwakening
             if (page == Page.Closed) return;
             HudGui.Use();
             GUI.depth = -5;
+            // In play there's no title screen behind: dim the world ourselves.
+            if (nenMode) HudGui.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, 0.6f));
             switch (page)
             {
                 case Page.Choice: DrawChoice(); break;
+                case Page.NenIntro: DrawNenIntro(); break;
                 case Page.Customize: DrawCustomize(); break;
                 case Page.Interview: DrawInterview(); break;
                 case Page.Result: DrawResult(); break;
@@ -112,7 +140,7 @@ namespace HunterAwakening
             GUI.Label(new Rect(gon.x + 14, gon.y + 36, gon.width - 28, 70), "Ging's son, an Enhancer. His story, his Hatsu: Jajanken.", HudGui.Wrap);
             GUI.Label(new Rect(mine.x + 14, mine.y + 10, mine.width - 28, 24), "<b>Create your Hunter</b>", HudGui.Header);
             GUI.Label(new Rect(mine.x + 14, mine.y + 36, mine.width - 28, 70),
-                "Your name, your look. An interview reveals your Nen type and writes you an original Hatsu — in code you can change.", HudGui.Wrap);
+                "Your name, your look — and nothing else yet. When you first learn Nen, an interview reveals your type and writes your own Hatsu.", HudGui.Wrap);
             if (GUI.Button(new Rect(gon.x + 14, gon.yMax - 44, gon.width - 28, 32), "Play as Gon", HudGui.PrimaryButton))
             {
                 var bodies = Bodies;
@@ -172,7 +200,7 @@ namespace HunterAwakening
 
             GUI.Label(new Rect(x, y, fw, 18), "AURA COLOUR", HudGui.Section);
             y += 22f;
-            autoColor = GUI.Toggle(new Rect(x, y, fw, 22), autoColor, "Decided by my Nen type");
+            autoColor = GUI.Toggle(new Rect(x, y, fw, 22), autoColor, "Decided by my Nen type (revealed later)");
             y += 28f;
             GUI.enabled = !autoColor;
             float sw = (fw - 7 * 6f) / 8f;
@@ -186,26 +214,47 @@ namespace HunterAwakening
             GUI.enabled = true;
             y += sw + 22f;
 
-            GUI.Label(new Rect(x, y, fw, 40), "<size=12><color=#9aa4b2>Your Nen type and your Hatsu come from the interview with Kite.</color></size>", HudGui.Wrap);
+            GUI.Label(new Rect(x, y, fw, 56), "<size=12><color=#9aa4b2>You start as nobody in particular: no Nen, no Hatsu. Those come later — " +
+                "when you learn Nen and first test it at the Water Divination glass.</color></size>", HudGui.Wrap);
 
             bool named = !string.IsNullOrWhiteSpace(profile.name);
             if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.Choice;
             GUI.enabled = named;
-            if (GUI.Button(new Rect(x + fw - 180, r.yMax - 50, 180, 34), named ? "Kite's interview" : "Choose a name", HudGui.PrimaryButton))
+            if (GUI.Button(new Rect(x + fw - 200, r.yMax - 50, 200, 34), named ? $"Begin as {profile.name.Trim()}" : "Choose a name", HudGui.PrimaryButton))
             {
                 profile.name = profile.name.Trim();
+                Finish(profile);
+            }
+            GUI.enabled = true;
+        }
+
+        // ------------------------------------------------------------------ Nen intro (at the divination glass)
+
+        void DrawNenIntro()
+        {
+            var r = Card(640f, 330f, 0.55f);
+            Header(r, "WATER DIVINATION", "Before the water answers");
+            float x = r.x + 26f, w = r.width - 52f;
+            GUI.Label(new Rect(x, r.y + 86f, w, 110f),
+                "<b>Kite:</b> \"The water shows what kind of Nen user you are — but your aura only answers truthfully if you know " +
+                "who you are. So first, a few questions. Answer honestly. What comes out of this is yours alone: your type, and " +
+                "the ability you'll build from it.\"", HudGui.Wrap);
+            if (GUI.Button(new Rect(x, r.yMax - 96f, w, 36), "Kite's interview (8 questions)", HudGui.PrimaryButton))
+            {
                 picks.Clear();
                 page = Page.Interview;
             }
-            // Or: an open interview with the player's own AI assistant, which writes the Hatsu script.
-            if (GUI.Button(new Rect(x, r.yMax - 92, fw, 34), named ? "Interview with my own AI (open questions)" : "Choose a name first"))
+            if (GUI.Button(new Rect(x, r.yMax - 52f, w * 0.62f, 34), "Interview with my own AI (open questions)"))
             {
-                profile.name = profile.name.Trim();
                 aiPrompt = HatsuLibrary.AiPrompt(profile);
                 promptScroll = Vector2.zero;
                 page = Page.AiPrompt;
             }
-            GUI.enabled = true;
+            if (GUI.Button(new Rect(x + w * 0.62f + 10f, r.yMax - 52f, w * 0.38f - 10f, 34), "Not now"))
+            {
+                page = Page.Closed;
+                session.NenInterviewOpen = false;
+            }
         }
 
         // ------------------------------------------------------------------ Interview
@@ -233,7 +282,7 @@ namespace HunterAwakening
             if (GUI.Button(new Rect(r.x + 28, r.yMax - 46, 110, 30), "Back"))
             {
                 if (picks.Count > 0) picks.RemoveAt(picks.Count - 1);
-                else page = Page.Customize;
+                else page = Start;
             }
         }
 
@@ -268,7 +317,7 @@ namespace HunterAwakening
             GUI.Label(new Rect(6, 4, w - 30f, textH), aiPrompt, mono);
             GUI.EndScrollView();
 
-            if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.Customize;
+            if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Start;
             if (GUI.Button(new Rect(x + 120, r.yMax - 50, 170, 34), "Copy the prompt", HudGui.PrimaryButton))
             {
                 GUIUtility.systemCopyBuffer = aiPrompt;
@@ -350,7 +399,7 @@ namespace HunterAwakening
                 session.PushNotice("Error copied — paste it to your AI.", 3f);
             }
             GUI.enabled = importOk;
-            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 50, 220, 34), importOk ? $"Begin as {profile.name}" : "Check it first", HudGui.PrimaryButton))
+            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 50, 220, 34), importOk ? "Pour your aura" : "Check it first", HudGui.PrimaryButton))
             {
                 HatsuLibrary.Adopt(profile, imported, importMeta);
                 if (autoColor) profile.auraColor = HatsuLibrary.TypeColor(profile.nenType);
@@ -381,8 +430,8 @@ namespace HunterAwakening
             GUI.Label(new Rect(x, y + 56, half, descH), profile.hatsuDescription, HudGui.Wrap);
             y += 66f + descH;
             GUI.Label(new Rect(x, y, half, 80),
-                "<size=12><color=#9aa4b2>You'll learn to use it once you've mastered Ko and pushed your Ren far enough (Kite will tell you). " +
-                "Then hold or press <b>V</b>. Its code is yours: change it any time in the dashboard (Tab → Hatsu).</color></size>", HudGui.Wrap);
+                "<size=12><color=#9aa4b2>You'll be able to use it once you've mastered Ko and pushed your Ren far enough — but you can " +
+                "rehearse it any time (Tab → Hatsu → Practice). Its code is yours: change it whenever you like.</color></size>", HudGui.Wrap);
 
             // Right: the code.
             float cx = x + half + 18f;
@@ -400,8 +449,8 @@ namespace HunterAwakening
                 picks.Clear();
                 page = Page.Interview;
             }
-            if (GUI.Button(new Rect(x + 190, r.yMax - 52, 140, 34), "Change look")) page = Page.Customize;
-            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 52, 220, 34), $"Begin as {profile.name}", HudGui.PrimaryButton))
+            if (GUI.Button(new Rect(x + 190, r.yMax - 52, 140, 34), "Back")) page = Start;
+            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 52, 220, 34), "Pour your aura", HudGui.PrimaryButton))
                 Finish(profile);
         }
     }

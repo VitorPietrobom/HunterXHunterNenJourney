@@ -250,7 +250,7 @@ namespace HunterAwakening
         static string Describe(PlayerState s)
         {
             var h = s.hunter;
-            string name = h != null && h.custom ? $"{h.name} <color=#9aa4b2>({h.nenType})</color>" : "Gon <color=#9aa4b2>(Enhancer)</color>";
+            string name = h != null && h.custom ? $"{h.name} <color=#9aa4b2>({(h.NenRevealed ? h.nenType.ToString() : "Nen unknown")})</color>" : "Gon <color=#9aa4b2>(Enhancer)</color>";
             string when = System.DateTime.TryParse(s.lastSavedUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t)
                 ? t.ToLocalTime().ToString("d MMM, HH:mm") : "—";
             return $"{name}\n<size=12><color=#9aa4b2>Hunter Level {StatEffects.HunterLevel(s.hunterXp)} · {s.trainingSessions} sessions · {s.clearedEncounters.Count} camps cleared · saved {when}</color></size>";

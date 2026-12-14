@@ -52,6 +52,14 @@ namespace HunterAwakening
         /// <summary>The source the interview generated, so edits can be undone.</summary>
         public string generatedSource = "";
         public List<string> interviewAnswers = new List<string>();
+        /// <summary>The aura colour follows the Nen type once it's revealed (chosen at creation).</summary>
+        public bool auraFromType = true;
+
+        /// <summary>
+        /// A created Hunter's Nen type and Hatsu are only defined at their first Water Divination (Kite's interview runs
+        /// there); until then they're unknown. Gon's are fixed from the start, only revealed by the glass.
+        /// </summary>
+        public bool NenRevealed => !custom || !string.IsNullOrEmpty(hatsuSource);
         /// <summary>What the Hatsu remembers between sessions (nen.store / nen.recall): parallel keys and values.</summary>
         public List<string> memoryKeys = new List<string>();
         public List<string> memoryValues = new List<string>();

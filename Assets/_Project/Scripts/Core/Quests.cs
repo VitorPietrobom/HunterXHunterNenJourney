@@ -110,7 +110,9 @@ namespace HunterAwakening
                 "Every Nen user leans one way. Kite says a glass of water and a leaf can tell you which.",
                 p => p.IsAuraAwakened, new[]
                 {
-                    new Step(p => "Water Divination: the glass beside the Meditation Stone. Press E, then hold Ren (R).",
+                    new Step(p => p.Hunter.NenRevealed
+                            ? "Water Divination: the glass beside the Meditation Stone. Press E, then hold Ren (R)."
+                            : "Water Divination: the glass beside the Meditation Stone. Kite will interview you first — what comes out is your Nen type and your own Hatsu.",
                         p => p.KnowsInsight(WaterDivination.EnhancerInsight)),
                 }, xp: 40f),
 

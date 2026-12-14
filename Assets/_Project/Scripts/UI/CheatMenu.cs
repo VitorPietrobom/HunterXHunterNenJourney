@@ -126,7 +126,8 @@ namespace HunterAwakening
                 P.AwakenAura(0f);
                 Player.Aura.FillReserve();
             }
-            if (Button(P.KnowsInsight(WaterDivination.EnhancerInsight) ? "Nen type known (done)" : "Water Divination", 2))
+            if (Button(P.KnowsInsight(WaterDivination.EnhancerInsight) ? "Nen type known (done)"
+                    : P.Hunter.NenRevealed ? "Water Divination" : "Divination (do it at the glass)", 2) && P.Hunter.NenRevealed)
                 Unlock(WaterDivination.EnhancerInsight, $"Nen type: {P.Hunter.nenType}");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -145,7 +146,11 @@ namespace HunterAwakening
                 P.AwakenAura(0f);
                 foreach (var (id, title) in new[] { (WaterDivination.EnhancerInsight, $"Nen type: {P.Hunter.nenType}"), (AuraController.KenInsight, "Ken"),
                              (AuraController.KoInsight, "Ko"), (AuraController.JajankenInsight, P.IsCustomHunter ? $"Hatsu — {hatsu}" : "Jajanken — Rock") })
+                {
+                    // An unrevealed Hunter's type and Hatsu come from the interview at the glass, not from a cheat.
+                    if (!P.Hunter.NenRevealed && (id == WaterDivination.EnhancerInsight || id == AuraController.JajankenInsight)) continue;
                     P.UnlockInsight(id, title, "Unlocked with the cheat menu.", announce: false);
+                }
                 foreach (TechniqueId t in Enum.GetValues(typeof(TechniqueId))) P.State.Mastery(t).value = Mathf.Max(P.State.Mastery(t).value, 60f);
                 Player.Aura.FillReserve();
                 Changed();

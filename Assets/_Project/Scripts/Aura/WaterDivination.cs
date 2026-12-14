@@ -50,6 +50,7 @@ namespace HunterAwakening
         public override string GetPrompt()
         {
             if (!Progression.IsAuraAwakened) return "Water Divination — a glass of water and a leaf. Awaken your aura first.";
+            if (!Progression.Hunter.NenRevealed && !pouring) return "[E] Water Divination: Kite will ask you some questions first";
             if (pouring) return "Hold <b>R</b> (Ren): pour your aura into the glass   [E] step back";
             if (Progression.KnowsInsight(EnhancerInsight))
                 return $"Water Divination — {HatsuLibrary.Divination(Type).ToLowerInvariant().TrimEnd('.')}: you are a{(Type == NenType.Enhancer ? "n" : "")} <b>{Type}</b>";
@@ -68,6 +69,20 @@ namespace HunterAwakening
                 Stop();
                 return;
             }
+            // A created Hunter's Nen isn't defined yet: Kite interviews them first, then the pour begins.
+            if (!Progression.Hunter.NenRevealed)
+            {
+                var creator = Session.GetComponent<CharacterCreator>();
+                if (creator == null) creator = Session.gameObject.AddComponent<CharacterCreator>();
+                creator.OpenNenInterview(() => Begin(ctx));
+                return;
+            }
+            Begin(ctx);
+        }
+
+        void Begin(PlayerContext ctx)
+        {
+            if (player != null && pouring) return;
             player = ctx;
             pouring = true;
             progress = Progression.KnowsInsight(EnhancerInsight) ? 0f : progress;
