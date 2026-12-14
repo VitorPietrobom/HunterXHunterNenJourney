@@ -686,9 +686,70 @@ namespace HunterAwakening.EditorTools
             }
             if (idle != null) machine.defaultState = idle;
             else Debug.LogWarning($"[Hunter Awakening] No Idle clip in {PlayerModelSetup.AnimationDir}; the player will hold its rest pose.");
+            AddLocomotion(controller);
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             return controller;
+        }
+
+        /// <summary>
+        /// Adds the "Locomotion" state: a 1D blend tree from Idle (Pace 0) through Run (1) to Sprint (2), so changes of
+        /// speed blend instead of cutting between clips, and turns on the base layer's IK pass (ProceduralMotion uses it
+        /// for look-at and foot placement). Safe to run again on an existing controller.
+        /// </summary>
+        public static void AddLocomotion(AnimatorController controller)
+        {
+            if (System.Array.FindIndex(controller.parameters, x => x.name == "Pace") < 0)
+                controller.AddParameter("Pace", AnimatorControllerParameterType.Float);
+
+            var layers = controller.layers;
+            layers[0].iKPass = true;
+            controller.layers = layers;
+
+            var machine = controller.layers[0].stateMachine;
+            foreach (var child in machine.states)
+                if (child.state.name == "Locomotion") machine.RemoveState(child.state);
+
+            Motion Clip(string name)
+            {
+                foreach (var child in machine.states)
+                    if (child.state.name == name) return child.state.motion;
+                return null;
+            }
+            var idle = Clip("Idle");
+            var run = Clip("Run");
+            var sprint = Clip("Sprint");
+            if (idle == null || run == null || sprint == null)
+            {
+                Debug.LogWarning("[Hunter Awakening] Locomotion needs the Idle, Run and Sprint clips; skipped.");
+                return;
+            }
+            var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Pace", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, controller);
+            tree.hideFlags = HideFlags.HideInHierarchy;
+            tree.AddChild(idle, 0f);
+            tree.AddChild(run, 1f);
+            tree.AddChild(sprint, 2f);
+            var state = machine.AddState("Locomotion");
+            state.motion = tree;
+            state.writeDefaultValues = true;
+            state.iKOnFeet = true;
+            machine.defaultState = state;
+            EditorUtility.SetDirty(controller);
+        }
+
+        [MenuItem("Hunter Awakening/Update Player Animator (Locomotion + IK)")]
+        static void UpdatePlayerAnimator()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(PlayerControllerPath);
+            if (controller == null)
+            {
+                Debug.LogWarning($"[Hunter Awakening] No controller at {PlayerControllerPath}; build the scene first.");
+                return;
+            }
+            AddLocomotion(controller);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Hunter Awakening] Player animator updated: Locomotion blend tree and IK pass.");
         }
 
         const string RivalMaterialDir = Root + "/Art/Characters/Killua/RivalMaterials";
