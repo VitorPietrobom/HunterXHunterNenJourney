@@ -30,6 +30,17 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 
 ---
 
+## 🔥 Open world: from a nobody to a Hunter
+
+The game becomes a career rather than one field: you start as a nobody with only the hometown gyms; the world opens as you earn it. Big areas (hometown, the exam site, a city, the woods…) are connected by paid travel — boat, plane — and story arcs start as events (a rumour, something you witness) that become quests.
+
+1. ✅ ⚠️ **Quests and events** (`Quests`, `QuestTracker`, quest log on Tab → Quests or J, HUD follows the newest main quest; Jenny as money). **New start:** only the gyms and the street-fight arena. **Nen is discovered:** the first time a Nen user fights you (the Veteran or Elite, anything with that presence) *A Power You Don't Understand* begins; Kite appears, explains Nen when you walk up, and only then does the Meditation Stone mean anything. **The ants are a rumour:** *Rumours from the Woods* starts once you're licensed (or have Nen and beat the Veteran); the camps and the castle stay dormant until Kite tells you. Old saves catch up silently. *Verified in play by stepping the tracker.*
+2. 🔥 **The Hunter Exam**: entry bar (Strength, Speed, Endurance 20), phases, pass or fail, retake as soon as you want; the license and its perks.
+3. Items: drops, inventory, Jenny, consumables.
+4. The Hunter Portal: shop, bounties, information.
+5. Areas and travel: hometown, exam site, city, woods — boats and planes, paid in Jenny.
+6. Custom enemies and bosses with personalities, placed in areas.
+
 ## Ren overhaul
 
 - [x] ⚠️ **Ren Circle drill**: flare output above a rising target through pressure waves without crossing the control ceiling. Trains **Max Output**, **Sustained Output**, Aura Capacity and Ren mastery. *Needs playtesting for difficulty and aura cost.*

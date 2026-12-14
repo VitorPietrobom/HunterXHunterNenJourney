@@ -57,6 +57,14 @@ namespace HunterAwakening
         public List<string> memoryValues = new List<string>();
     }
 
+    [Serializable]
+    public class QuestEntry
+    {
+        public string id;
+        public int step;
+        public bool done;
+    }
+
     /// <summary>
     /// Canonical, serializable player progress. Only <see cref="ProgressionService"/> should write to it.
     /// </summary>
@@ -84,6 +92,10 @@ namespace HunterAwakening
         public double hunterXp;
         /// <summary>Times the King has been beaten (each rematch brings him back stronger).</summary>
         public int kingDefeats;
+        /// <summary>Money (Jenny): quest rewards now; travel, the Hunter Portal and items later.</summary>
+        public long jenny;
+        /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>
+        public List<QuestEntry> quests = new List<QuestEntry>();
         public int trainingSessions;
         public double activePlaySeconds;
         public bool hasPosition;
@@ -136,6 +148,7 @@ namespace HunterAwakening
             records ??= new List<ExerciseRecord>();
             history ??= new List<HistoryEntry>();
             knowledge ??= new List<string>();
+            quests ??= new List<QuestEntry>();
             clearedEncounters ??= new List<string>();
             hunter ??= new HunterProfile();
             hunter.interviewAnswers ??= new List<string>();

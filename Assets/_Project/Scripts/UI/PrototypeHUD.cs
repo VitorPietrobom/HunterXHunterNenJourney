@@ -75,7 +75,7 @@ namespace HunterAwakening
         /// <summary>The goal under the vitals: clear the ant camps, then take the castle, with the way to the next one.</summary>
         void DrawObjective(GameSession session)
         {
-            if (Encounter.All.Count == 0) return;
+            if (Encounter.All.Count == 0 || !Quests.AntsAwake(session.Progression)) return; // the woods are quiet until the rumour
             Encounter boss = null, nearest = null;
             float nearestDistance = float.MaxValue;
             foreach (var e in Encounter.All)
@@ -218,16 +218,17 @@ namespace HunterAwakening
                 keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
-            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>Sessions {p.TrainingSessions} · <b>Tab</b> dashboard & guide · <b>F1</b> controls</color></size>", HudGui.Small);
+            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{p.State.jenny:N0} J · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
 
-            // Guided next step, so a new player always knows what to aim for.
+            // The tracked quest's current step, so a player always knows what to aim for.
             float goalY = 16f + height;
-            string goal = NextGoal(p);
+            var tracked = QuestTracker.Tracked(p, out var entry);
+            string goal = tracked != null ? $"<b>{tracked.Value.title}</b>\n{tracked.Value.steps[entry.step].text(p)}" : NextGoal(p);
             float goalH = HudGui.Wrap.CalcHeight(new GUIContent(goal), w - 20f) + 30f;
             var goalRect = new Rect(x - 8, goalY, w + 16, goalH);
             HudGui.Panel(goalRect);
             HudGui.Fill(new Rect(goalRect.x + 1f, goalRect.y + 8f, 3f, goalRect.height - 16f), HudGui.Gold);
-            GUI.Label(new Rect(x + 4, goalY + 6, w, 16), "NEXT GOAL", HudGui.Section);
+            GUI.Label(new Rect(x + 4, goalY + 6, w, 16), tracked != null ? (tracked.Value.main ? "MAIN QUEST" : "QUEST") : "NEXT GOAL", HudGui.Section);
             GUI.Label(new Rect(x + 4, goalY + 22, w - 8, goalH - 24), goal, HudGui.Wrap);
             panelsBottom = goalRect.yMax;
         }

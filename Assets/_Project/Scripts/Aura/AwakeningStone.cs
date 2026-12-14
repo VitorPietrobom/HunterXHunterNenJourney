@@ -21,6 +21,8 @@ namespace HunterAwakening
         {
             if (Progression.IsAuraAwakened) return "Meditation Stone — your aura is awakened";
             if (channeling) return "[E] Stop meditating";
+            // A plain stone until someone tells you what to look for in yourself.
+            if (!Progression.HasHeardStory(Quests.KiteTaught)) return "A smooth old stone. People say monks used to sit here.";
             int sessions = Progression.TrainingSessions;
             return sessions < requiredSessions
                 ? $"Meditation Stone — condition your body first ({sessions}/{requiredSessions} completed training sessions)"
@@ -33,6 +35,11 @@ namespace HunterAwakening
             if (channeling)
             {
                 Stop();
+                return;
+            }
+            if (!Progression.HasHeardStory(Quests.KiteTaught))
+            {
+                Session.PushNotice("You sit on the stone for a while. Nothing happens. Whatever this place is for, you don't know it yet.", 3f);
                 return;
             }
             if (Progression.TrainingSessions < requiredSessions)

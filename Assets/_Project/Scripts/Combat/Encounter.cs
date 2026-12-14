@@ -120,12 +120,27 @@ namespace HunterAwakening
                 foreach (var m in members) m.gameObject.SetActive(false);
         }
 
+        /// <summary>Asleep until the ants arc begins (a rumour quest): the camp's members aren't in the world yet.</summary>
+        bool dormant;
+
+        void SetDormant(bool value)
+        {
+            if (dormant == value) return;
+            dormant = value;
+            foreach (var m in members)
+            {
+                if (value) m.gameObject.SetActive(false);
+                else if (!(isBoss && Cleared)) m.gameObject.SetActive(true); // a beaten King stays beaten
+            }
+        }
+
         void Update()
         {
             var session = GameSession.Instance;
             if (session == null || session.Player == null) return;
             if (player == null) player = session.Player;
-            if (session.TitleOpen) return;
+            SetDormant(!Quests.AntsAwake(session.Progression));
+            if (dormant || session.TitleOpen) return;
 
             for (int i = 0; i < members.Length; i++)
             {

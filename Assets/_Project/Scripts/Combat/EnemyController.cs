@@ -86,6 +86,8 @@ namespace HunterAwakening
         /// <summary>Length of the current stagger, for timing the hit reaction.</summary>
         public float StaggerDuration { get; private set; }
         public float AttackDamage => attackDamage;
+        /// <summary>How strong this opponent's aura is (0 for someone who can't use Nen).</summary>
+        public float Presence => presence;
         /// <summary>Seconds until the current wind-up connects (Gyo read-out), or -1.</summary>
         public float TimeToImpact => state == State.Telegraph ? Mathf.Max(0f, stateTimer) : -1f;
         /// <summary>Seconds until the rival may start its next attack (Gyo read-out).</summary>

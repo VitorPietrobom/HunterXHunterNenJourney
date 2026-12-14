@@ -59,6 +59,7 @@ namespace HunterAwakening
 
             Quick();
             Unlocks();
+            Story();
             Attributes();
             Mastery();
             World();
@@ -150,6 +151,22 @@ namespace HunterAwakening
                 Changed();
                 session.PushNotice("Everything unlocked.", 2f);
             }
+        }
+
+        // ------------------------------------------------------------------ Story
+
+        void Story()
+        {
+            HudGui.SectionHeader("Story & quests");
+            GUILayout.BeginHorizontal();
+            if (Button(P.HasHeardStory(Quests.SawNen) ? "Saw Nen (done)" : "See Nen", 3)) { P.MarkStory(Quests.SawNen); Changed(); }
+            if (Button(P.HasHeardStory(Quests.KiteTaught) ? "Kite met (done)" : "Meet Kite", 3)) { P.MarkStory(Quests.SawNen); P.MarkStory(Quests.KiteTaught); P.MarkStory("nen_intro"); Changed(); }
+            if (Button(P.HasHeardStory(Quests.AntsArc) ? "Ants (done)" : "Wake the ants", 3)) { P.MarkStory(Quests.AntsArc); P.MarkStory("hunt"); Changed(); }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (Button(P.HasHeardStory(Quests.Licensed) ? "Licensed (done)" : "Hunter License", 2)) { P.MarkStory(Quests.Licensed); Changed(); }
+            if (Button("+1000 Jenny", 2)) { P.State.jenny += 1000; Changed(); }
+            GUILayout.EndHorizontal();
         }
 
         // ------------------------------------------------------------------ Attributes and mastery

@@ -58,6 +58,8 @@ namespace HunterAwakening
 
         public override string GetPrompt()
         {
+            if (!Quests.AntsAwake(Session.Progression))
+                return "An old castle gate, sealed by something you can feel more than see. Whatever lives here hasn't stirred.";
             var king = King;
             if (open && king != null && king.Cleared)
             {

@@ -36,7 +36,7 @@ namespace HunterAwakening
             get => Page == DashboardPage.Guide;
             set => Page = value ? DashboardPage.Guide : DashboardPage.Progression;
         }
-        public enum DashboardPage { Progression, Guide, Hatsu }
+        public enum DashboardPage { Progression, Guide, Hatsu, Quests }
         public DashboardPage Page { get; set; }
 
         public void OpenGuide()
@@ -92,6 +92,7 @@ namespace HunterAwakening
             if (GetComponent<DialogueBox>() == null) gameObject.AddComponent<DialogueBox>();
             if (GetComponent<EndingScreen>() == null) gameObject.AddComponent<EndingScreen>();
             if (GetComponent<CheatMenu>() == null) gameObject.AddComponent<CheatMenu>();
+            if (GetComponent<QuestTracker>() == null) gameObject.AddComponent<QuestTracker>();
             Progression.Notice += text => PushNotice(text, 5f);
         }
 
@@ -119,6 +120,12 @@ namespace HunterAwakening
             {
                 if (input.PausePressed) SetPaused(!Paused);
                 if (input.DashboardPressed && !Paused) DashboardOpen = !DashboardOpen;
+                if (input.QuestsPressed && !Paused)
+                {
+                    bool showing = DashboardOpen && Page == DashboardPage.Quests;
+                    Page = DashboardPage.Quests;
+                    DashboardOpen = !showing;
+                }
                 if (input.HelpPressed) ShowHelp = !ShowHelp;
                 if (input.SavePressed && Save()) PushNotice("Game saved.");
                 if (input.LoadPressed) ReloadFromDisk();

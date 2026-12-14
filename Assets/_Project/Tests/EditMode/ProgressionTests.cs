@@ -458,6 +458,41 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Quests_OpenAsThingsHappen()
+        {
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            var hunter = Quests.Find("hunter").Value;
+            var nen = Quests.Find("nen").Value;
+            Assert.IsTrue(hunter.trigger(p), "the dream of becoming a Hunter is there from the start");
+            Assert.IsFalse(nen.trigger(p), "Nen is unknown until you see it");
+            Assert.IsFalse(Quests.KitePresent(p), "Kite isn't around yet");
+            Assert.IsFalse(Quests.AntsAwake(p), "the woods are quiet");
+            p.MarkStory(Quests.SawNen);
+            Assert.IsTrue(nen.trigger(p));
+            Assert.IsTrue(Quests.KitePresent(p));
+            p.MarkStory(Quests.Licensed);
+            Assert.IsTrue(Quests.Find("ants").Value.trigger(p), "a licensed Hunter hears the rumour");
+            Assert.IsFalse(Quests.AntsAwake(p), "…but the ants only appear once Kite has told you");
+        }
+
+        [Test]
+        public void Quests_ExamBarIsReachableByTraining()
+        {
+            // Good sessions on one attribute: the exam's entry bar should take real work, but not forever.
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            int sessions = 0;
+            while (p.GetAttribute(AttributeId.Strength) < Quests.ExamStrength && sessions < 200)
+            {
+                p.ApplyExercise(definition, Good());
+                p.Fatigue.Recover(1000f, true);
+                sessions++;
+            }
+            UnityEngine.Debug.Log($"Strength {Quests.ExamStrength} after {sessions} good sessions");
+            Assert.Less(sessions, 40, "reachable");
+            Assert.GreaterOrEqual(sessions, 5, "not trivial: several perfect sessions per attribute, more in real play");
+        }
+
+        [Test]
         public void RequiresAura_BlocksAdaptationUntilAwakened()
         {
             definition.requiresAura = true;
