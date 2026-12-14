@@ -12,6 +12,7 @@ namespace HunterAwakening
         Vector2 leftScroll, middleScroll, rightScroll;
         readonly HuntersGuide guide = new HuntersGuide();
         readonly HatsuPage hatsuPage = new HatsuPage();
+        readonly QuestLogPage questLog = new QuestLogPage();
         bool confirmDelete;
 
         public void Draw(GameSession session)
@@ -27,7 +28,8 @@ namespace HunterAwakening
             GUILayout.Label("HUNTER: AWAKENING", HudGui.Eyebrow);
             var page = session.Page;
             if (page == GameSession.DashboardPage.Hatsu && !p.IsCustomHunter) page = session.Page = GameSession.DashboardPage.Progression;
-            GUILayout.Label(page == GameSession.DashboardPage.Guide ? "Hunter's Guide" : page == GameSession.DashboardPage.Hatsu ? "Hatsu" : "Progression", HudGui.Title);
+            GUILayout.Label(page == GameSession.DashboardPage.Guide ? "Hunter's Guide" : page == GameSession.DashboardPage.Hatsu ? "Hatsu"
+                : page == GameSession.DashboardPage.Quests ? "Quests" : "Progression", HudGui.Title);
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             void Tab(string label, GameSession.DashboardPage target)
@@ -38,6 +40,7 @@ namespace HunterAwakening
                     GUIUtility.keyboardControl = 0;
                 }
             }
+            Tab("Quests (J)", GameSession.DashboardPage.Quests);
             Tab("Progression", GameSession.DashboardPage.Progression);
             Tab("Hunter's Guide", GameSession.DashboardPage.Guide);
             if (p.IsCustomHunter) Tab("Hatsu", GameSession.DashboardPage.Hatsu);
@@ -50,6 +53,7 @@ namespace HunterAwakening
                 const float header = 96f, footer = 50f;
                 var pageArea = new Rect(area.x + 18, area.y + 12 + header, area.width - 36, area.height - 24 - header - footer);
                 if (page == GameSession.DashboardPage.Guide) guide.Draw(pageArea, p);
+                else if (page == GameSession.DashboardPage.Quests) questLog.Draw(pageArea, p);
                 else hatsuPage.Draw(pageArea, session);
                 GUILayout.BeginArea(new Rect(area.x + 18, area.yMax - 50, area.width - 36, 40));
                 DrawFooter(session);

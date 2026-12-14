@@ -52,6 +52,17 @@ namespace HunterAwakening
         /// <summary>The source the interview generated, so edits can be undone.</summary>
         public string generatedSource = "";
         public List<string> interviewAnswers = new List<string>();
+        /// <summary>What the Hatsu remembers between sessions (nen.store / nen.recall): parallel keys and values.</summary>
+        public List<string> memoryKeys = new List<string>();
+        public List<string> memoryValues = new List<string>();
+    }
+
+    [Serializable]
+    public class QuestEntry
+    {
+        public string id;
+        public int step;
+        public bool done;
     }
 
     /// <summary>
@@ -79,6 +90,12 @@ namespace HunterAwakening
         public HunterProfile hunter = new HunterProfile();
         /// <summary>Hunter experience from beating opponents (Hunter Level is derived from it).</summary>
         public double hunterXp;
+        /// <summary>Times the King has been beaten (each rematch brings him back stronger).</summary>
+        public int kingDefeats;
+        /// <summary>Money (Jenny): quest rewards now; travel, the Hunter Portal and items later.</summary>
+        public long jenny;
+        /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>
+        public List<QuestEntry> quests = new List<QuestEntry>();
         public int trainingSessions;
         public double activePlaySeconds;
         public bool hasPosition;
@@ -131,6 +148,7 @@ namespace HunterAwakening
             records ??= new List<ExerciseRecord>();
             history ??= new List<HistoryEntry>();
             knowledge ??= new List<string>();
+            quests ??= new List<QuestEntry>();
             clearedEncounters ??= new List<string>();
             hunter ??= new HunterProfile();
             hunter.interviewAnswers ??= new List<string>();

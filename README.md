@@ -17,6 +17,8 @@ tells you *why* you lost and what to train next.
 - Physical drills: **Lift Rack** (Strength), **Sprint Course** (Speed, Endurance) and **Precision Pads**
   (Coordination, Mobility). Each has an adjustable difficulty, and a drill that's too easy stops teaching you.
 - **Fatigue and strain**: training tires you, and overtraining has a cost. Rest at the bench to recover.
+- **Recovery is training too**: resting properly after a hard session trains **Recovery Rate**, and drawing your aura
+  back in a long, still Zetsu trains **Efficiency**.
 - A **progression dashboard** (Tab) shows every attribute, what it does in play, mastery and milestones, and a
   breakdown of your last session and last fight.
 
@@ -35,6 +37,8 @@ tells you *why* you lost and what to train next.
 - **Arena**: four sparring tiers, from Rookie up to Killua (Godspeed).
 - **The hunt**: four **Chimera Ant camps** in the woods, each tougher than the last. Pull ants one at a time,
   ambush them from Zetsu, and earn **Hunter XP** and levels. Clearing every camp opens **the King's castle**.
+- **The King returns**: after the ending, call Meruem back at the castle gate for a rematch. He comes back stronger
+  (and worth more XP) every time you beat him.
 
 **Create your own Hunter**
 - Start as **Gon**, or **create a Hunter**: pick a name, a body, a height and an aura colour, then answer
@@ -45,8 +49,15 @@ tells you *why* you lost and what to train next.
   the `.lua` file into the game's Hatsu folder, and the game checks and loads it.
 - Your Hatsu is code you can change: open the dashboard (**Tab → Hatsu**) to read and edit it, check it, and use your
   version in the game. Scripts run in a sandbox (the [MoonSharp](https://www.moonsharp.org/) Lua interpreter) through a
-  small `nen` API (sense foes, strike, launch projectiles, bind, push, heal, buff, schedule effects), with no access to
-  files or the system. Each use's power is capped by its aura cost.
+  `nen` API, with no access to files or the system. A Hatsu can be a whole fighting style: a main ability (**V**), up
+  to three techniques (**1 2 3**), and passives that react to hits, wounds, kills, parries and dodges. Scripts can
+  conjure things that last (orbs, walls, blades, zones, tethers), root, slow, expose, weaken and mark foes, deal damage
+  over time, fire beams and projectiles, shield, heal, blink, and remember things between sessions. Every effect is
+  paid for from the use's power, which its aura cost buys, so freedom doesn't break balance. A Hatsu grows as you
+  master it (up to 1.5× the power), and scripts can unlock new tricks at mastery milestones.
+- **Practice** (Tab → Hatsu → Practice) spawns straw dummies and lets you try your Hatsu for 90 s, even before you've
+  learned it in the story. The page shows your script's `print()` output and errors, has a "copy for my AI" button
+  for fixes, and offers four example Hatsu to load or remix.
 
 **Story and presentation**
 - **Kite** is your mentor. His story beats unlock with your progress, and the game has an ending after Meruem.
@@ -66,6 +77,7 @@ tells you *why* you lost and what to train next.
 | Ten · Ren · Zetsu · Gyo | T · hold R · Z · hold G |
 | Ko (with Ren up) | F |
 | Jajanken: chant, then Rock / Paper / Scissors | hold V, then release / RMB / LMB |
+| A created Hunter's Hatsu · its techniques | V · 1 2 3 |
 | Dashboard and Hunter's Guide · pause · controls | Tab · Esc · F1 |
 | Save · reload | F5 · F9 |
 | Cheat menu (stats, unlocks, XP, god mode, teleports) | `,` + `.` together |
@@ -86,8 +98,11 @@ tells you *why* you lost and what to train next.
 
 ### Saves
 Progress is saved as JSON in Unity's persistent data folder. On Windows that's
-`%USERPROFILE%\AppData\LocalLow\DefaultCompany\HunterXHunterNenJourney\hunter_awakening_save.json`. To start over,
-use **New game** on the title screen, **Reset progress** in the pause menu, or **Delete save** in the dashboard.
+`%USERPROFILE%\AppData\LocalLow\DefaultCompany\HunterXHunterNenJourney\hunter_awakening_save.json` (slot 1;
+slots 2 and 3 are `hunter_awakening_save_2.json` and `_3.json`). There are **three save slots**: **Hunters** on the
+title screen shows who is in each and lets you play, create or delete one, and **Title** in the pause menu takes you
+back there. To start over in the current slot, use **New game** on the title screen, **Reset progress** in the pause
+menu, or **Delete save** in the dashboard.
 
 ### Soundtrack
 The music is the *Hunter x Hunter (2011)* original soundtrack, which is copyrighted, so **it isn't in this

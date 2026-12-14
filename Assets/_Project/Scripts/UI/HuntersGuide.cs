@@ -126,11 +126,18 @@ namespace HunterAwakening
             new Chapter("Your Hatsu",
                 new Entry("The ability", "", p => p.IsCustomHunter, "Gon's Hatsu is Jajanken (next chapter). A created Hunter's is written by Kite's interview.",
                     p => $"<b>{p.Hunter.hatsuName}</b> ({p.Hunter.nenType}). {p.Hunter.hatsuDescription}\n" +
-                         "Learned with Ko and Ren mastery 50; then hold or press <b>V</b>."),
+                         "Learned with Ko and Ren mastery 50; then <b>V</b> uses it, <b>1 2 3</b> its techniques, and its passives react on their own. " +
+                         "Before that, <b>Tab → Hatsu → Practice</b> lets you try it on straw dummies for 90 s."),
                 new Entry("It's code — change it", "", p => p.IsCustomHunter, "Only for created Hunters.",
                     p => "Your Hatsu is a Lua script, run safely inside the game. Open the dashboard (Tab → Hatsu) to read it, change numbers, " +
                          "targets or the whole idea, <b>Check</b> it and <b>Save & use</b>. The page lists everything the nen API can do. " +
-                         "Each use can only deal so much power for the aura it costs, so make it clever rather than huge.")),
+                         "Each use can only deal so much power for the aura it costs, so make it clever rather than huge. " +
+                         "A script can conjure orbs, walls and zones, bind and mark foes, shield, blink, react to hits and kills, " +
+                         "and remember things between sessions. Its print() lines show on the Hatsu page."),
+                new Entry("Write it with your own AI", "", p => p.IsCustomHunter, "Only for created Hunters.",
+                    p => "On the Hatsu page, <b>Copy the interview prompt</b> and paste it into any AI assistant: it becomes Kite, interviews you " +
+                         "and writes a script. Paste the reply back (or drop a .lua file in the Hatsu folder), <b>Check</b>, <b>Save & use</b>, " +
+                         "then <b>Practice</b>. If something breaks, <b>Copy output for my AI</b> asks it for a fix.")),
             new Chapter("Jajanken",
                 new Entry("The chant — hold V",
                     "\"Saisho wa guu… Jan… Ken…\" The longer you chant, the stronger the hand; finish the chant for a bonus. You're rooted " +

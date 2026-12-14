@@ -29,11 +29,12 @@ namespace HunterAwakening
 
         static readonly Beat[] Beats =
         {
-            new Beat("intro", p => true,
-                "So you're Gon. Ging's kid. I'm Kite — I'm the one who found your father, back when I was about your age.",
-                "I didn't come all this way to talk about him, though. There are Chimera Ants in these woods. Big ones. And something behind them that worries me a lot more.",
-                "You're not ready to face them. Not yet. A Hunter's strength starts with the body: the lift, the sprints, the pads over there. Finish three proper sessions.",
-                "Then sit at the Meditation Stone and feel what's been leaking out of you all your life. That's aura. If you forget anything, the board behind me has it all written down."),
+            // "nen_intro", not the old "intro": saves that heard his old opening greeting must still hear this.
+            new Beat("nen_intro", Quests.KitePresent,
+                "You saw it, didn't you? That fighter was wrapped in something, and every blow landed harder than it should have.",
+                "It's called Nen. Everyone leaks a little life energy — aura — all the time. A few people learn to hold it, push it, shape it. The rest never notice.",
+                "I'm Kite. Hunter. And you're Gon — Ging's kid. I found your father once, back when I was about your age.",
+                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then sit at the Meditation Stone and feel what's leaking out of you. I'll show you how."),
             new Beat("awakened", p => p.IsAuraAwakened,
                 "You felt it, didn't you? That warmth, like steam coming off your skin. That's your aura. Most people never notice it.",
                 "Keep it close with Ten — press T. Shut it off completely with Zetsu, Z, and you'll vanish to anyone sensing for you. Push it out with Ren, hold R, and every punch carries it.",
@@ -43,8 +44,8 @@ namespace HunterAwakening
                 "The water spilled over. An Enhancer — of course you are. Simple, straightforward, and you hit hard. Like father, like son.",
                 "Enhancers make what they already have stronger: your fists, your body, even your healing. Train Ren at the circle and Ten on the mat until they're second nature.",
                 "Then prove it in the arena. Beat the Sparring Rival. A real fight teaches what drills can't — watch for the red wind-up, dodge or parry it, and punish the opening."),
-            new Beat("hunt", p => p.BestSparringTime("rival") > 0f || p.KnowsInsight(AuraController.KenInsight),
-                "Not bad. I think you're ready to see what we're up against.",
+            new Beat("hunt", p => Quests.IsActive(p, "ants") || Quests.AntsAwake(p),
+                "Hunters have been going missing in the woods outside town. I've been tracking what's taking them. Chimera Ants — and they're not like any ant you know.",
                 "There are four ant camps in the woods around us. Don't charge in — get close to one and only that one will notice you. Pull them apart. Fight them one at a time.",
                 "Go in with Zetsu and you can land the first blow before they even know you're there. And if it goes badly, run. Living to train another day is part of the job."),
             new Beat("first_camp", p => Encounter.All.Exists(e => !e.IsBoss && e.Cleared),
@@ -61,35 +62,40 @@ namespace HunterAwakening
             new Beat("king", p => Encounter.All.Exists(e => e.IsBoss && e.Cleared),
                 "You actually did it. The King…",
                 "When I first met you, I thought you'd need years. You needed something else — the stubbornness to keep getting up.",
-                "There's always a stronger opponent somewhere. But today, you're a real Hunter. Ging would be proud. I am too."),
+                "There's always a stronger opponent somewhere. But today, you're a real Hunter. Ging would be proud. I am too.",
+                "Though… something tells me he isn't gone for good. If you ever want to test yourself again, the castle gate will answer."),
         };
 
         /// <summary>A created Hunter hears these instead ({name}, {type} and {hatsu} are filled in).</summary>
         static readonly System.Collections.Generic.Dictionary<string, string[]> CustomLines = new System.Collections.Generic.Dictionary<string, string[]>
         {
-            ["intro"] = new[]
+            ["nen_intro"] = new[]
             {
-                "You must be {name}. I'm Kite — a Hunter, and right now, a worried one.",
-                "There are Chimera Ants in these woods. Big ones. And something behind them that worries me a lot more.",
-                "You're not ready to face them. Not yet. A Hunter's strength starts with the body: the lift, the sprints, the pads over there. Finish three proper sessions.",
-                "Then sit at the Meditation Stone and feel what's been leaking out of you all your life. That's aura. If you forget anything, the board behind me has it all written down.",
+                "You saw it, didn't you? That fighter was wrapped in something, and every blow landed harder than it should have.",
+                "It's called Nen. Everyone leaks a little life energy — aura — all the time. A few people learn to hold it, push it, shape it. The rest never notice.",
+                "I'm Kite. Hunter. You must be {name} — I've seen you training.",
+                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then sit at the Meditation Stone and feel what's leaking out of you. I'll show you how.",
             },
             ["enhancer"] = new[]
             {
                 "So you're a{an} {type}. I had a feeling. The water never lies.",
                 "Your type is the direction your aura wants to flow. Train with it, not against it, and your Hatsu will grow from it.",
+                "You won't be able to use {hatsu} for real until your Ren is much stronger. But nothing stops you from rehearsing it. Tab, Hatsu, Practice — I'll set up some straw dummies.",
                 "Then prove it in the arena. Beat the Sparring Rival. A real fight teaches what drills can't — watch for the red wind-up, dodge or parry it, and punish the opening.",
             },
             ["jajanken"] = new[]
             {
                 "{hatsu}… I've never seen anything like it. It's yours — no one else could have made it.",
                 "And if it isn't quite right yet, change it. A Hatsu grows with its user. You'll find it in your notes: Tab, then Hatsu.",
+                "V is the heart of it. If you've given it more moves, they're on 1, 2 and 3 — and whatever reacts on its own will do so without asking you.",
+                "Use it often. The more you master it, the more it can do.",
             },
             ["king"] = new[]
             {
                 "You actually did it. The King…",
                 "When I first met you, I thought you'd need years. You needed something else — the stubbornness to keep getting up.",
                 "There's always a stronger opponent somewhere. But today, you're a real Hunter, {name}. I'm proud of you.",
+                "Though… something tells me he isn't gone for good. If you ever want to test yourself again, the castle gate will answer.",
             },
             ["returning"] = new[]
             {
@@ -112,6 +118,18 @@ namespace HunterAwakening
         [SerializeField] Animator animator;
         Quaternion restRotation;
         bool greeted;
+        bool shown = true;
+
+        /// <summary>Kite only turns up once you've seen Nen; until then he and his prompt are gone.</summary>
+        void Show(bool on)
+        {
+            if (on == shown) return;
+            shown = on;
+            foreach (Transform child in transform) child.gameObject.SetActive(on);
+            foreach (var c in GetComponents<Collider>()) c.enabled = on;
+            if (on) { if (!All.Contains(this)) All.Add(this); }
+            else All.Remove(this);
+        }
 
         public void Configure(Animator model) => animator = model;
 
@@ -133,13 +151,16 @@ namespace HunterAwakening
         {
             var session = Session;
             if (session == null || session.Player == null) return;
+            Show(Quests.KitePresent(Progression));
+            if (!shown) return;
             displayName = Pending() != null ? $"{Name}  <color=#ffc552>(!)</color>" : Name;
 
-            // He greets a new arrival as soon as the title screen is gone.
-            if (!greeted && !session.TitleOpen && !session.InputBlocked)
+            // The first time you walk up to him, he speaks first.
+            if (!greeted && !session.TitleOpen && !session.InputBlocked && !Progression.HasHeardStory("nen_intro")
+                && Vector3.Distance(session.Player.transform.position, transform.position) < 6f)
             {
                 greeted = true;
-                if (!Progression.HasHeardStory("intro")) Talk();
+                Talk();
             }
 
             // Turn to face the player when they're near; otherwise look back out over the grounds.
@@ -167,11 +188,13 @@ namespace HunterAwakening
                 return;
             }
 
-            if (beat.Value.id == "intro" && Beats[1].ready(p))
+            if (beat.Value.id == "nen_intro" && Beats[1].ready(p))
             {
                 // An old save meeting Kite for the first time: skip the beginner's speech and the beats already lived.
                 foreach (var b in Beats)
                     if (b.ready(p)) p.MarkStory(b.id);
+                p.MarkStory(Quests.KiteTaught);
+                if (p.HasHeardStory("hunt")) p.MarkStory(Quests.AntsArc);
                 DialogueBox.Play(Name, Lines("returning", new[]
                 {
                     "So you're Gon. Ging's kid. I'm Kite — I've been watching you train for a while now.",
@@ -181,10 +204,17 @@ namespace HunterAwakening
                 return;
             }
             p.MarkStory(beat.Value.id);
+            // Story beats that move quests along: meeting him explains Nen; the hunt beat wakes the woods.
+            if (beat.Value.id == "nen_intro") p.MarkStory(Quests.KiteTaught);
+            if (beat.Value.id == "hunt") p.MarkStory(Quests.AntsArc);
             DialogueBox.Play(Name, Lines(beat.Value.id, beat.Value.lines));
         }
 
-        static string Advice(ProgressionService p) =>
-            "Here's what I'd do next: " + char.ToLower(PrototypeHUD.NextGoal(p)[0]) + PrototypeHUD.NextGoal(p).Substring(1);
+        static string Advice(ProgressionService p)
+        {
+            var q = QuestTracker.Tracked(p, out var entry);
+            string next = q != null ? q.Value.steps[entry.step].text(p) : PrototypeHUD.NextGoal(p);
+            return "Here's what I'd do next: " + char.ToLower(next[0]) + next.Substring(1);
+        }
     }
 }

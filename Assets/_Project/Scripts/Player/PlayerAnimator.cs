@@ -11,7 +11,9 @@ namespace HunterAwakening
     /// </summary>
     public class PlayerAnimator : MonoBehaviour
     {
-        enum State { Idle, Run, Sprint, Jump, Dodge, PunchLight, PunchHeavy, Block, HitReact, KnockedDown, SitIdle, Squat }
+        enum State { Idle, Run, Sprint, Jump, Dodge, PunchLight, PunchHeavy, Block, HitReact, KnockedDown, SitIdle, Squat, Locomotion }
+
+        static readonly int PaceParam = Animator.StringToHash("Pace");
 
         [SerializeField] Animator animator;
         [SerializeField] float crossFade = 0.15f;
@@ -47,6 +49,10 @@ namespace HunterAwakening
         bool airborne;
         Vector3 lastPosition;
         float groundSpeed;
+        /// <summary>0 idle, 1 running, 2 sprinting: drives the Locomotion blend tree (when the controller has it).</summary>
+        float pace;
+        bool hasLocomotion;
+        ProceduralMotion procedural;
 
         public PlayerPose Pose { get; set; }
         /// <summary>The model's Humanoid Animator (for attaching props such as the barbell to bones).</summary>
@@ -59,6 +65,8 @@ namespace HunterAwakening
             animator = model;
             animator.applyRootMotion = false;
             hasState = false;
+            hasLocomotion = animator.HasState(0, Hashes[(int)State.Locomotion]);
+            AttachProcedural();
         }
 
         static int[] BuildHashes()
@@ -80,7 +88,24 @@ namespace HunterAwakening
             foreach (var clip in animator.runtimeAnimatorController.animationClips)
                 if (System.Enum.TryParse(clip.name, out State s)) lengths[s] = clip.length;
             animator.applyRootMotion = false;
+            hasLocomotion = animator.HasState(0, Hashes[(int)State.Locomotion]);
+            AttachProcedural();
         }
+
+        /// <summary>The procedural layer (lean, look-at, foot placement) lives on the Animator's own object.</summary>
+        void AttachProcedural()
+        {
+            if (procedural != null) procedural.enabled = false;
+            procedural = animator.GetComponent<ProceduralMotion>();
+            if (procedural == null) procedural = animator.gameObject.AddComponent<ProceduralMotion>();
+            procedural.enabled = true;
+            procedural.Bind(player != null ? player : GetComponent<PlayerContext>(), this);
+        }
+
+        /// <summary>The body is in plain locomotion (not attacking, dodging, posing…): the procedural layer may act fully.</summary>
+        public bool InLocomotion => hasState && (state == State.Locomotion || state == State.Idle || state == State.Run || state == State.Sprint);
+        public bool Airborne => airborne;
+        public PlayerPose CurrentPose => Pose;
 
         void Start()
         {
@@ -218,9 +243,22 @@ namespace HunterAwakening
                 return State.Block;
             }
 
+            float scale = animator.humanScale * animator.transform.lossyScale.y;
             if (groundSpeed < idleThreshold) return State.Idle;
 
-            float scale = animator.humanScale * animator.transform.lossyScale.y;
+            if (hasLocomotion)
+            {
+                // Only Run (1) and Sprint (2) blend; standing still is its own clip, faded to as before. Blending the
+                // idle fighting stance into the run by speed left the guard half-raised whenever speed and clip disagreed.
+                float target = motor.IsSprinting ? 2f : 1f;
+                pace = Mathf.Clamp(Mathf.Lerp(Mathf.Max(pace, 1f), target, 1f - Mathf.Exp(-6f * Time.deltaTime)), 1f, 2f);
+                animator.SetFloat(PaceParam, pace);
+                // Play the blend at the speed the feet need: the clips' own root speeds, mixed like the blend.
+                float clipSpeed = Mathf.Lerp(runClipSpeed, sprintClipSpeed, pace - 1f);
+                playback = Mathf.Clamp(groundSpeed / (clipSpeed * scale), 0.6f, 2.4f);
+                return State.Locomotion;
+            }
+
             if (motor.IsSprinting)
             {
                 playback = Mathf.Clamp(groundSpeed / (sprintClipSpeed * scale), 0.6f, 2.4f);

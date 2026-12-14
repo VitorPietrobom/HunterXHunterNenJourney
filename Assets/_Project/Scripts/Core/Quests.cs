@@ -1,0 +1,175 @@
+using System;
+using UnityEngine;
+
+namespace HunterAwakening
+{
+    /// <summary>
+    /// The quests: things happen in the world (you see Nen used, you grow strong, you hear a rumour) and a quest
+    /// appears; its steps complete from what you do; finishing it pays out and opens what comes next. Flags that quests
+    /// and the world share are story marks on the save (ProgressionService.MarkStory / HasHeardStory).
+    /// Run by QuestTracker; listed in the quest log (J).
+    /// </summary>
+    public static class Quests
+    {
+        // Story marks shared by quests and the world.
+        public const string SawNen = "saw_nen";
+        public const string KiteTaught = "kite_taught";
+        public const string AntsArc = "ants_arc";
+        public const string Licensed = "licensed";
+
+        // The Hunter Exam's entry bar (the exam itself is tougher).
+        public const double ExamStrength = 20, ExamSpeed = 20, ExamEndurance = 20;
+
+        public readonly struct Step
+        {
+            public readonly Func<ProgressionService, string> text;
+            public readonly Func<ProgressionService, bool> done;
+            /// <summary>Optional pay-out when this step completes.</summary>
+            public readonly long jenny;
+            public readonly float xp;
+
+            public Step(Func<ProgressionService, string> text, Func<ProgressionService, bool> done, long jenny = 0, float xp = 0f)
+            {
+                this.text = text;
+                this.done = done;
+                this.jenny = jenny;
+                this.xp = xp;
+            }
+        }
+
+        public readonly struct Quest
+        {
+            public readonly string id, title, summary;
+            public readonly bool main;
+            public readonly Func<ProgressionService, bool> trigger;
+            public readonly Step[] steps;
+            public readonly long jenny;
+            public readonly float xp;
+
+            public Quest(string id, string title, bool main, string summary, Func<ProgressionService, bool> trigger, Step[] steps,
+                long jenny = 0, float xp = 0f)
+            {
+                this.id = id;
+                this.title = title;
+                this.main = main;
+                this.summary = summary;
+                this.trigger = trigger;
+                this.steps = steps;
+                this.jenny = jenny;
+                this.xp = xp;
+            }
+        }
+
+        static string Bar(double value, double target) => $"{Math.Min(value, target):0.0}/{target:0}";
+
+        public static bool ReadyForExam(ProgressionService p) =>
+            p.GetAttribute(AttributeId.Strength) >= ExamStrength && p.GetAttribute(AttributeId.Speed) >= ExamSpeed
+                                                                 && p.GetAttribute(AttributeId.Endurance) >= ExamEndurance;
+
+        static bool AnyCampCleared() => Encounter.All.Exists(e => !e.IsBoss && e.Cleared);
+        static bool KingDown() => Encounter.All.Exists(e => e.IsBoss && e.Cleared);
+
+        public static readonly Quest[] All =
+        {
+            new Quest("hunter", "A Hunter's Dream", true,
+                "Hunters go where no one else can. Before any of that, the Hunter Exam has to let you in — and it only lets in the strong.",
+                p => true, new[]
+                {
+                    new Step(p => $"Train at the hometown gyms: the Lift Rack, the Sprint Course or the Precision Pads ({Math.Min(p.TrainingSessions, 3)}/3 sessions).",
+                        p => p.TrainingSessions >= 3, xp: 20f),
+                    new Step(p => $"Get strong enough to apply for the Hunter Exam — Strength {Bar(p.GetAttribute(AttributeId.Strength), ExamStrength)}, " +
+                                  $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}.",
+                        ReadyForExam, xp: 60f),
+                    new Step(p => "Take the Hunter Exam. (The exam opens in the next update — keep training meanwhile.)",
+                        p => p.HasHeardStory(Licensed), jenny: 5000),
+                }, xp: 300f),
+
+            new Quest("street", "Street Fights", false,
+                "The arena post takes all comers. Every tier you beat proves something — and pays.",
+                p => p.TrainingSessions >= 1, new[]
+                {
+                    new Step(p => "Beat the Rookie at the arena post.", p => p.BestSparringTime("rookie") > 0f, jenny: 300, xp: 10f),
+                    new Step(p => "Beat the Sparring Rival (choose it at the post with ] ).", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
+                    new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
+                    new Step(p => "Beat the Elite Nen User.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
+                }),
+
+            new Quest("nen", "A Power You Don't Understand", true,
+                "That fighter was wrapped in something you could almost see — and their blows hit like nothing natural. What was that?",
+                p => p.HasHeardStory(SawNen) || p.HasHeardStory(Licensed) || p.IsAuraAwakened, new[]
+                {
+                    new Step(p => "Find someone who understands that power. A stranger in a white hat has been watching the fights.",
+                        p => p.HasHeardStory(KiteTaught) || p.IsAuraAwakened),
+                    new Step(p => p.TrainingSessions < 3
+                            ? $"Condition your body first ({p.TrainingSessions}/3 sessions), then meditate at the Meditation Stone."
+                            : "Meditate at the Meditation Stone to awaken your aura.",
+                        p => p.IsAuraAwakened),
+                }, xp: 80f),
+
+            new Quest("type", "What Kind of Nen User?", false,
+                "Every Nen user leans one way. Kite says a glass of water and a leaf can tell you which.",
+                p => p.IsAuraAwakened, new[]
+                {
+                    new Step(p => "Water Divination: the glass beside the Meditation Stone. Press E, then hold Ren (R).",
+                        p => p.KnowsInsight(WaterDivination.EnhancerInsight)),
+                }, xp: 40f),
+
+            new Quest("principles", "The Principles of Nen", false,
+                "Ten, Ren, Zetsu, Gyo — and what grows out of them when you master them.",
+                p => p.KnowsInsight(WaterDivination.EnhancerInsight), new[]
+                {
+                    new Step(p => $"Learn Ken: Ten (T) and Ren (R) mastery 25 each (Ten {p.GetMastery(TechniqueId.Ten):0}, Ren {p.GetMastery(TechniqueId.Ren):0}).",
+                        p => p.KnowsInsight(AuraController.KenInsight), xp: 40f),
+                    new Step(p => $"Learn Ko: Ren mastery 40 and Max Output 18 (Ren {p.GetMastery(TechniqueId.Ren):0}, Max Output {p.GetAttribute(AttributeId.MaxOutput):0.0}).",
+                        p => p.KnowsInsight(AuraController.KoInsight), xp: 60f),
+                    new Step(p => $"Learn your Hatsu ({(p.IsCustomHunter ? p.Hunter.hatsuName : "Jajanken")}): Ren mastery 50 (Ren {p.GetMastery(TechniqueId.Ren):0}).",
+                        p => p.KnowsInsight(AuraController.JajankenInsight), xp: 100f),
+                }, jenny: 2000),
+
+            new Quest("ants", "Rumours from the Woods", true,
+                "Hunters have gone missing in the woods outside town. Kite has been tracking something there.",
+                p => p.HasHeardStory(Licensed) || (p.IsAuraAwakened && p.BestSparringTime("veteran") > 0f) || AnyCampCleared(), new[]
+                {
+                    new Step(p => "Talk to Kite — he's heard something about the woods.", p => p.HasHeardStory(AntsArc) || AnyCampCleared()),
+                    new Step(p => $"Clear the Chimera Ant camps in the woods ({Encounter.SquadCount() - Encounter.SquadsLeft()}/{Encounter.SquadCount()}).",
+                        p => Encounter.SquadCount() > 0 && Encounter.SquadsLeft() == 0, jenny: 4000),
+                    new Step(p => "The seal on the castle to the north is broken. Defeat the King.", p => KingDown()),
+                }, jenny: 20000, xp: 0f),
+        };
+
+        public static Quest? Find(string id)
+        {
+            foreach (var q in All)
+                if (q.id == id) return q;
+            return null;
+        }
+
+        public static QuestEntry Entry(ProgressionService p, string id) => p.State.quests.Find(e => e.id == id);
+
+        /// <summary>The quest is running (started, not finished) and on this step.</summary>
+        public static bool AtStep(ProgressionService p, string id, int step)
+        {
+            var e = Entry(p, id);
+            return e != null && !e.done && e.step == step;
+        }
+
+        public static bool IsActive(ProgressionService p, string id)
+        {
+            var e = Entry(p, id);
+            return e != null && !e.done;
+        }
+
+        public static bool IsDone(ProgressionService p, string id)
+        {
+            var e = Entry(p, id);
+            return e != null && e.done;
+        }
+
+        /// <summary>The ant camps and the castle only exist once the rumour has been followed (or for old saves that fought them).</summary>
+        public static bool AntsAwake(ProgressionService p) => p.HasHeardStory(AntsArc) || AnyCampCleared();
+
+        /// <summary>Kite is around once you've seen Nen (or already use it).</summary>
+        public static bool KitePresent(ProgressionService p) => p.HasHeardStory(SawNen) || p.HasHeardStory(KiteTaught)
+                                                                || p.HasHeardStory(Licensed) || p.IsAuraAwakened;
+    }
+}

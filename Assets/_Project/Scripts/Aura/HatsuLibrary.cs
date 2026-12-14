@@ -214,6 +214,7 @@ namespace HunterAwakening
             sb.AppendLine();
             sb.AppendLine(VowCheck(vowKind));
             sb.Append(body);
+            sb.Append(Extras(type));
 
             hunter.nenType = type;
             hunter.hatsuName = name;
@@ -221,6 +222,117 @@ namespace HunterAwakening
             hunter.hatsuVow = vow;
             hunter.hatsuSource = hunter.generatedSource = sb.ToString();
         }
+
+        /// <summary>The second move (key 1) and the passive each Nen type's generated Hatsu gets, as Lua.</summary>
+        static string Extras(NenType type) => type switch
+        {
+            NenType.Enhancer =>
+@"
+-- Key 1: harden the body for a moment.
+hatsu.techniques = {
+  { name = 'Iron Body', cost = 25, cooldown = 10, activate = function(power)
+      nen.shield(45, 5)
+      nen.buff({ defense = 0.8, seconds = 5 })
+      nen.callout('Iron Body')
+    end },
+}
+
+-- Passive: every fifth blow you land carries a little extra weight.
+blows = 0
+function hatsu.on_hit(foe, info)
+  if info.guarded then return end
+  blows = blows + 1
+  if blows % 5 == 0 then
+    nen.strike(foe, 0.5, { stagger = 0.3 })
+    nen.callout('5!', foe)
+  end
+end
+",
+            NenType.Transmuter =>
+@"
+-- Key 1: stretch your aura onto a foe and snap it back to you.
+hatsu.techniques = {
+  { name = 'Snap Back', cost = 20, cooldown = 6, activate = function(power)
+      local foe = nen.nearest(12)
+      if not foe then nen.cancel(); return end
+      nen.tether('me', foe, { seconds = 0.8, width = 0.08 })
+      nen.pull(foe, 12)
+      nen.slow(foe, 0.6, 1.5)
+    end },
+}
+
+-- Passive: your aura clings — whatever you hit moves a little slower for a moment.
+function hatsu.on_hit(foe, info)
+  if not foe.slowed then nen.slow(foe, 0.85, 1) end
+end
+",
+            NenType.Emitter =>
+@"
+-- Key 1: a straight beam of aura through everything in front of you.
+hatsu.techniques = {
+  { name = 'Aura Beam', cost = 30, cooldown = 7, charge = 0.6, activate = function(power)
+      local n = nen.beam({ range = 16, width = 1.2, power = 1.5 * power, stagger = 0.4, knockback = 3 })
+      if n == 0 then nen.say('The beam hits nothing.') end
+    end },
+}
+
+-- Passive: each foe you drop gives some of its aura back as warmth.
+function hatsu.on_kill(foe)
+  nen.heal(8)
+end
+",
+            NenType.Conjurer =>
+@"
+-- Key 1: conjure a wall in front of you; foes that touch it are slowed.
+hatsu.techniques = {
+  { name = 'Conjured Wall', cost = 20, cooldown = 9, activate = function(power)
+      nen.conjure({ shape = 'wall', width = 3.5, height = 2.2, length = 0.4, ahead = 2.5, lift = 1.1, seconds = 5,
+                    touch = function(foe) nen.slow(foe, 0.5, 1.5) end })
+    end },
+}
+
+-- Passive: a perfect parry leaves a small conjured blade in the attacker.
+function hatsu.on_parry()
+  local foe = nen.nearest(3)
+  if foe then nen.strike(foe, 0.6, { stagger = 0.4 }) end
+end
+",
+            NenType.Manipulator =>
+@"
+-- Key 1: tie a string to the nearest foe for 12 s.
+hatsu.techniques = {
+  { name = 'Puppet String', cost = 15, cooldown = 4, activate = function(power)
+      local foe = nen.nearest(12)
+      if not foe then nen.cancel(); return end
+      nen.mark(foe, 'string', 12)
+      nen.tether('me', foe, { seconds = 1, width = 0.04 })
+    end },
+}
+
+-- Passive: a foe on your string hits softer after you strike it.
+function hatsu.on_hit(foe, info)
+  if nen.marked(foe, 'string') then nen.weaken(foe, 0.75, 2) end
+end
+",
+            _ =>
+@"
+-- Key 1: roll fate's dice — anywhere from a tap to a crushing blow.
+hatsu.techniques = {
+  { name = ""Fate's Dice"", cost = 20, cooldown = 5, activate = function(power)
+      local foe = nen.nearest(8)
+      if not foe then nen.cancel(); return end
+      local roll = math.random(1, 6)
+      nen.callout('Rolled ' .. roll, foe)
+      nen.strike(foe, 0.35 * roll, { stagger = 0.1 * roll })
+    end },
+}
+
+-- Passive: a perfect dodge borrows a heartbeat of speed.
+function hatsu.on_dodge()
+  nen.buff({ speed = 1.3, seconds = 2 })
+end
+",
+        };
 
         static string VowCheck(string kind) => kind switch
         {
@@ -446,26 +558,42 @@ THE INTERVIEW
 - Use the Hunter x Hunter personality chart to decide their type: Enhancers are simple, determined and honest; Transmuters whimsical, unpredictable, a bit deceptive; Emitters quick-tempered and impulsive but quick to forgive; Conjurers high-strung, serious and observant; Manipulators logical, argumentative and go at their own pace; Specialists individualistic and charismatic (rare).
 
 THE RESULT
-When you have enough, tell them their Nen type (and what Water Divination would show), then their Hatsu: its name, what it does, and a vow (a restriction that makes it stronger) that fits who they are — the vow must be enforced by the code. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game.
+When you have enough, tell them their Nen type (and what Water Divination would show), then their Hatsu: its name, what it does, and a vow (a restriction that makes it stronger) that fits who they are — the vow must be enforced by the code. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
 THE SCRIPT FORMAT (Lua 5.2, run in a sandbox)
-The script must define a global table `hatsu` and a function `hatsu.activate(power)`.
+The script must define a global table `hatsu`. Give it any mix of: a main ability `hatsu.activate(power)` (key V), up to three more `hatsu.techniques` (keys 1, 2, 3), and passive reactions (`hatsu.on_hit`, `on_hurt`, `on_kill`, `on_parry`, `on_dodge`, `on_tick`). A real Hatsu can be a whole fighting style: a main move, a couple of follow-ups, and something that reacts on its own.
 - Only these are available: the `nen` table below, plus Lua's string, table and math libraries, pairs/ipairs/tostring/tonumber/type/select/pcall/error/next. There is NO io, os.execute, require, load or dofile.
 - Do not do anything at load time except define `hatsu`, local helpers and functions.
-- activate(power) runs each time the Hatsu is used. power is 0.25..1: how long the player charged it (holding V for `charge` seconds).
-- Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow), where 1 power = one heavy punch. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
+- activate(power) runs each time the ability is used. power is 0.25..1: how long the player charged it (holding the key for `charge` seconds).
+- You can conjure things that last (orbs, blades, walls, zones, tethers), bind and mark foes, put damage over time on them, shield, heal, blink, and keep state: Lua globals persist between uses, and nen.store/nen.recall persist across saves (great for Specialist conditions, counters and growth).
+- Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow, and up to x1.5 more as the player masters it), where 1 power = one heavy punch.
+- A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Keep every loop bounded: a script that runs too long is stopped.
 
 THE NEN API
 {Reference}
 
-A COMPLETE EXAMPLE (an Enhancer's Hatsu)
+COMMON MISTAKES TO AVOID
+- A foe table is a snapshot from the moment you sensed it: inside nen.after / nen.every / touch callbacks, call nen.refresh(foe) to get its current position and hp (nil once it has fallen).
+- Every nen function may return nil (no foe in range, too many conjured things): check before using the result.
+- It is Lua 5.2: no `continue`, `!=` is `~=`, strings join with `..`, tables start at 1, `#list` is the length.
+- Only call nen.cancel() inside an ability's activate (it refunds the use); passives and timers can just return.
+- Don't spam effects every frame: on_tick runs every 0.5 s and passives are paid from a small reserve (3 power, refills slowly).
+- Lasting effects (slow, root, expose, weaken, shields, heals) cost power too; spend the budget where it makes the ability feel like the person.
+- Keep it to one script with one global `hatsu` table; helper functions and state variables can be local or global.
+
+A SIMPLE EXAMPLE (an Enhancer's Hatsu)
 ```lua
 {example.hatsuSource.TrimEnd()}
 ```
 
-Write a Hatsu that is truly theirs: use their answers for its name, its look (say what it does in nen.callout and nen.say lines), its behaviour and its vow. Start the interview now with your first question.";
+A RICHER EXAMPLE (a Conjurer's: techniques, passives, conjured things and memory)
+```lua
+{AdvancedExample.TrimEnd()}
+```
+
+Write a Hatsu that is truly theirs: use their answers for its name, its look (colours, shapes, callouts and lines), its behaviour and its vow. Do not copy the examples: invent mechanics that fit this person and use the API creatively. Start the interview now with your first question.";
         }
 
         /// <summary>Where players drop .lua files from their AI (created on demand).</summary>
@@ -515,24 +643,108 @@ Write a Hatsu that is truly theirs: use their answers for its name, its look (sa
 
         /// <summary>The API reference shown on the Hatsu page.</summary>
         public const string Reference =
-@"hatsu = { name, type, description, cost (10-150), cooldown (0.5-30 s), charge (0-3 s), vow }
+@"THE HATSU TABLE
+hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s) }
   type: Enhancer | Transmuter | Emitter | Conjurer | Manipulator | Specialist
-function hatsu.activate(power)   -- runs on use; power 0.25..1 from charging
+function hatsu.activate(power)        -- V; power 0.25..1 from charging (optional)
+hatsu.techniques = {                  -- up to 3 more abilities, on keys 1 2 3 (optional)
+  { name, cost (5-150), cooldown (0.3-30), charge (0-3), activate = function(power) ... end }, ...
+}
+PASSIVES (optional, paid from a small reserve: 3 power, refills 0.25/s)
+  hatsu.on_hit(foe, info)   -- you hit someone: info = { damage, heavy, ren, guarded, guard_broken, ambush, technique }
+  hatsu.on_hurt(amount, foe)  hatsu.on_kill(foe)  hatsu.on_parry()  hatsu.on_dodge()  hatsu.on_tick(dt) (every 0.5 s)
+Lua globals keep their values between uses (within a session); nen.store / nen.recall survive saving.
 
-SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)
-        nen.enemies(radius) / nen.ahead(range, half_angle) -> list of foes, nearest first
-        foe = { id, name, x, z, distance, hp, max_hp, open, attacking }
-        nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, in_fight }
-        nen.power_left() -> power this use can still deal   nen.time() -> seconds
+SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.target() -> lock-on target or nil
+        nen.enemies(radius) / nen.ahead(range, half_angle) / nen.enemies_near(foe|object|x, z, radius) -> list, nearest first
+        foe = { id, name, x, z, distance, hp, max_hp, open, attacking, time_to_impact, guarding, staggered,
+                slowed, rooted, exposed, weakened, boss }        nen.refresh(foe) -> fresh foe or nil (it fell)
+        nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, level, type, name }
+        nen.stat('strength' | 'max_output' | 'control_precision' | ...) -> value
+        nen.power_left()   nen.time() -> seconds (game time)   nen.distance(a, b) ('me', foe or object)
+        nen.mastery() -> 0-100, how well you've mastered your Hatsu (it grows with use; unlock tricks at milestones)
 HIT     nen.strike(foe, power, { stagger, knockback }) -> damage   (1 power = a heavy punch)
         nen.burst(x, z, radius, power, { stagger, knockback }) -> foes hit
-        nen.projectile({ angle | target, power, speed, range, size, stagger, knockback, on_hit = function(foe, point) })
-        nen.stagger(foe, seconds)   nen.push(foe, x, z, force)  (negative force pulls toward x, z)
-        nen.cancel() -> inside activate: the use fizzled, refund its aura and cooldown
-SELF    nen.heal(amount)   nen.dash(metres)   nen.buff({ damage, speed, defense, seconds })
+        nen.beam({ range, width, power, angle | target, color, stagger, knockback }) -> foes hit (a line)
+        nen.projectile({ angle | target, power, speed, range, size, color, stagger, knockback, on_hit = function(foe, point) })
+        nen.dot(foe, power, seconds) -> power reserved (damage over time, +20%)
+BIND    nen.stagger(foe, s)  nen.root(foe, s)  nen.slow(foe, factor 0.2-1, s)  nen.expose(foe, 1-1.6, s) (takes more)
+        nen.weaken(foe, 0.4-1, s) (deals less)  nen.push(foe, x, z, force) (negative pulls)  nen.pull(foe, force)
+        -> each returns the seconds it could afford: lasting effects cost power (stronger and longer = more)
+        nen.mark(foe, name, seconds, { color, show })  nen.marked(foe, name) -> seconds left or false  nen.unmark(foe, name)
+CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20), lift,
+                      at = foe | object | 'me' | x, z | ahead, follow = 'me' | foe | object, side, orbit = radius, orbit_speed,
+                      speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
+                      on_end = function(obj) }) -> obj { object, x, z, kind }
+          shapes: sphere, cube, ring, pillar, blade, disc     colors: '#rrggbb' or { r, g, b }
+        nen.zone({ radius, ... same options }) -> a ring on the ground (use every + on_tick for what's inside)
+        nen.tether(a, b, { color, width, seconds })   nen.move(obj, x, z | foe, seconds)   nen.launch(obj, foe | angle, speed)
+        nen.where(obj) -> obj or nil   nen.remove(obj)
+SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per power)  nen.buff({ damage, speed, defense, seconds })
+        nen.dash(metres)  nen.blink(foe | object [, behind] | x, z | metres) (<=10 m, 0.5 power)  nen.face(foe | object)
         nen.spend(aura) -> true/false (pay more aura for more power this use)
-TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)
-SHOW    nen.say(text)   nen.callout(text)   nen.flash([x, z])
-Limits: each use can deal about cost/10 power in total (x1.25 with a vow); a script that runs too long is stopped.";
+        nen.cancel() -> inside activate: the use fizzled, refund its aura and cooldown
+TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)   (timers and conjured things spend the power of the use that made them)
+MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, default])   (saved with the game)
+SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
+        nen.sound('surge' | 'whoosh' | 'drum' | 'boom')
+LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow, up to x1.5 more as it's mastered);
+        24 conjured things at once; 64 timers;
+        a call that runs too long is stopped.";
+
+        /// <summary>A hand-written Hatsu that shows off techniques, passives, conjuring and memory (used in the AI prompt).</summary>
+        public const string AdvancedExample =
+@"-- Lantern Moths (Conjurer): moths of light that remember every foe they've burned.
+hatsu = {
+  name = 'Lantern Moths', type = 'Conjurer', vow = 'The moths never touch someone who is already reeling (staggered).',
+  description = 'Conjures moths of light that circle you and dive at foes; marked foes burn when struck.',
+  cost = 40, cooldown = 6,
+}
+
+burned = nen.recall('burned', 0) -- a lifetime count, saved with the game
+
+-- V: three moths circle you for 8 s and dive at whatever comes close.
+function hatsu.activate(power)
+  for i = 1, 3 do
+    nen.conjure({ shape = 'sphere', size = 0.35, color = '#ffd76a', seconds = 8, follow = 'me', orbit = 1.6,
+                  orbit_speed = 200, angle = i * 120, lift = 1.4,
+                  touch = function(foe, moth)
+                    if foe.staggered then return end -- the vow
+                    nen.strike(foe, 0.8 * power, { stagger = 0.2 })
+                    nen.mark(foe, 'ember', 6, { color = '#ff9a3c' })
+                    nen.remove(moth)
+                  end })
+  end
+  nen.callout('Lantern Moths!')
+end
+
+hatsu.techniques = {
+  { name = 'Moth Lantern', cost = 25, cooldown = 8, activate = function(power)
+      local foe = nen.nearest(12)
+      if not foe then nen.cancel(); return end
+      nen.zone({ at = foe, radius = 2.5, seconds = 4, color = '#ffd76a', every = 0.5,
+                 on_tick = function(inside) for _, f in ipairs(inside) do nen.slow(f, 0.6, 0.6) end end })
+    end },
+  { name = 'Flare', cost = 20, cooldown = 5, activate = function(power)
+      local n = 0
+      for _, foe in ipairs(nen.enemies(10)) do
+        if nen.marked(foe, 'ember') then nen.dot(foe, 0.8, 3); nen.unmark(foe, 'ember'); n = n + 1 end
+      end
+      if n == 0 then nen.cancel(); return end
+      nen.say(n .. ' embers flare up.')
+    end },
+}
+
+-- Passive: hitting a marked foe makes the ember burst a little.
+function hatsu.on_hit(foe, info)
+  if nen.marked(foe, 'ember') and not info.guarded then nen.strike(foe, 0.3, { stagger = 0 }) end
+end
+
+function hatsu.on_kill(foe)
+  burned = burned + 1
+  nen.store('burned', burned)
+  if burned % 10 == 0 then nen.say(burned .. ' foes have fed the moths.') end
+end
+";
     }
 }

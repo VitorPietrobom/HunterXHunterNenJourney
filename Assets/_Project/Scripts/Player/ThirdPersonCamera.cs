@@ -18,6 +18,14 @@ namespace HunterAwakening
         [SerializeField] float shakeMagnitude = 0.35f;
         [SerializeField] float shakeDecay = 2.2f;
 
+        [Header("Speed")]
+        [Tooltip("Extra field of view at full speed (a sense of speed, and more room to see what's coming).")]
+        [SerializeField] float speedFov = 14f;
+        [Tooltip("Extra distance at full speed.")]
+        [SerializeField] float speedDistance = 1f;
+        [Tooltip("Speeds (m/s) where the effect starts and where it's full.")]
+        [SerializeField] float speedFovFrom = 7f, speedFovFull = 26f;
+
         static float trauma;
         float yaw;
         float pitch = 15f;
@@ -30,9 +38,19 @@ namespace HunterAwakening
         public static bool InvertY { get; set; }
 
         PlayerCombat combat;
+        Camera cam;
+        float baseFov;
+        float smoothedSpeed;
+        Vector3 lastTargetPosition;
+        float pivotY;
+        float currentDistance;
+        bool hasFollowState;
+        readonly RaycastHit[] hits = new RaycastHit[16];
 
         void Start()
         {
+            cam = GetComponent<Camera>();
+            if (cam != null) baseFov = cam.fieldOfView;
             if (target != null) combat = target.GetComponent<PlayerCombat>();
             if (target != null) yaw = target.eulerAngles.y;
         }
@@ -68,13 +86,46 @@ namespace HunterAwakening
                 pitch = Mathf.Clamp(pitch - look.y * s * (InvertY ? -1f : 1f), minPitch, maxPitch);
             }
 
+            float dt = Time.unscaledDeltaTime;
+            Vector3 position = target.position;
+            Vector3 moved = position - lastTargetPosition;
+            // A teleport (respawn, blink, cheat) or the first frame: snap instead of smoothing across the jump.
+            if (!hasFollowState || moved.sqrMagnitude > 64f)
+            {
+                hasFollowState = true;
+                pivotY = position.y;
+                currentDistance = distance;
+                smoothedSpeed = 0f;
+                moved = Vector3.zero;
+            }
+            lastTargetPosition = position;
+
+            // How fast the player is going (flat), smoothed so steps and stops don't make the view pump.
+            moved.y = 0f;
+            float speed = Time.deltaTime > 1e-5f ? moved.magnitude / Time.deltaTime : 0f;
+            smoothedSpeed = Mathf.Lerp(smoothedSpeed, Mathf.Min(speed, 40f), 1f - Mathf.Exp(-4f * dt));
+            float fast = Mathf.Clamp01(Mathf.InverseLerp(speedFovFrom, speedFovFull, smoothedSpeed));
+            if (cam != null) cam.fieldOfView = baseFov + speedFov * fast * fast * (3f - 2f * fast);
+
+            // Follow height smoothly: at a sprint every bump in the ground would otherwise shake the whole view.
+            pivotY = Mathf.Lerp(pivotY, position.y, 1f - Mathf.Exp(-12f * dt));
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 pivot = target.position + Vector3.up * pivotHeight;
+            Vector3 pivot = new Vector3(position.x, pivotY, position.z) + Vector3.up * pivotHeight;
             Vector3 back = rotation * Vector3.back;
-            float d = distance;
-            // Casts ignore the player's own CharacterController because they start inside it.
-            if (Physics.SphereCast(pivot, collisionRadius, back, out var hit, distance, collisionMask, QueryTriggerInteraction.Ignore))
-                d = Mathf.Max(minDistance, hit.distance);
+            float wanted = distance + speedDistance * fast;
+            float d = wanted;
+            // The nearest real obstacle behind the player. Characters (the player, opponents, dummies) don't count:
+            // one running past would make the camera lunge in and out.
+            int count = Physics.SphereCastNonAlloc(pivot, collisionRadius, back, hits, wanted, collisionMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var h = hits[i];
+                if (h.collider is CharacterController || h.distance <= 0f) continue;
+                d = Mathf.Min(d, Mathf.Max(minDistance, h.distance));
+            }
+            // Pull in at once (never look through a wall), ease back out (no popping when an obstacle flicks past).
+            currentDistance = d < currentDistance ? d : Mathf.Lerp(currentDistance, d, 1f - Mathf.Exp(-4f * dt));
+            d = currentDistance;
 
             Vector3 shake = Vector3.zero;
             if (trauma > 0f)

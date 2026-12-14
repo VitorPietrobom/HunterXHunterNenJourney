@@ -38,6 +38,48 @@ namespace HunterAwakening
             }
         }
 
+        static GUIStyle gutter;
+        string numbersFor;
+        string numbers;
+
+        /// <summary>The line-number gutter: the code font and padding, dim, right-aligned, no box.</summary>
+        static GUIStyle Gutter
+        {
+            get
+            {
+                if (gutter != null) return gutter;
+                gutter = new GUIStyle(MonoArea) { alignment = TextAnchor.UpperRight };
+                gutter.normal.background = gutter.focused.background = gutter.hover.background = null;
+                gutter.normal.textColor = new Color(0.45f, 0.5f, 0.55f);
+                return gutter;
+            }
+        }
+
+        string LineNumbers(string text)
+        {
+            if (text == numbersFor) return numbers;
+            int lines = 1;
+            foreach (char c in text) if (c == '\n') lines++;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 1; i <= lines; i++) sb.Append(i).Append('\n');
+            numbersFor = text;
+            return numbers = sb.ToString().TrimEnd();
+        }
+
+        /// <summary>
+        /// MoonSharp reports positions like "hatsu:(12,4-10): ..."; quote that line of the draft so the problem is visible
+        /// without counting lines.
+        /// </summary>
+        public static string WithLine(string error, string source)
+        {
+            if (string.IsNullOrEmpty(error) || string.IsNullOrEmpty(source)) return error;
+            var m = System.Text.RegularExpressions.Regex.Match(error, @"\((\d+),");
+            if (!m.Success || !int.TryParse(m.Groups[1].Value, out int line)) return error;
+            var lines = source.Replace("\r\n", "\n").Split('\n');
+            if (line < 1 || line > lines.Length) return error;
+            return $"{error}\n<color=#9aa4b2>line {line}:</color> {lines[line - 1].Trim()}";
+        }
+
         string draft;
         string status;
         Vector2 codeScroll, refScroll;
@@ -63,12 +105,20 @@ namespace HunterAwakening
             GUILayout.Space(6);
             bool learned = session.Player != null && session.Player.Aura.JajankenUnlocked;
             GUILayout.Label(learned
-                ? "<color=#66dd77><b>Learned</b></color> — hold or press <b>V</b> to use it."
+                ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own." +
+                  $" Mastery <b>{p.GetMastery(TechniqueId.Jajanken):0}</b>: power ×{HatsuRuntime.MasteryFactor(p.GetMastery(TechniqueId.Jajanken)):0.00} per use."
                 : "<color=#ffc552><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
+            if (runtime != null && runtime.Loaded && session.Player != null
+                && GUILayout.Button(HatsuPractice.Current != null ? "Practice again (new dummies)" : $"Practice it now ({HatsuPractice.Duration:0} s, dummies)",
+                    HudGui.PrimaryButton, GUILayout.Height(30)))
+            {
+                session.DashboardOpen = false;
+                HatsuPractice.Begin(session.Player);
+            }
             if (runtime != null)
             {
                 string state = runtime.Loaded
-                    ? $"<color=#66dd77>Running:</color> {runtime.Info.name} · cost {runtime.Info.cost:0} · cooldown {runtime.Info.cooldown:0.#}s · charge {runtime.Info.charge:0.#}s"
+                    ? $"<color=#66dd77>Running:</color> {runtime.Info.name} — {runtime.Info.Summary()}"
                     : $"<color=#ff7766>Not running:</color> {runtime.LastError ?? "no script."}";
                 GUILayout.Label($"<size=12>{state}</size>", HudGui.Wrap);
             }
@@ -84,14 +134,30 @@ namespace HunterAwakening
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.ExpandHeight(true));
             GUILayout.Label("Code (Lua) — it's yours: change the numbers, the targets, the whole idea.", HudGui.Section);
             codeScroll = GUILayout.BeginScrollView(codeScroll, GUILayout.ExpandHeight(true));
+            GUILayout.BeginHorizontal();
+            // Line numbers in a gutter with the editor's own font and padding, so they line up with the code.
+            GUILayout.Label(LineNumbers(draft ?? ""), Gutter, GUILayout.Width(34), GUILayout.ExpandHeight(true));
             draft = GUILayout.TextArea(draft ?? "", MonoArea, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            GUILayout.EndHorizontal();
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(status)) GUILayout.Label($"<size=12>{status}</size>", HudGui.Wrap);
+            if (HatsuRuntime.Output.Count > 0)
+            {
+                GUILayout.Label("<size=11><color=#9aa4b2>Output (print and errors):</color></size>", HudGui.Small);
+                int from = Mathf.Max(0, HatsuRuntime.Output.Count - 5);
+                GUILayout.Label(string.Join("\n", HatsuRuntime.Output.GetRange(from, HatsuRuntime.Output.Count - from)), Mono, GUILayout.MaxHeight(90));
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Copy output for my AI", GUILayout.Width(180), GUILayout.Height(22)))
+                    GUIUtility.systemCopyBuffer = "My Hatsu script printed this in the game (newest last). Please fix any errors and send the whole script again in one ```lua block:\n\n"
+                                                  + string.Join("\n", HatsuRuntime.Output);
+                if (GUILayout.Button("Clear", GUILayout.Width(70), GUILayout.Height(22))) HatsuRuntime.Output.Clear();
+                GUILayout.EndHorizontal();
+            }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
-                    ? $"<color=#66dd77>Looks good:</color> {meta.name} · cost {meta.cost:0} · cooldown {meta.cooldown:0.#}s · charge {meta.charge:0.#}s"
-                    : $"<color=#ff7766>Problem:</color> {error}";
+                    ? $"<color=#66dd77>Looks good:</color> {meta.name} — {meta.Summary()}"
+                    : $"<color=#ff7766>Problem:</color> {WithLine(error, draft)}";
             if (GUILayout.Button("Save & use", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30)))
             {
                 if (HatsuRuntime.Validate(draft, out var meta, out var error))
@@ -107,7 +173,7 @@ namespace HunterAwakening
                     session.Save();
                     status = $"<color=#66dd77>Saved.</color> {meta.name} is ready.";
                 }
-                else status = $"<color=#ff7766>Not saved — fix this first:</color> {error}";
+                else status = $"<color=#ff7766>Not saved — fix this first:</color> {WithLine(error, draft)}";
             }
             if (GUILayout.Button("Discard changes", GUILayout.Width(140), GUILayout.Height(30)))
             {
@@ -144,6 +210,18 @@ namespace HunterAwakening
             }
             if (GUILayout.Button("Open the Hatsu folder", GUILayout.Height(26)))
                 Application.OpenURL("file:///" + HatsuLibrary.HatsuFolder.Replace('\\', '/'));
+            GUILayout.EndHorizontal();
+
+            // Examples to load, learn from or remix.
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("<size=12>Examples:</size>", HudGui.Small, GUILayout.Width(120));
+            foreach (var example in HatsuExamples.All)
+                if (GUILayout.Button(new GUIContent(example.title.Split('(')[0].Trim(), example.blurb), GUILayout.Height(24)))
+                {
+                    draft = example.source;
+                    GUIUtility.keyboardControl = 0;
+                    status = $"Loaded the example <b>{example.title}</b> — {example.blurb} Check it, then Save & use (your own script is still saved until you do).";
+                }
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
 

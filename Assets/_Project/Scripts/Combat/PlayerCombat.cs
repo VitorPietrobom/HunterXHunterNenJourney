@@ -135,6 +135,8 @@ namespace HunterAwakening
 
         /// <summary>Raised when an unblocked hit lands on the player.</summary>
         public event Action HitTaken;
+        /// <summary>Damage taken (after blocks, auras and shields) and who dealt it.</summary>
+        public event Action<float, EnemyController> Hurt;
         public event Action Parried;
         public event Action PerfectDodged;
         public event Action Ambushed;
@@ -286,7 +288,8 @@ namespace HunterAwakening
                 Release(Hand.Rock);
                 return;
             }
-            float drain = RockCharge < 1f ? StatEffects.JajankenChantCost(P.GetAttribute(AttributeId.MaxOutput)) * dt / RockChargeTime : 0f;
+            float drain = RockCharge < 1f ? StatEffects.JajankenChantCost(P.GetAttribute(AttributeId.MaxOutput)) * dt / RockChargeTime
+                                            * (P.HasBreakthrough(Breakthroughs.SignatureMove) ? Breakthroughs.SignatureCostFactor : 1f) : 0f;
             if (!aura.TrySpend(drain))
             {
                 CancelChant("Your aura ran dry — the chant collapses.");
@@ -600,7 +603,9 @@ namespace HunterAwakening
                 else P.ApplyMastery(TechniqueId.Ren, 0.4f);
             }
 
+            if (hatsu != null) damage = hatsu.Absorb(damage); // a conjured shield soaks it up first
             float dealt = health.TakeDamage(damage);
+            if (dealt > 0f) Hurt?.Invoke(dealt, attacker);
             DamageNumbers.Show(transform.position + Vector3.up * 1.6f, dealt, blocked ? DamageNumbers.Kind.Blocked : DamageNumbers.Kind.Taken);
             P.AddExertion(1.5f);
             tracker?.RegisterPlayerDamaged(dealt, blocked, tenWasActive || renWasActive);

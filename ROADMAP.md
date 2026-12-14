@@ -30,6 +30,17 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 
 ---
 
+## 🔥 Open world: from a nobody to a Hunter
+
+The game becomes a career rather than one field: you start as a nobody with only the hometown gyms; the world opens as you earn it. Big areas (hometown, the exam site, a city, the woods…) are connected by paid travel — boat, plane — and story arcs start as events (a rumour, something you witness) that become quests.
+
+1. ✅ ⚠️ **Quests and events** (`Quests`, `QuestTracker`, quest log on Tab → Quests or J, HUD follows the newest main quest; Jenny as money). **New start:** only the gyms and the street-fight arena. **Nen is discovered:** the first time a Nen user fights you (the Veteran or Elite, anything with that presence) *A Power You Don't Understand* begins; Kite appears, explains Nen when you walk up, and only then does the Meditation Stone mean anything. **The ants are a rumour:** *Rumours from the Woods* starts once you're licensed (or have Nen and beat the Veteran); the camps and the castle stay dormant until Kite tells you. Old saves catch up silently. *Verified in play by stepping the tracker.*
+2. 🔥 **The Hunter Exam**: entry bar (Strength, Speed, Endurance 20), phases, pass or fail, retake as soon as you want; the license and its perks.
+3. Items: drops, inventory, Jenny, consumables.
+4. The Hunter Portal: shop, bounties, information.
+5. Areas and travel: hometown, exam site, city, woods — boats and planes, paid in Jenny.
+6. Custom enemies and bosses with personalities, placed in areas.
+
 ## Ren overhaul
 
 - [x] ⚠️ **Ren Circle drill**: flare output above a rising target through pressure waves without crossing the control ceiling. Trains **Max Output**, **Sustained Output**, Aura Capacity and Ren mastery. *Needs playtesting for difficulty and aura cost.*
@@ -47,13 +58,13 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 
 ## ⭐ Progression gaps
 
-- [ ] ⭐ **Every attribute needs a training source.** Today:
+- [x] ⚠️ **Every attribute needs a training source.** *Playtest the new recovery sources.* Today:
   - ~~Max Output — none~~ → Ren Circle
   - ~~Perception — none~~ → Gyo Reading (reading wind-ups with Gyo in sparring); gameplay effect: wider parry/dodge windows under Gyo
   - ~~Durability — only a Lift Rack side effect~~ → Sparring (every match now counts as training)
-  - Efficiency, Recovery Rate — Efficiency only weakly via the Aura Mat; Recovery Rate none
+  - ~~Efficiency, Recovery Rate — Efficiency only weakly via the Aura Mat; Recovery Rate none~~ → **Deliberate Rest** (a bench rest that begins tired — immediate fatigue 40+ — and lasts until recovered: Recovery Rate, some Endurance) and **Zetsu Breathing** (15–40 s of still Zetsu recovery in one go, at most once a minute: Efficiency, some Recovery Rate). Neither costs fatigue; both need awakened aura.
 - [ ] ⭐ **Routine training** (GDD §5.1 hybrid model): configure exercise order, intensity, sets and rest, then perform them in sequence.
-- [x] ⚠️ **Breakthroughs** (GDD §5.5): six challenges proven in play, each with a permanent reward — Perfect Form, Iron Body, Ten in Motion, Unbroken Ren, Read and Answer, Shadow Strike. Live progress in the dashboard. *Ten in Motion needs ~Endurance 20 (sprint stamina must last 8 s).*
+- [x] ⚠️ **Breakthroughs** (GDD §5.5): six challenges proven in play, each with a permanent reward — Perfect Form, Iron Body, Ten in Motion, Unbroken Ren, Read and Answer, Shadow Strike, and **Signature Move** (300+ Hatsu/Jajanken damage within a second on real foes → the Hatsu costs 15% less aura). Live progress in the dashboard. *Ten in Motion needs ~Endurance 20 (sprint stamina must last 8 s).*
 - [ ] ◻️ More breakthroughs that unlock new exercises/techniques (e.g. Ken from Ten + Ren), and multi-stage Attempt → Master → Integrate.
 - [x] ⚠️ **Injury / strain** (GDD §9.3): failed reps under overload (≤45 per failure) and training an area while exhausted strain the upper body or legs. Strain cuts gains and strength/speed; at 60+ the area's drills are blocked; rest heals it. No randomness.
 - [ ] ◻️ **Knowledge / insight** beyond aura awakening: exercise variants, enemy counters, technique conditions.
@@ -72,6 +83,9 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 - [x] ⚠️ **Jajanken — Rock** (Gon's first Hatsu): hold V to chant "Saisho wa guu… Jan… Ken…" (rooted, aura drains, ×1.35 damage taken, a hit scatters the charge, rivals press harder), release for a punch up to ~5× a heavy that breaks guard, staggers and launches; finishing the chant adds a ×1.25 vow bonus. Unlocks with Ko + Ren mastery 50; mastery shortens the chant (2.4 s → 1.3 s) and at 30 a hit only halves the charge. *Playtest the numbers.*
 - [x] ⚠️ **Jajanken — Paper and Scissors**: the chant's last word picks the hand — release V for Rock, RMB throws **Paper** (an aura ball, 22 m, ×0.6; Jajanken mastery 25), LMB swings **Scissors** (a 4 m, 80° aura blade, ×0.75; mastery 50). Nen strikes (Ko, Jajanken) now lean on aura more than muscle (`NenStrikeStrengthFactor`: half the strength bonus), so a strong Gon no longer one-shots the upper tiers. *Verified in play with simulated input; playtest the feel.*
 - [x] ⚠️ **Create your own Hunter**: a new game asks *Play as Gon* or *Create your Hunter*. The creator has a customization page (name, body — Gon / Killua / Kurapika / Kite — height, aura colour or "decided by my Nen type", previewed live), then **Kite's 8-question interview** (after the show's personality chart) picks the **Nen type** and writes an **original Hatsu as a Lua script**: one of ten styles (Enhancer blow / flurry, Transmuter tether / chain lightning, Emitter volley, Conjurer chain / blades, Manipulator strings, Specialist borrowed time), a generated name, and a vow from the answers (only when wounded, long charge, never against a crowd) that the script enforces. The script runs in **MoonSharp** (`Assets/Plugins/MoonSharp`) inside a sandbox (no files, OS, network or code loading; a step budget stops endless loops) through the `nen` API (`HatsuLibrary.Reference`); each use's damage scales with your stats and is capped by its aura cost. **Dashboard → Hatsu** is a code editor: read it, change it, Check, Save & use, or restore the interview's version. Water Divination, Kite's lines, the guide, the HUD and the ending all follow the created Hunter. **Interview with your own AI**: the creator (and the dashboard's Hatsu page) gives a copy-ready prompt; pasted into any AI assistant it becomes Kite, interviews the player with open questions, decides the type and writes the Hatsu script (with `type` and `description` in the `hatsu` table). The player pastes the reply back (the Lua block is picked out) or drops a `.lua` file into the Hatsu folder; the game checks it and, on an error, copies a ready-made "please fix this" message for the AI. *Next: a direct Claude API option; more bodies and per-material colours.*
+- [x] ⚠️ **Hatsu tooling**: Practice (90 s on straw dummies, even before it's learned), a print/error output log with "copy for my AI", line numbers and the broken line quoted under errors, four example scripts (Lantern Moths, Thunder Step, Watchtower, Ledger of Debts), and growth with mastery (up to ×1.5 power; `nen.mastery()` for milestone tricks). The offline interview's Hatsu also gets a technique (key 1) and a passive per type.
+- [x] ⚠️ **Save slots**: three, picked from the title screen (Hunters); Title in the pause menu goes back there.
+- [x] ⚠️ **Hatsu API v2 — much more freedom for scripts**: a Hatsu can now be a whole fighting style — a main ability (V), up to **three techniques on 1 / 2 / 3** (each with its own cost, cooldown and charge), and **passives** (`on_hit`, `on_hurt`, `on_kill`, `on_parry`, `on_dodge`, `on_tick`) paid from a small self-refilling reserve. New verbs: **conjured things** that live on after the use (`nen.conjure` — orbs, walls, blades, pillars, discs — that follow, orbit, fly or glide and report what they touch; `nen.zone` rings that tick on whoever's inside; `nen.tether` lines), **binds** (`root`, `slow`, `expose`, `weaken` — real effects on the enemy AI), **marks**, **damage over time**, **beams**, **shields**, **blinks**, plus `nen.store` / `nen.recall` memory saved with the game. Every lasting effect is paid from the use's power, so freedom doesn't break balance. The AI prompt carries the new reference and a richer example (*Lantern Moths*); the HUD shows a chip per ability. *Verified in play (by calling updates by hand): moths, zone slows, on_hit / on_hurt / on_kill, memory, beam, shield, binds, wall, tether, blink, DoT.*
 - [ ] ◻️ **Hatsu builder**: data-driven core effect + activation condition + cost + counterplay + enforceable vow (GDD §7.4). Start with one tested ability (e.g. *Binding Current*).
 
 ## ⭐ Combat
@@ -136,6 +150,7 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 - [x] ⚠️ **Hunting**: each ant notices you on its own (8 m, posted 7 m apart), so you can pull one or two at a time; one chased 30 m from its post gives up and goes home healed. Beaten ants respawn after 90 s once you're away (the King doesn't), so camps can be farmed. **Hunter XP and levels**: kills (grunt 12, soldier 30, ×camp strength; King 600) and arena wins (10–70) give XP; each level is +3% max health and +2% damage, and a level-up refills health and stamina.
 - [x] ⚠️ **Area hits**: Scissors cuts everyone in its 80° sweep at full damage; Rock's shockwave (3 m) and Paper's burst (2.5 m) hit others near the target for half.
 
+- [x] ⚠️ **The King returns**: after his first defeat, the castle gate offers a rematch — each one brings him back with ×(1 + 0.4n) health, ×(1 + 0.2n) damage and ×(1 + 0.5n) XP, where n counts your wins over him (saved). The HUD objective tracks the rematch. *Verified in play: ★1 1400 HP, a win gives +900 XP, ★2 1800 HP.*
 - [ ] ◻️ Hunter's Haven hub, then The Frontier, Combat District, Forbidden Zone (GDD §10).
 - [ ] ◻️ Capability-gated routes (e.g. mountain path needs Mobility).
 

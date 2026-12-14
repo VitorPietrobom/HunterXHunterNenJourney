@@ -26,6 +26,17 @@ namespace HunterAwakening
         [Tooltip("Hunter XP for beating this opponent.")]
         public float xp = 20f;
 
+        /// <summary>A copy made tougher: more health and damage, and more XP for the trouble.</summary>
+        public RivalTier Scaled(float health, float damage, float xpFactor)
+        {
+            var t = (RivalTier)MemberwiseClone();
+            t.maxHealth *= health;
+            t.attackDamage *= damage;
+            t.presence *= damage;
+            t.xp *= xpFactor;
+            return t;
+        }
+
         public static RivalTier[] Defaults() => new[]
         {
             new RivalTier { id = "rookie", displayName = "Rookie", maxHealth = 160f, moveSpeed = 3f, attackDamage = 14f,

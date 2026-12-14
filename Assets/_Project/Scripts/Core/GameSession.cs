@@ -36,7 +36,7 @@ namespace HunterAwakening
             get => Page == DashboardPage.Guide;
             set => Page = value ? DashboardPage.Guide : DashboardPage.Progression;
         }
-        public enum DashboardPage { Progression, Guide, Hatsu }
+        public enum DashboardPage { Progression, Guide, Hatsu, Quests }
         public DashboardPage Page { get; set; }
 
         public void OpenGuide()
@@ -71,7 +71,7 @@ namespace HunterAwakening
             Instance = this;
             if (config == null) config = ProgressionConfig.CreateRuntimeDefault();
 
-            Saves = new SaveService();
+            Saves = SaveService.ForSlot(SaveService.ActiveSlot);
             PlayerState state = null;
             string error = null;
             if (loadSaveOnStart && Saves.TryLoad(out state, out error))
@@ -92,6 +92,7 @@ namespace HunterAwakening
             if (GetComponent<DialogueBox>() == null) gameObject.AddComponent<DialogueBox>();
             if (GetComponent<EndingScreen>() == null) gameObject.AddComponent<EndingScreen>();
             if (GetComponent<CheatMenu>() == null) gameObject.AddComponent<CheatMenu>();
+            if (GetComponent<QuestTracker>() == null) gameObject.AddComponent<QuestTracker>();
             Progression.Notice += text => PushNotice(text, 5f);
         }
 
@@ -119,6 +120,12 @@ namespace HunterAwakening
             {
                 if (input.PausePressed) SetPaused(!Paused);
                 if (input.DashboardPressed && !Paused) DashboardOpen = !DashboardOpen;
+                if (input.QuestsPressed && !Paused)
+                {
+                    bool showing = DashboardOpen && Page == DashboardPage.Quests;
+                    Page = DashboardPage.Quests;
+                    DashboardOpen = !showing;
+                }
                 if (input.HelpPressed) ShowHelp = !ShowHelp;
                 if (input.SavePressed && Save()) PushNotice("Game saved.");
                 if (input.LoadPressed) ReloadFromDisk();
@@ -167,6 +174,27 @@ namespace HunterAwakening
                 return;
             }
             leavingScene = true;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// <summary>Saves and goes back to the title screen (to switch Hunters, or just to see it again).</summary>
+        public void ReturnToTitle()
+        {
+            if (SaveService.Started(Progression.State)) Save();
+            leavingScene = true;
+            SetPaused(false);
+            TitleScreen.RequestTitle();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// <summary>Saves this Hunter and reloads into another save slot (an empty slot opens the creator).</summary>
+        public void SwitchSlot(int slot)
+        {
+            if (SaveService.Started(Progression.State)) Save(); // don't leave an untouched slot looking used
+            leavingScene = true;
+            SetPaused(false);
+            SaveService.ActiveSlot = slot;
+            TitleScreen.RequestSlot(SaveService.Started(SaveService.Peek(slot)));
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 

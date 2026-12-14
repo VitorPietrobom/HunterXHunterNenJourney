@@ -15,6 +15,15 @@ namespace HunterAwakening
 
         GameSession session;
         bool confirmNewGame;
+        bool showSlots;
+        int confirmDeleteSlot;
+        /// <summary>The other slots' saves, read once when the panel opens (not on every GUI pass).</summary>
+        readonly PlayerState[] peeks = new PlayerState[SaveService.Slots + 1];
+
+        void PeekSlots()
+        {
+            for (int i = 1; i <= SaveService.Slots; i++) peeks[i] = i == SaveService.ActiveSlot ? null : SaveService.Peek(i);
+        }
         float openedAt;
 
         void Awake()
@@ -61,6 +70,24 @@ namespace HunterAwakening
         {
             shownThisLaunch = true;
             creatorPending = true;
+        }
+
+        /// <summary>Switching save slots: a slot with a save goes straight into play; an empty one opens the creator.</summary>
+        public static void RequestSlot(bool hasSave)
+        {
+            if (hasSave)
+            {
+                shownThisLaunch = true;
+                creatorPending = false;
+            }
+            else RequestNewGame();
+        }
+
+        /// <summary>The pause menu's "Title": show the title again after the reload.</summary>
+        public static void RequestTitle()
+        {
+            shownThisLaunch = false;
+            creatorPending = false;
         }
 
         /// <summary>Skips the title (tests, or anything that starts play programmatically).</summary>
@@ -134,7 +161,11 @@ namespace HunterAwakening
             const float w = 300f;
             float y = Screen.height * 0.58f;
             bool hasSave = session.Progression.TrainingSessions > 0 || session.Progression.IsAuraAwakened;
-            if (!confirmNewGame)
+            if (showSlots)
+            {
+                DrawSlots(cx, y);
+            }
+            else if (!confirmNewGame)
             {
                 if (GUI.Button(new Rect(cx - w / 2, y, w, 46), hasSave ? "Continue" : "Begin your training", HudGui.PrimaryButton))
                 {
@@ -144,6 +175,12 @@ namespace HunterAwakening
                 y += 54f;
                 if (hasSave && GUI.Button(new Rect(cx - w / 2, y, w, 40), "New game")) confirmNewGame = true;
                 if (hasSave) y += 48f;
+                if (GUI.Button(new Rect(cx - w / 2, y, w, 40), $"Hunters (save slot {SaveService.ActiveSlot} of {SaveService.Slots})"))
+                {
+                    showSlots = true;
+                    PeekSlots();
+                }
+                y += 48f;
                 if (GUI.Button(new Rect(cx - w / 2, y, w, 40), "Quit")) Application.Quit();
                 y += 56f;
                 GUI.Label(new Rect(cx - w / 2, y, w, 20), "<color=#9aa4b2>Press Enter to start · F1 shows the controls</color>", HudGui.Center);
@@ -162,6 +199,61 @@ namespace HunterAwakening
             }
             GUI.Label(new Rect(16, Screen.height - 28, 400, 20), "<size=11><color=#9aa4b2>Prototype · a Hunter x Hunter fan project</color></size>", HudGui.Small);
             GUI.color = oldColor;
+        }
+
+        /// <summary>The three save slots: who is in each, and buttons to play, create or delete.</summary>
+        void DrawSlots(float cx, float y)
+        {
+            const float w = 560f, rowH = 58f;
+            var box = new Rect(cx - w / 2, y - 20f, w, 40f + SaveService.Slots * (rowH + 6f) + 48f);
+            HudGui.Panel(box);
+            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 24), "<b>Hunters</b>  <size=12><color=#9aa4b2>each slot is its own save</color></size>", HudGui.Label);
+            float ry = box.y + 40f;
+            for (int slot = 1; slot <= SaveService.Slots; slot++)
+            {
+                var row = new Rect(box.x + 12, ry, w - 24, rowH);
+                HudGui.Card(row, slot == SaveService.ActiveSlot ? HudGui.Gold : (Color?)null);
+                bool active = slot == SaveService.ActiveSlot;
+                var state = active ? session.Progression.State : peeks[slot];
+                bool empty = !SaveService.Started(state);
+                string who = empty ? "<color=#9aa4b2>Empty</color>" : Describe(state);
+                GUI.Label(new Rect(row.x + 14, row.y + 8, row.width - 230, rowH - 12), $"<b>Slot {slot}</b>   {who}", HudGui.Wrap);
+
+                var b1 = new Rect(row.xMax - 210, row.y + 14, 110, 30);
+                var b2 = new Rect(row.xMax - 94, row.y + 14, 84, 30);
+                if (slot == SaveService.ActiveSlot)
+                    GUI.Label(b1, "<color=#ffc552>playing</color>", HudGui.Center);
+                else if (confirmDeleteSlot == slot)
+                {
+                    if (GUI.Button(b1, "Delete it", HudGui.DangerButton))
+                    {
+                        SaveService.ForSlot(slot).Delete();
+                        confirmDeleteSlot = 0;
+                        PeekSlots();
+                    }
+                    if (GUI.Button(b2, "Keep")) confirmDeleteSlot = 0;
+                }
+                else
+                {
+                    if (GUI.Button(b1, empty ? "Create" : "Play", HudGui.PrimaryButton)) session.SwitchSlot(slot);
+                    if (!empty && GUI.Button(b2, "Delete")) confirmDeleteSlot = slot;
+                }
+                ry += rowH + 6f;
+            }
+            if (GUI.Button(new Rect(cx - 70, ry + 4, 140, 32), "Back"))
+            {
+                showSlots = false;
+                confirmDeleteSlot = 0;
+            }
+        }
+
+        static string Describe(PlayerState s)
+        {
+            var h = s.hunter;
+            string name = h != null && h.custom ? $"{h.name} <color=#9aa4b2>({h.nenType})</color>" : "Gon <color=#9aa4b2>(Enhancer)</color>";
+            string when = System.DateTime.TryParse(s.lastSavedUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t)
+                ? t.ToLocalTime().ToString("d MMM, HH:mm") : "—";
+            return $"{name}\n<size=12><color=#9aa4b2>Hunter Level {StatEffects.HunterLevel(s.hunterXp)} · {s.trainingSessions} sessions · {s.clearedEncounters.Count} camps cleared · saved {when}</color></size>";
         }
     }
 }

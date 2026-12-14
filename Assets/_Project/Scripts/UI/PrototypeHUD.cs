@@ -75,7 +75,7 @@ namespace HunterAwakening
         /// <summary>The goal under the vitals: clear the ant camps, then take the castle, with the way to the next one.</summary>
         void DrawObjective(GameSession session)
         {
-            if (Encounter.All.Count == 0) return;
+            if (Encounter.All.Count == 0 || !Quests.AntsAwake(session.Progression)) return; // the woods are quiet until the rumour
             Encounter boss = null, nearest = null;
             float nearestDistance = float.MaxValue;
             foreach (var e in Encounter.All)
@@ -111,9 +111,14 @@ namespace HunterAwakening
             }
             else
             {
-                goal = "<color=#66dd77>The King has fallen</color>";
-                detail = "Keep training — Killua (Godspeed) waits at the arena.";
-                target = null;
+                int wins = session.Progression.State.kingDefeats;
+                goal = boss != null && boss.RematchLevel > 0
+                    ? $"Defeat the returned King  <color=#b98cff>★{boss.RematchLevel}</color>"
+                    : $"<color=#66dd77>The King has fallen</color>{(wins > 1 ? $"  <color=#9aa4b2>×{wins}</color>" : "")}";
+                detail = boss != null && boss.RematchLevel > 0
+                    ? "He waits on his throne, stronger than before."
+                    : "Keep training — Killua (Godspeed) waits at the arena, and the King can be called back at the castle gate, stronger each time.";
+                target = boss != null && boss.RematchLevel > 0 ? boss : null;
             }
             if (target != null && !target.Engaged)
             {
@@ -209,18 +214,21 @@ namespace HunterAwakening
             string keys = "";
             if (a.CanKo || a.KoUnlocked) keys += "<color=#ffc552><b>F</b></color> Ko   ";
             if (a.JajankenUnlocked) keys += $"<color=#ffc552><b>V</b></color> {(p.IsCustomHunter ? p.Hunter.hatsuName : "Rock")}   ";
+            if (a.JajankenUnlocked && hatsu != null && hatsu.Loaded && hatsu.Info.techniques != null && hatsu.Info.techniques.Length > 0)
+                keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
-            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>Sessions {p.TrainingSessions} · <b>Tab</b> dashboard & guide · <b>F1</b> controls</color></size>", HudGui.Small);
+            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{p.State.jenny:N0} J · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
 
-            // Guided next step, so a new player always knows what to aim for.
+            // The tracked quest's current step, so a player always knows what to aim for.
             float goalY = 16f + height;
-            string goal = NextGoal(p);
+            var tracked = QuestTracker.Tracked(p, out var entry);
+            string goal = tracked != null ? $"<b>{tracked.Value.title}</b>\n{tracked.Value.steps[entry.step].text(p)}" : NextGoal(p);
             float goalH = HudGui.Wrap.CalcHeight(new GUIContent(goal), w - 20f) + 30f;
             var goalRect = new Rect(x - 8, goalY, w + 16, goalH);
             HudGui.Panel(goalRect);
             HudGui.Fill(new Rect(goalRect.x + 1f, goalRect.y + 8f, 3f, goalRect.height - 16f), HudGui.Gold);
-            GUI.Label(new Rect(x + 4, goalY + 6, w, 16), "NEXT GOAL", HudGui.Section);
+            GUI.Label(new Rect(x + 4, goalY + 6, w, 16), tracked != null ? (tracked.Value.main ? "MAIN QUEST" : "QUEST") : "NEXT GOAL", HudGui.Section);
             GUI.Label(new Rect(x + 4, goalY + 22, w - 8, goalH - 24), goal, HudGui.Wrap);
             panelsBottom = goalRect.yMax;
         }
@@ -245,7 +253,8 @@ namespace HunterAwakening
             if (!p.KnowsInsight(AuraController.KoInsight))
                 return $"Learn Ko: Ren mastery 40 and Max Output 18 from the Ren Circle (Ren {p.GetMastery(TechniqueId.Ren):0}, Max Output {p.GetAttribute(AttributeId.MaxOutput):0.0}).";
             if (!p.KnowsInsight(AuraController.JajankenInsight))
-                return $"Learn {(p.IsCustomHunter ? "your Hatsu, " + p.Hunter.hatsuName : "Jajanken")}: Ren mastery 50 (Ren {p.GetMastery(TechniqueId.Ren):0}) — keep fighting with Ren up and training at the Ren Circle.";
+                return $"Learn {(p.IsCustomHunter ? "your Hatsu, " + p.Hunter.hatsuName : "Jajanken")}: Ren mastery 50 (Ren {p.GetMastery(TechniqueId.Ren):0}) — keep fighting with Ren up and training at the Ren Circle."
+                       + (p.IsCustomHunter ? " (Try it already: Tab → Hatsu → Practice.)" : "");
             if (p.BestSparringTime("elite") <= 0f)
                 return "Beat Killua (Godspeed), the arena's strongest sparring partner.";
             int left = 0;
@@ -256,22 +265,50 @@ namespace HunterAwakening
                 : "You've conquered the sandbox. Keep pushing — no attribute has a cap.";
         }
 
-        /// <summary>Jajanken: the chant's progress, centred low on screen while it builds.</summary>
-        /// <summary>A created Hunter's Hatsu: its charge while V is held, and its cooldown.</summary>
+        /// <summary>A created Hunter's Hatsu: a chip per ability (V, 1, 2, 3) with its cooldown, the charge bar, the shield.</summary>
         void DrawHatsu()
         {
-            if (hatsu == null || !hatsu.Loaded) return;
+            if (hatsu == null || !hatsu.Usable) return;
+            var color = GameSession.Instance.Progression.Hunter.auraColor;
             const float w = 320f, h = 24f;
             var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.72f, w, h);
             if (hatsu.IsCharging)
             {
+                var a = hatsu.ChargingAbility;
                 HudGui.Panel(new Rect(r.x - 6f, r.y - 6f, w + 12f, h + 12f));
-                HudGui.Bar(r, hatsu.Charge, GameSession.Instance.Progression.Hunter.auraColor, $"{hatsu.Info.name} — release V");
+                HudGui.Bar(r, hatsu.Charge, color, $"{a.name} — release to unleash");
+                return;
             }
-            else if (hatsu.CooldownRemaining > 0f)
-                HudGui.ShadowLabel(new Rect(r.x, r.y, w, h), $"<size=12>{hatsu.Info.name} ready in {hatsu.CooldownRemaining:0.0}s</size>", HudGui.Center);
+
+            // The ability chips, centred above the hotbar line.
+            const float chipW = 150f, chipH = 22f, gap = 6f;
+            int count = 0;
+            for (int i = 0; i < 4; i++) if (hatsu.Slot(i) != null) count++;
+            float x = (Screen.width - (count * chipW + (count - 1) * gap)) / 2f, y = Screen.height - 64f;
+            string hex = ColorUtility.ToHtmlStringRGB(color);
+            for (int i = 0; i < 4; i++)
+            {
+                var a = hatsu.Slot(i);
+                if (a == null) continue;
+                var chip = new Rect(x, y, chipW, chipH);
+                HudGui.Panel(chip);
+                string key = i == 0 ? "V" : i.ToString();
+                float cd = a.CooldownRemaining;
+                bool affordable = player.Aura.Current >= hatsu.CostOf(a);
+                string state = cd > 0f ? $"<color=#9aa4b2>{cd:0.0}s</color>" : affordable ? $"<color=#{hex}>ready</color>" : "<color=#ff7766>aura</color>";
+                GUI.Label(chip, $"<size=11><b><color=#ffc552>{key}</color></b> {Short(a.name)} · {state}</size>", HudGui.Center);
+                x += chipW + gap;
+            }
+            if (HatsuPractice.Current != null)
+                HudGui.ShadowLabel(new Rect((Screen.width - 260f) / 2f, y + chipH + 2f, 260f, 18f),
+                    $"<size=11><color=#9aa4b2>Practice · {HatsuPractice.Current.Remaining:0}s left</color></size>", HudGui.Center);
+            if (hatsu.Shield > 0f)
+                HudGui.ShadowLabel(new Rect((Screen.width - 200f) / 2f, y - 24f, 200f, 20f), $"<size=12><color=#{hex}>Shield {hatsu.Shield:0}</color></size>", HudGui.Center);
         }
 
+        static string Short(string name) => name.Length > 14 ? name.Substring(0, 13) + "…" : name;
+
+        /// <summary>Jajanken: the chant's progress, centred low on screen while it builds.</summary>
         void DrawChant()
         {
             var c = player.Combat;

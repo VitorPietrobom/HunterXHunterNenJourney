@@ -258,6 +258,64 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Hatsu_CanHaveTechniquesPassivesAndMemory()
+        {
+            Assert.IsTrue(HatsuRuntime.Validate(HatsuLibrary.AdvancedExample, out var meta, out var error), error);
+            Assert.AreEqual(NenType.Conjurer, meta.type);
+            Assert.IsTrue(meta.hasActivate);
+            Assert.AreEqual(2, meta.techniques.Length);
+            Assert.AreEqual("Moth Lantern", meta.techniques[0].name);
+            CollectionAssert.AreEquivalent(new[] { "on_hit", "on_kill" }, meta.passives);
+            StringAssert.Contains("1: Moth Lantern", meta.Summary());
+
+            // A Hatsu can be passive only, or techniques only; not empty, and not more than three techniques.
+            Assert.IsTrue(HatsuRuntime.Validate("hatsu = { name = 'Echo' }\nfunction hatsu.on_hit(foe, info) end", out var passive, out error), error);
+            Assert.IsFalse(passive.hasActivate);
+            Assert.IsTrue(HatsuRuntime.Validate("hatsu = { techniques = { { name = 'A', activate = function(p) end } } }", out _, out error), error);
+            Assert.IsFalse(HatsuRuntime.Validate("hatsu = { name = 'Nothing' }", out _, out var empty));
+            StringAssert.Contains("does nothing", empty);
+            string four = "hatsu = { techniques = {}, activate = function(p) end }\nfor i = 1, 4 do hatsu.techniques[i] = { activate = function(p) end } end";
+            Assert.IsFalse(HatsuRuntime.Validate(four, out _, out var tooMany));
+            StringAssert.Contains("at most 3", tooMany);
+            Assert.IsFalse(HatsuRuntime.Validate("hatsu = { techniques = { { name = 'A' } } }", out _, out _), "a technique needs activate");
+            StringAssert.Contains("nen.conjure", HatsuLibrary.AiPrompt(new HunterProfile { name = "T" }), "the prompt teaches the new API");
+        }
+
+        [Test]
+        public void HatsuExamples_AllValidate()
+        {
+            foreach (var example in HatsuExamples.All)
+            {
+                Assert.IsTrue(HatsuRuntime.Validate(example.source, out var meta, out var error), $"{example.title}: {error}");
+                Assert.IsTrue(meta.type.HasValue, $"{example.title} declares its type");
+            }
+        }
+
+        [Test]
+        public void Hatsu_GrowsWithMastery()
+        {
+            Assert.AreEqual(1f, HatsuRuntime.MasteryFactor(0f), 1e-4);
+            Assert.AreEqual(1.25f, HatsuRuntime.MasteryFactor(50f), 1e-4);
+            Assert.AreEqual(1.5f, HatsuRuntime.MasteryFactor(250f), 1e-4, "capped at mastery 100");
+        }
+
+        [Test]
+        public void HatsuErrors_QuoteTheLine()
+        {
+            string source = "hatsu = { name = 'x' }\nfunction hatsu.activate(p)\n  nen.strike(foe, 1 +)\nend";
+            Assert.IsFalse(HatsuRuntime.Validate(source, out _, out var error));
+            StringAssert.Contains("nen.strike(foe, 1 +)", HatsuPage.WithLine(error, source), "the error quotes the broken line");
+        }
+
+        [Test]
+        public void SaveSlots_KeepTheOldSaveInSlotOne()
+        {
+            Assert.AreEqual("hunter_awakening_save.json", SaveService.FileFor(1), "saves from before slots stay in slot 1");
+            Assert.AreEqual("hunter_awakening_save_2.json", SaveService.FileFor(2));
+            Assert.AreNotEqual(SaveService.FileFor(2), SaveService.FileFor(3));
+        }
+
+        [Test]
         public void Aura_IsADailyBudget()
         {
             float pool = StatEffects.AuraCapacity(10);
@@ -380,6 +438,58 @@ namespace HunterAwakening.Tests
             Assert.AreEqual(80f, p.BestSparringTime("veteran"));
             Assert.AreEqual(0f, p.BestSparringTime("elite"));
             Assert.AreEqual(50f, p.BestSparringTime("rival"));
+        }
+
+        [Test]
+        public void RecoveryTraining_TrainsRecoveryRateAndEfficiency()
+        {
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            p.AwakenAura(100f);
+            double recovery = p.GetAttribute(AttributeId.RecoveryRate);
+            Assert.IsFalse(RecoveryTraining.CompleteRest(p, 10f, 30f), "resting while fresh trains nothing");
+            Assert.IsTrue(RecoveryTraining.CompleteRest(p, 70f, 30f));
+            Assert.Greater(p.GetAttribute(AttributeId.RecoveryRate), recovery);
+
+            double efficiency = p.GetAttribute(AttributeId.Efficiency);
+            Assert.IsFalse(RecoveryTraining.CompleteZetsu(p, 5f), "a short Zetsu isn't breathing practice");
+            Assert.IsTrue(RecoveryTraining.CompleteZetsu(p, 40f));
+            Assert.Greater(p.GetAttribute(AttributeId.Efficiency), efficiency);
+            Assert.AreEqual(0f, p.Fatigue.Immediate, 0.001f, "recovering costs no fatigue");
+        }
+
+        [Test]
+        public void Quests_OpenAsThingsHappen()
+        {
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            var hunter = Quests.Find("hunter").Value;
+            var nen = Quests.Find("nen").Value;
+            Assert.IsTrue(hunter.trigger(p), "the dream of becoming a Hunter is there from the start");
+            Assert.IsFalse(nen.trigger(p), "Nen is unknown until you see it");
+            Assert.IsFalse(Quests.KitePresent(p), "Kite isn't around yet");
+            Assert.IsFalse(Quests.AntsAwake(p), "the woods are quiet");
+            p.MarkStory(Quests.SawNen);
+            Assert.IsTrue(nen.trigger(p));
+            Assert.IsTrue(Quests.KitePresent(p));
+            p.MarkStory(Quests.Licensed);
+            Assert.IsTrue(Quests.Find("ants").Value.trigger(p), "a licensed Hunter hears the rumour");
+            Assert.IsFalse(Quests.AntsAwake(p), "…but the ants only appear once Kite has told you");
+        }
+
+        [Test]
+        public void Quests_ExamBarIsReachableByTraining()
+        {
+            // Good sessions on one attribute: the exam's entry bar should take real work, but not forever.
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+            int sessions = 0;
+            while (p.GetAttribute(AttributeId.Strength) < Quests.ExamStrength && sessions < 200)
+            {
+                p.ApplyExercise(definition, Good());
+                p.Fatigue.Recover(1000f, true);
+                sessions++;
+            }
+            UnityEngine.Debug.Log($"Strength {Quests.ExamStrength} after {sessions} good sessions");
+            Assert.Less(sessions, 40, "reachable");
+            Assert.GreaterOrEqual(sessions, 5, "not trivial: several perfect sessions per attribute, more in real play");
         }
 
         [Test]
