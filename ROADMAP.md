@@ -9,6 +9,8 @@ This file tracks what exists, what is missing, and what to do next.
 
 ## Where we are
 
+**Direction now:** the open-world career below. Phase 1 (quests, the "nobody" start, discovering Nen, Nen defined at the first divination, the ants as a rumour) is done; **next is Phase 2, the Hunter Exam.** Everything else in this file is the systems those phases build on.
+
 The first playable vertical slice exists: the `TrainingSandbox` scene (built by **Hunter Awakening → Build Prototype Scene**), three physical drills, aura awakening, Ten/Ren, an aura control drill, a fixed-stat sparring rival, fatigue, save/load and a progression dashboard. Killua is the animated player model (12 Mixamo clips).
 
 ### GDD §13 — MVP definition of done
@@ -32,14 +34,51 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
 
 ## 🔥 Open world: from a nobody to a Hunter
 
-The game becomes a career rather than one field: you start as a nobody with only the hometown gyms; the world opens as you earn it. Big areas (hometown, the exam site, a city, the woods…) are connected by paid travel — boat, plane — and story arcs start as events (a rumour, something you witness) that become quests.
+**The vision.** The game is a career, not one field. You start as a nobody in your hometown with only a weights gym and an agility gym. The world opens up as you earn it, and story arcs start as **events**: something you witness, a rumour, a letter. Each event becomes a **quest** that leads you to the next person or place. Nothing (Nen, the ants, the exam) is just there from minute one. Gon and created Hunters follow the **same path**.
 
-1. ✅ ⚠️ **Quests and events** (`Quests`, `QuestTracker`, quest log on Tab → Quests or J, HUD follows the newest main quest; Jenny as money). **New start:** only the gyms and the street-fight arena. **Nen is discovered:** the first time a Nen user fights you (the Veteran or Elite, anything with that presence) *A Power You Don't Understand* begins; Kite appears, explains Nen when you walk up, and only then does the Meditation Stone mean anything. **The ants are a rumour:** *Rumours from the Woods* starts once you're licensed (or have Nen and beat the Veteran); the camps and the castle stay dormant until Kite tells you. Old saves catch up silently. *Verified in play by stepping the tracker.*
-2. 🔥 **The Hunter Exam**: entry bar (Strength, Speed, Endurance 20), phases, pass or fail, retake as soon as you want; the license and its perks.
-3. Items: drops, inventory, Jenny, consumables.
-4. The Hunter Portal: shop, bounties, information.
-5. Areas and travel: hometown, exam site, city, woods — boats and planes, paid in Jenny.
-6. Custom enemies and bosses with personalities, placed in areas.
+**Design decisions (agreed)**
+- **World layout:** big **areas** (hometown, the exam site, a city, the woods…) connected by **paid travel**: boats, planes, airships. You buy the ticket with Jenny; you don't just walk there.
+- **The Hunter Exam** opens once you're strong enough. You can **fail** it, and you can **retake it as soon as you want**: no cooldown, your strength is the only gate.
+- **Nen is discovered, not given.** The first time someone uses Nen against you, a quest starts ("a power you don't understand") and points you to someone who can teach it. You can learn Nen **before** the exam, or pass the exam on raw strength and learn it **after** (it becomes a post-exam quest).
+- **Your Nen type and Hatsu are defined at your first Water Divination.** Kite interviews you at the glass (his questions or your own AI), then the water answers. Creating a Hunter is appearance only.
+- **The license matters:** a pro Hunter license gives perks (bonuses, access to restricted areas) and opens the **Hunter Portal**.
+- **Enemies drop items**, there is money (**Jenny**), and the portal sells things.
+- **Arcs start as rumours.** The ants begin as "Hunters have gone missing in the woods", a talk with Kite, then the camps, then the castle.
+
+### Phases
+
+1. ✅ ⚠️ **Quests and events**
+   - `Quests` / `QuestTracker`: quests start when something happens, advance as you play, and pay XP and Jenny.
+   - Quest log on Tab → Quests or **J**; the HUD follows the newest main quest.
+   - **New start:** only the gyms and the street-fight arena. *A Hunter's Dream* asks you to get strong enough to apply for the exam (Strength, Speed, Endurance 20).
+   - **Nen discovery:** the first time a Nen user fights you, *A Power You Don't Understand* starts. Kite appears and explains Nen when you walk up, and only then does the Meditation Stone work.
+   - **Nen defined at the glass:** creation is appearance only; Kite interviews you at your first Water Divination.
+   - **The ants as a rumour:** camps and castle stay dormant until *Rumours from the Woods* and Kite's talk.
+   - Old saves catch up silently.
+   - *Verified in play by stepping components by hand; needs a real playthrough from a new save.*
+2. 🔥 **The Hunter Exam**
+   - Entry bar, then the exam as an event in phases: an endurance marathon, a dangerous zone, a final duel.
+   - Pass or fail; retake any time.
+   - The **Hunter License** and its perks; the post-exam Nen quest for Hunters who passed on strength alone.
+3. ◻️ **Items and money**
+   - Enemies drop items. Jenny (already earned from quests) gets real uses.
+   - An inventory; consumables (health, stamina, aura); materials to sell; maybe training gear that speeds up specific drills.
+4. ◻️ **The Hunter Portal** (licensed Hunters)
+   - **Shop:** items, gear, travel tickets.
+   - **Bounties and hunts:** targets at locations, with rewards.
+   - **Information:** reveals places, rumours and dangerous creatures.
+5. ◻️ **Areas and travel**
+   - The hometown (gyms), the exam site, a city, the woods and castle, each its own area.
+   - Travel by boat, plane or airship, paid in Jenny.
+   - Arcs triggered by rumours in each area.
+6. ◻️ **Custom enemies and bosses**
+   - Enemies placed at locations, defined as data, or even **scripted in Lua like a Hatsu**, and offered as bounties on the portal.
+   - **Bosses with personalities** (feints, counters, phases, area attacks, armour): Killua fast and hit-and-run, Kurapika patient and counter-punching, Hisoka unpredictable, Meruem relentless with a tail sweep.
+
+### Also to think about
+- More arcs with the same rumour → quest pattern (Heavens Arena floors, Yorknew, the ants' Royal Guards before Meruem).
+- Friendly NPCs with lines (Killua, Kurapika) who start quests.
+- The King's escalating rematch already gives an endgame; bounties would add more.
 
 ## Ren overhaul
 
