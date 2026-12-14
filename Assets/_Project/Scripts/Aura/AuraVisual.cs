@@ -4,14 +4,14 @@ using UnityEngine;
 namespace HunterAwakening
 {
     /// <summary>
-    /// Draws the aura flowing off the body, anime style: a crisp shroud on a copy of the character's skinned meshes;
-    /// a flame envelope emitted from the body's real animated surface (a Shuriken system per skinned mesh, shaped by
-    /// the mesh itself, so the aura follows every pose); a crown of tongues rising off the shoulders and head; embers
-    /// drifting up; a glow pool on the ground and a light on the surroundings; and a burst when Ren is raised.
-    /// Ten is a calm, close shroud; Ren roars and burns larger as Max Output and Ren mastery grow
-    /// (<see cref="AuraController.RenPresence"/>); Ken is dense and tight; Gyo shows only at the eyes; a broken Ren
-    /// sputters out in red. Colour: a hot core at the body, the aura's own saturated colour in the flame, deeper at
-    /// the tips — never washed to white.
+    /// Draws the aura the way Hunter x Hunter does: pale, translucent and smoke-like, with crisp flowing edges — not
+    /// fire. A thin shroud on a copy of the character's skinned meshes (Ten's outline); an envelope of soft puffs
+    /// emitted from the body's real animated surface (a Shuriken system per skinned mesh, so it follows every pose);
+    /// and, for Ren, tendrils — ribbon trails that sweep up and out from the body. Ten is a thin layer close to the
+    /// skin; Ren a big spiky envelope with tendrils that grows with Max Output and Ren mastery
+    /// (<see cref="AuraController.RenPresence"/>); Ken a big, even, wavy envelope; Gyo shows at the eyes; Zetsu shows
+    /// nothing; a broken Ren sputters in red. The aura's colour only tints it (a green aura reads pale mint); bright,
+    /// saturated energy is kept for what's concentrated — Ko and Jajanken at the fist.
     /// </summary>
     public class AuraVisual : MonoBehaviour
     {
@@ -23,6 +23,8 @@ namespace HunterAwakening
             public float rate, speed, size, life, streakRate;
             // The envelope from the skinned surface, embers, and the world's reaction
             public float surfaceRate, surfaceSize, surfaceOut, moteRate, light, ground;
+            // How opaque the envelope's smoke is, and Ren's tendrils
+            public float smokeAlpha, tendrilRate, tendrilSpeed, tendrilLife, tendrilWidth;
 
             public static Look Lerp(Look a, Look b, float t) => new Look
             {
@@ -43,18 +45,25 @@ namespace HunterAwakening
                 moteRate = Mathf.Lerp(a.moteRate, b.moteRate, t),
                 light = Mathf.Lerp(a.light, b.light, t),
                 ground = Mathf.Lerp(a.ground, b.ground, t),
+                smokeAlpha = Mathf.Lerp(a.smokeAlpha, b.smokeAlpha, t),
+                tendrilRate = Mathf.Lerp(a.tendrilRate, b.tendrilRate, t),
+                tendrilSpeed = Mathf.Lerp(a.tendrilSpeed, b.tendrilSpeed, t),
+                tendrilLife = Mathf.Lerp(a.tendrilLife, b.tendrilLife, t),
+                tendrilWidth = Mathf.Lerp(a.tendrilWidth, b.tendrilWidth, t),
             };
         }
 
-        // The shroud stays under the bloom threshold (intensity ~1) so it keeps its colour instead of turning white.
-        static readonly Look Ten = new Look { alpha = 0.5f, intensity = 0.9f, thickness = 0.012f, flameHeight = 0.012f, rise = 0.5f, turbulence = 0.25f,
-            rate = 30f, speed = 0.3f, size = 0.05f, life = 0.5f, surfaceRate = 90f, surfaceSize = 0.07f, surfaceOut = 0.05f, moteRate = 6f, light = 0.4f, ground = 0.25f };
-        static readonly Look Ren = new Look { alpha = 0.55f, intensity = 0.9f, thickness = 0.02f, flameHeight = 0.05f, rise = 1.6f, turbulence = 0.7f,
-            rate = 85f, speed = 1.9f, size = 0.16f, life = 0.7f, streakRate = 5f, surfaceRate = 280f, surfaceSize = 0.21f, surfaceOut = 0.55f, moteRate = 40f, light = 1.6f, ground = 1f };
-        static readonly Look Ken = new Look { alpha = 0.95f, intensity = 1f, thickness = 0.035f, flameHeight = 0.02f, rise = 0.9f, turbulence = 0.35f,
-            rate = 40f, speed = 0.6f, size = 0.09f, life = 0.45f, streakRate = 3f, surfaceRate = 380f, surfaceSize = 0.11f, surfaceOut = 0.12f, moteRate = 18f, light = 1.1f, ground = 0.7f };
-        static readonly Look Broken = new Look { alpha = 0.9f, intensity = 1.3f, thickness = 0.02f, flameHeight = 0.08f, rise = 3f, turbulence = 1f,
-            rate = 50f, speed = 2f, size = 0.07f, life = 0.3f, surfaceRate = 60f, surfaceSize = 0.08f, surfaceOut = 0.6f, moteRate = 30f, light = 0.5f, ground = 0.2f };
+        // Pale and translucent (see the class summary): the shroud under the bloom threshold, the smoke see-through.
+        static readonly Look Ten = new Look { alpha = 0.6f, intensity = 0.85f, thickness = 0.012f, flameHeight = 0.008f, rise = 0.4f, turbulence = 0.2f,
+            surfaceRate = 55f, surfaceSize = 0.14f, surfaceOut = 0.04f, smokeAlpha = 0.22f, life = 0.6f, light = 0.25f, ground = 0.15f };
+        static readonly Look Ren = new Look { alpha = 0.45f, intensity = 0.85f, thickness = 0.02f, flameHeight = 0.05f, rise = 1.4f, turbulence = 0.7f,
+            surfaceRate = 200f, surfaceSize = 0.3f, surfaceOut = 0.4f, smokeAlpha = 0.15f, life = 0.75f,
+            tendrilRate = 5f, tendrilSpeed = 1.3f, tendrilLife = 0.8f, tendrilWidth = 0.22f, light = 0.8f, ground = 0.5f };
+        static readonly Look Ken = new Look { alpha = 0.7f, intensity = 0.9f, thickness = 0.035f, flameHeight = 0.02f, rise = 0.6f, turbulence = 0.35f,
+            surfaceRate = 260f, surfaceSize = 0.4f, surfaceOut = 0.28f, smokeAlpha = 0.16f, life = 0.8f, light = 0.7f, ground = 0.5f };
+        static readonly Look Broken = new Look { alpha = 0.9f, intensity = 1.1f, thickness = 0.02f, flameHeight = 0.08f, rise = 3f, turbulence = 1f,
+            surfaceRate = 60f, surfaceSize = 0.2f, surfaceOut = 0.8f, smokeAlpha = 0.35f, life = 0.35f,
+            tendrilRate = 6f, tendrilSpeed = 2.5f, tendrilLife = 0.4f, tendrilWidth = 0.08f, moteRate = 20f, light = 0.5f, ground = 0.2f };
 
         /// <summary>A stretch of the body that emits aura: from bone a to bone b (or a fixed tip above a), this thick.</summary>
         struct Segment
@@ -81,12 +90,13 @@ namespace HunterAwakening
         float totalWeight;
         Transform head;
         Material shellMaterial;
-        ParticleSystem flames, streaks, motes;
+        ParticleSystem flames, streaks, motes, tendrils;
+        float tendrilDebt;
+        Material puffMaterial, ribbonMaterial;
         /// <summary>The flame envelope: one system per skinned mesh, emitting from the mesh's animated surface.</summary>
         readonly List<(ParticleSystem system, float weight)> surfaces = new List<(ParticleSystem, float)>();
         float surfaceWeight, surfaceDebt, moteDebt;
         Material surfaceMaterial;
-        Light glowLight;
         Transform groundGlow;
         Mesh groundMesh;
         Look current;
@@ -136,16 +146,22 @@ namespace HunterAwakening
             }
             shellMaterial = new Material(shellShader);
             var particleMaterial = new Material(particleShader);
-            // The envelope keeps the aura's colour: little white core, modest intensity (bloom only at the hottest overlap).
-            surfaceMaterial = new Material(particleShader);
-            surfaceMaterial.SetFloat("_CoreHeat", 0.25f);
-            surfaceMaterial.SetFloat("_Intensity", 1.1f);
+            // The body's aura: translucent smoke and ribbons (AuraWisp); the additive glow is kept for concentrated energy.
+            var wisp = Resources.Load<Shader>("Shaders/AuraWisp");
+            puffMaterial = new Material(wisp != null ? wisp : particleShader);
+            ribbonMaterial = new Material(wisp != null ? wisp : particleShader);
+            ribbonMaterial.SetFloat("_Mode", 1f);
+            // Puffs merge into one soft envelope: no crisp edge or rim on each (that would read as bubbles).
+            puffMaterial.SetFloat("_Edge", 0.6f);
+            puffMaterial.SetFloat("_Rim", 0f);
+            surfaceMaterial = puffMaterial;
 
             Bind(CurrentAnimator());
 
             flames = CreateSystem("AuraFlames", particleMaterial, false);
             streaks = CreateSystem("AuraStreaks", particleMaterial, true);
             motes = CreateMotes(particleMaterial);
+            tendrils = CreateTendrils();
             CreateGlow(particleShader);
             ready = true;
         }
@@ -187,6 +203,8 @@ namespace HunterAwakening
             {
                 if (source.sharedMesh == null || source.sharedMesh.vertexCount > maxShellVertices
                     || source.localBounds.size.magnitude < minShellSize) continue;
+                // Our own shrouds from the previous model are destroyed only at the end of the frame: skip them.
+                if (source.sharedMaterial == shellMaterial || source.name.EndsWith(" (Aura)")) continue;
                 var go = new GameObject(source.name + " (Aura)");
                 go.transform.SetParent(source.transform.parent, false);
                 go.transform.SetLocalPositionAndRotation(source.transform.localPosition, source.transform.localRotation);
@@ -268,25 +286,24 @@ namespace HunterAwakening
             shape.meshShapeType = ParticleSystemMeshShapeType.Triangle; // even over the surface, not clumped at dense vertices
             shape.normalOffset = 0.015f;
 
-            // Flame tongues: born small at the skin, swell, then taper to nothing as they rise and cool.
+            // Smoke puffs: born at the skin, swell as they drift out and up, and thin away — together a soft envelope.
             var size = ps.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
-                new Keyframe(0f, 0.35f), new Keyframe(0.2f, 1f), new Keyframe(0.55f, 0.75f), new Keyframe(1f, 0f)));
+                new Keyframe(0f, 0.45f), new Keyframe(0.3f, 1f), new Keyframe(1f, 0.85f)));
             var color = ps.colorOverLifetime;
             color.enabled = true;
             var ramp = new Gradient();
-            // Hot at the body, the aura's own colour in the flame, deeper and fading at the tips (multiplies the start colour).
             ramp.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.85f, 0.85f, 0.85f), 0.45f), new GradientColorKey(new Color(0.45f, 0.4f, 0.4f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.08f), new GradientAlphaKey(0.55f, 0.5f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.75f, 0.55f), new GradientAlphaKey(0f, 1f) });
             color.color = ramp;
-            // The shapes ride a smooth, rising turbulence: wild tongues on a calm flow.
+            // A calm, slow flow: the aura wavers, it doesn't crackle.
             var noise = ps.noise;
             noise.enabled = true;
-            noise.strength = 0.45f;
-            noise.frequency = 1.1f;
-            noise.scrollSpeed = 1.2f;
+            noise.strength = 0.3f;
+            noise.frequency = 0.7f;
+            noise.scrollSpeed = 0.4f;
             noise.damping = true;
             noise.quality = ParticleSystemNoiseQuality.Medium;
 
@@ -295,9 +312,62 @@ namespace HunterAwakening
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.maxParticleSize = 1f;
-            renderer.renderMode = ParticleSystemRenderMode.Stretch; // tongues along the flow, not orbs
-            renderer.velocityScale = 0.1f;
-            renderer.lengthScale = 1.4f;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard; // overlapping round puffs merge into one envelope
+            ps.Play();
+            return ps;
+        }
+
+        /// <summary>
+        /// Ren's tendrils: a few particles leave the body and sweep up and out on a slow, curling flow; each draws a
+        /// ribbon trail behind it (the particle itself is invisible), tapering at both ends.
+        /// </summary>
+        ParticleSystem CreateTendrils()
+        {
+            var go = new GameObject("AuraTendrils");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 300;
+            main.startSpeed = 0f;
+            main.startSize = 0.001f;
+            main.gravityModifier = -0.15f;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 1.4f;   // big, slow, curling sweeps
+            noise.frequency = 0.6f;
+            noise.scrollSpeed = 0.35f;
+            noise.damping = true;
+            noise.quality = ParticleSystemNoiseQuality.High;
+            var trails = ps.trails;
+            trails.enabled = true;
+            trails.mode = ParticleSystemTrailMode.PerParticle;
+            trails.ratio = 1f;
+            trails.lifetime = 0.55f;
+            trails.minVertexDistance = 0.04f;
+            trails.worldSpace = true;
+            trails.dieWithParticles = true;
+            trails.inheritParticleColor = true;
+            trails.sizeAffectsWidth = false;
+            trails.textureMode = ParticleSystemTrailTextureMode.Stretch;
+            trails.widthOverTrail = new ParticleSystem.MinMaxCurve(0.16f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.35f)));
+            var color = ps.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = puffMaterial;
+            renderer.trailMaterial = ribbonMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             ps.Play();
             return ps;
         }
@@ -323,19 +393,9 @@ namespace HunterAwakening
             return ps;
         }
 
-        /// <summary>The world reacts: a light on the surroundings and a glow pool on the ground under the feet.</summary>
+        /// <summary>The world reacts: a soft pale pool on the ground under the feet (the light is AuraController's).</summary>
         void CreateGlow(Shader particleShader)
         {
-            var lightGo = new GameObject("Aura Light");
-            lightGo.transform.SetParent(transform, false);
-            lightGo.transform.localPosition = Vector3.up * 1.0f;
-            glowLight = lightGo.AddComponent<Light>();
-            glowLight.type = LightType.Point;
-            glowLight.range = 4.5f;
-            glowLight.shadows = LightShadows.None;
-            glowLight.intensity = 0f;
-            glowLight.enabled = false;
-
             var ground = new GameObject("Aura Ground Glow");
             ground.transform.SetParent(transform, false);
             ground.transform.localPosition = Vector3.up * 0.03f;
@@ -432,7 +492,7 @@ namespace HunterAwakening
             {
                 // A broken Ren sputters: the shell flickers as it dies.
                 float sputter = look == AuraLook.Broken ? (Random.value < 0.5f ? 0.3f : 1f) : 1f;
-                shellMaterial.SetColor(ColorId, color);
+                shellMaterial.SetColor(ColorId, Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.75f : 0.4f));
                 shellMaterial.SetFloat(AlphaId, Mathf.Clamp01(current.alpha * sputter + flash * 0.6f));
                 shellMaterial.SetFloat(IntensityId, current.intensity);
                 shellMaterial.SetFloat(ThicknessId, current.thickness + flash * 0.03f);
@@ -443,13 +503,16 @@ namespace HunterAwakening
             }
 
             Color hot = Color.Lerp(color, Color.white, 0.2f);
-            hot.a = 0.55f; // many overlapping particles build one body of flame
-            EmitSurface(dt, color);
+            hot.a = 0.55f;
+            // The body's aura is pale: its colour only tints it. A broken Ren keeps more of its red.
+            Color pale = Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.75f : 0.35f);
+            EmitSurface(dt, pale);
+            EmitTendrils(dt, pale);
             // The crown: fewer, thicker tongues rising off the shoulders and head.
             EmitOverTime(flames, ref flameDebt, current.rate, dt, current.speed, current.size, current.life, hot, 0.25f);
             EmitOverTime(streaks, ref streakDebt, current.streakRate, dt, current.speed * 1.6f, current.size * 0.6f, current.life * 0.8f, hot, 0.1f);
             EmitMotes(dt, color);
-            UpdateGlow(color, look);
+            UpdateGlow(pale, look);
             if (look == AuraLook.Gyo) EmitEyes(dt, color);
             if (combat != null && combat.IsChargingRock) EmitFist(dt, combat.RockCharge, color);
         }
@@ -464,7 +527,7 @@ namespace HunterAwakening
             // The aura's own colour, a touch brighter: saturated, not washed toward white.
             var p = new ParticleSystem.EmitParams
             {
-                startColor = new Color(color.r, color.g, color.b, 0.45f), // many overlap: keep each faint so the sum stays coloured
+                startColor = new Color(color.r, color.g, color.b, current.smokeAlpha), // see-through: overlapping puffs build the envelope
                 applyShapeToPosition = true, // keep the mesh's surface as the birthplace
             };
             foreach (var (system, weight) in surfaces)
@@ -474,13 +537,35 @@ namespace HunterAwakening
                 if (count <= 0) continue;
                 var main = system.main;
                 main.startSpeed = new ParticleSystem.MinMaxCurve(current.surfaceOut * 0.5f, current.surfaceOut * 1.5f);
-                main.gravityModifier = -0.12f * current.rise - 0.1f; // a calm Ten barely lifts; Ren pours upward
+                main.gravityModifier = -0.1f * current.rise - 0.05f; // a calm Ten barely lifts; Ren pours upward
                 for (int i = 0; i < count; i++)
                 {
                     p.startSize = current.surfaceSize * Random.Range(0.6f, 1.4f);
                     p.startLifetime = current.life * Random.Range(0.6f, 1.25f);
                     system.Emit(p, 1);
                 }
+            }
+        }
+
+        void EmitTendrils(float dt, Color color)
+        {
+            tendrilDebt += current.tendrilRate * dt;
+            int count = (int)tendrilDebt;
+            tendrilDebt -= count;
+            var trails = tendrils.trails;
+            trails.lifetime = Mathf.Max(0.2f, current.tendrilLife * 0.6f);
+            trails.widthOverTrailMultiplier = Mathf.Max(0.01f, current.tendrilWidth);
+            if (count <= 0 || segments.Count == 0) return;
+            var p = new ParticleSystem.EmitParams { startColor = new Color(color.r, color.g, color.b, 0.55f), startSize = 0.001f };
+            for (int i = 0; i < count; i++)
+            {
+                SamplePoint(out Vector3 position, out Vector3 normal);
+                normal.y = Mathf.Abs(normal.y) * 0.5f; // out to the sides and up, never down into the ground
+                p.position = position;
+                // Out to the sides more than up: tendrils sweep away from the body and curl, as in the anime.
+                p.velocity = (normal.normalized * 1.4f + Vector3.up * Random.Range(0.5f, 0.9f)) * current.tendrilSpeed;
+                p.startLifetime = current.tendrilLife * Random.Range(0.75f, 1.2f);
+                tendrils.Emit(p, 1);
             }
         }
 
@@ -504,19 +589,11 @@ namespace HunterAwakening
 
         void UpdateGlow(Color color, AuraLook look)
         {
-            if (glowLight == null) return;
-            // Cast light is pale: the aura's hue, much less saturated than the flames, or the whole scene turns its colour.
-            float flicker = look == AuraLook.Ren || look == AuraLook.Broken ? 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 7f, 0.3f) : 1f;
-            float strength = current.light * Mathf.Max(current.alpha, 0f) * flicker + flash * 2f;
-            glowLight.enabled = strength > 0.02f;
-            glowLight.intensity = strength;
-            glowLight.color = Color.Lerp(color, Color.white, 0.55f);
-            glowLight.range = 3f + 1.5f * current.ground;
-
+            if (groundGlow == null) return;
             float g = Mathf.Clamp01(current.ground * current.alpha + flash * 0.8f);
             float radius = 0.9f + 0.6f * current.ground + 0.6f * flash;
             groundGlow.localScale = new Vector3(radius, 1f, radius);
-            var c = color * (0.9f * g);
+            var c = color * (0.45f * g);
             c.a = 1f;
             var colors = groundMesh.colors;
             if (colors[0] != c)
@@ -537,38 +614,34 @@ namespace HunterAwakening
                 case AuraLook.Ten: l = Ten; break;
                 case AuraLook.Broken: l = Broken; break;
                 case AuraLook.Ken:
+                    // Ken: wider and denser with power, but always even — no tendrils.
                     l = Ken;
                     l.thickness *= 0.7f + 0.3f * presence;
-                    l.rate *= presence;
-                    l.size *= 0.7f + 0.3f * presence;
+                    l.surfaceSize *= 0.75f + 0.25f * presence;
+                    l.surfaceOut *= 0.7f + 0.3f * presence;
                     l.surfaceRate *= 0.7f + 0.3f * presence;
                     l.light *= 0.8f + 0.2f * presence;
                     break;
                 case AuraLook.Ren:
-                    // The flames grow taller, thicker and denser as Ren's presence grows with training.
+                    // Ren: the envelope swells and the tendrils multiply, reach further and thicken as presence grows.
                     l = Ren;
                     l.thickness *= 0.7f + 0.3f * presence;
                     l.flameHeight *= presence;
-                    l.intensity *= 0.8f + 0.2f * presence;
-                    l.rate *= presence;
-                    l.streakRate *= presence;
-                    l.speed *= presence;
-                    l.size *= 0.6f + 0.4f * presence;
-                    l.life *= 0.8f + 0.2f * presence;
-                    // A stronger Ren: a bigger, denser envelope that throws more light and embers.
-                    l.surfaceRate *= 0.6f + 0.4f * presence;
-                    l.surfaceSize *= 0.75f + 0.25f * presence;
-                    l.surfaceOut *= 0.7f + 0.3f * presence;
-                    l.moteRate *= presence;
+                    l.surfaceSize *= 0.7f + 0.3f * presence;
+                    l.surfaceOut *= 0.6f + 0.4f * presence;
+                    l.surfaceRate *= 0.7f + 0.3f * presence;
+                    l.tendrilRate *= 0.6f + 0.4f * presence;
+                    l.tendrilSpeed *= 0.85f + 0.15f * presence;
+                    l.tendrilLife *= 0.9f + 0.1f * presence;
+                    l.tendrilWidth *= 0.7f + 0.3f * presence;
                     l.light *= 0.7f + 0.3f * presence;
                     l.ground *= 0.8f + 0.2f * presence;
                     break;
-                default: return default; // None and Gyo: no body shroud
+                default: return default; // None (Zetsu) and Gyo: no body aura
             }
             l.alpha *= strength;
-            l.rate *= strength;
-            l.streakRate *= strength;
             l.surfaceRate *= strength;
+            l.tendrilRate *= strength;
             l.moteRate *= strength;
             return l;
         }

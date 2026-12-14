@@ -76,7 +76,7 @@ namespace HunterAwakening
         {
             lastPosition = transform.position;
             lastYaw = transform.eulerAngles.y;
-            mentor = FindFirstObjectByType<Mentor>();
+            mentor = FindAnyObjectByType<Mentor>();
             if (player != null && player.Combat != null) player.Combat.HitTaken += OnHit;
         }
 

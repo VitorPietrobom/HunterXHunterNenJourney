@@ -316,13 +316,14 @@ namespace HunterAwakening
             if (!auraLight.enabled) return;
             float presence = Look == AuraLook.Ren || Look == AuraLook.Ken ? RenPresence : 1f;
             float flicker = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 9f, 0.37f);
-            auraLight.color = LookColor;
+            // Aura light is pale: the aura's hue only tints it, or a strong Ren floods the whole scene with its colour.
+            auraLight.color = Color.Lerp(Color.white, LookColor, 0.4f);
             auraLight.range = 4f * Mathf.Sqrt(presence);
             auraLight.intensity = flicker * Look switch
             {
                 AuraLook.Broken => 1.5f,
-                AuraLook.Ken => 3.5f * Mathf.Sqrt(presence),
-                AuraLook.Ren => (RenActive ? 3.5f : 1.5f + 2.5f * LookStrength) * Mathf.Sqrt(presence),
+                AuraLook.Ken => 1.8f * Mathf.Sqrt(presence),
+                AuraLook.Ren => (RenActive ? 1.8f : 0.8f + 1.2f * LookStrength) * Mathf.Sqrt(presence),
                 AuraLook.Ten => 2.5f,
                 _ => 1.2f
             };
