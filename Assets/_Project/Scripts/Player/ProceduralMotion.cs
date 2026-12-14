@@ -80,6 +80,10 @@ namespace HunterAwakening
             if (player != null && player.Combat != null) player.Combat.HitTaken += OnHit;
         }
 
+        /// <summary>Frame time for the next pass (0 = the engine's): tools stepping the animation by hand set it.</summary>
+        public float OverrideDeltaTime { get; set; }
+        float Dt => OverrideDeltaTime > 0f ? OverrideDeltaTime : Time.deltaTime;
+
         void OnDestroy()
         {
             if (player != null && player.Combat != null) player.Combat.HitTaken -= OnHit;
@@ -101,7 +105,7 @@ namespace HunterAwakening
         void OnAnimatorIK(int layer)
         {
             if (player == null) return;
-            float dt = Time.deltaTime;
+            float dt = Dt;
             float freedom = Freedom();
 
             // Look-at.
@@ -238,7 +242,7 @@ namespace HunterAwakening
         void LateUpdate()
         {
             if (player == null || driver == null) return;
-            float dt = Time.deltaTime;
+            float dt = Dt;
             if (dt <= 0f) return;
             float freedom = Freedom();
 

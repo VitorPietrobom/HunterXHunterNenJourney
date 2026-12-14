@@ -31,6 +31,11 @@ namespace HunterAwakening
         [SerializeField] float heavyEnd = 0.8f;
         [SerializeField] float jumpTakeoff = 0.33f;
         [SerializeField] float jumpLanding = 0.6f;
+        [Tooltip("Run/Sprint cycle points of the widest stride (both feet off the ground): a running jump holds the nearest one.")]
+        [SerializeField] float strideA = 0.2f;
+        [SerializeField] float strideB = 0.72f;
+        [Tooltip("Ground speed (m/s) above which a jump is a running leap instead of the standing tuck jump.")]
+        [SerializeField] float runningJumpSpeed = 2.5f;
         [SerializeField] float blockHold = 0.35f;
         [SerializeField] float dodgeEnd = 0.85f;
         [Tooltip("The roll keeps playing this many times longer than the gameplay dodge, unless another action interrupts it.")]
@@ -143,11 +148,16 @@ namespace HunterAwakening
 
         void OnHitTaken() => hitTimer = Length(State.HitReact) * 0.8f;
 
+        /// <summary>A jump taken on the move: the run cycle holds its widest stride through the flight (a leap).</summary>
+        bool runningJump;
+
         void OnJumped()
         {
             airborne = true;
             airTime = 0f;
-            Enter(State.Jump, jumpTakeoff, true);
+            // The jump clip is a standing tuck jump (crouch, knees to the chest): from a run it reads wrong.
+            runningJump = hasLocomotion && groundSpeed > runningJumpSpeed && state == State.Locomotion;
+            if (!runningJump) Enter(State.Jump, jumpTakeoff, true);
         }
 
         void OnDodged()
@@ -156,9 +166,15 @@ namespace HunterAwakening
             Enter(State.Dodge, 0f, true);
         }
 
-        void Update()
+        void Update() => Step(Time.deltaTime);
+
+        /// <summary>The frame time in use (Update's, or a tool stepping the animation by hand).</summary>
+        float stepDt;
+
+        /// <summary>One frame of animation decisions (Update; tools can step it by hand while frames are frozen).</summary>
+        public void Step(float dt)
         {
-            float dt = Time.deltaTime;
+            stepDt = dt;
             if (dt <= 0f) return;
 
             Vector3 delta = transform.position - lastPosition;
@@ -172,7 +188,7 @@ namespace HunterAwakening
             if (airborne)
             {
                 airTime += dt;
-                if (player.Motor.IsGrounded && airTime > 0.1f) airborne = false;
+                if (player.Motor.IsGrounded && airTime > 0.1f) airborne = runningJump = false;
             }
 
             State next = Decide(out float playback);
@@ -229,6 +245,14 @@ namespace HunterAwakening
                 return State.Dodge;
             }
 
+            if (airborne && runningJump)
+            {
+                // Let the cycle run on to the nearest widest stride, then hold it until landing; the run carries on after.
+                float phase = animator.GetCurrentAnimatorStateInfo(0).normalizedTime % 1f;
+                bool atStride = Mathf.Abs(phase - strideA) < 0.03f || Mathf.Abs(phase - strideB) < 0.03f;
+                playback = atStride ? 0f : 1.6f;
+                return State.Locomotion;
+            }
             if (airborne)
             {
                 playback = (jumpLanding - jumpTakeoff) * Length(State.Jump) / Mathf.Max(0.2f, motor.ExpectedAirTime);
@@ -251,7 +275,7 @@ namespace HunterAwakening
                 // Only Run (1) and Sprint (2) blend; standing still is its own clip, faded to as before. Blending the
                 // idle fighting stance into the run by speed left the guard half-raised whenever speed and clip disagreed.
                 float target = motor.IsSprinting ? 2f : 1f;
-                pace = Mathf.Clamp(Mathf.Lerp(Mathf.Max(pace, 1f), target, 1f - Mathf.Exp(-6f * Time.deltaTime)), 1f, 2f);
+                pace = Mathf.Clamp(Mathf.Lerp(Mathf.Max(pace, 1f), target, 1f - Mathf.Exp(-6f * stepDt)), 1f, 2f);
                 animator.SetFloat(PaceParam, pace);
                 // Play the blend at the speed the feet need: the clips' own root speeds, mixed like the blend.
                 float clipSpeed = Mathf.Lerp(runClipSpeed, sprintClipSpeed, pace - 1f);
