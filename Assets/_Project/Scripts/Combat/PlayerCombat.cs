@@ -459,8 +459,8 @@ namespace HunterAwakening
             }
             if (hit.ren)
             {
-                hit.renStagger = StatEffects.RenStagger(maxOutput) * (current.heavy ? 1.6f : 1f);
-                hit.knockback = StatEffects.RenKnockback(maxOutput) * (current.heavy ? 1.5f : 1f);
+                hit.renStagger = StatEffects.RenStagger(maxOutput) * (current.heavy ? 1.6f : 1f) * aura.Output;
+                hit.knockback = StatEffects.RenKnockback(maxOutput) * (current.heavy ? 1.5f : 1f) * aura.Output;
             }
             if (currentIsKo)
             {

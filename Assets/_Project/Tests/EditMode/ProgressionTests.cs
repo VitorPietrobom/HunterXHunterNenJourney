@@ -127,12 +127,14 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
-        public void Ren_PresenceGrowsWithTrainingAndIsCapped()
+        public void AuraPower_GrowsWithTrainingAndIsCapped()
         {
-            Assert.AreEqual(1f, StatEffects.RenPresence(10, 0), 1e-4f);
-            Assert.Greater(StatEffects.RenPresence(40, 0), StatEffects.RenPresence(10, 0), "Max Output enlarges Ren");
-            Assert.Greater(StatEffects.RenPresence(10, 60), StatEffects.RenPresence(10, 0), "Ren mastery enlarges Ren");
-            Assert.LessOrEqual(StatEffects.RenPresence(1e9, 1000), 3.5f);
+            Assert.AreEqual(1f, StatEffects.AuraPower(10, 10, 0), 1e-4f);
+            Assert.Greater(StatEffects.AuraPower(40, 10, 0), StatEffects.AuraPower(10, 10, 0), "Max Output enlarges the aura");
+            Assert.Greater(StatEffects.AuraPower(10, 40, 0), StatEffects.AuraPower(10, 10, 0), "Aura Capacity enlarges the aura");
+            Assert.Greater(StatEffects.AuraPower(10, 10, 60), StatEffects.AuraPower(10, 10, 0), "Ren mastery enlarges the aura");
+            Assert.Greater(StatEffects.AuraPower(2500, 2500, 100), 5f, "a hunter in the thousands burns several times a beginner's size");
+            Assert.LessOrEqual(StatEffects.AuraPower(1e9, 1e9, 1000), 8f);
         }
 
         [Test]

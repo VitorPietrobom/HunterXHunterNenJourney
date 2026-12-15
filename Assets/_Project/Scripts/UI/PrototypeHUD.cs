@@ -250,6 +250,10 @@ namespace HunterAwakening
                 float auraFill = a.Current / Mathf.Max(1f, a.Capacity);
                 string auraNote = a.ZetsuRecovering ? " · recovering in Zetsu"
                     : auraFill < 0.25f ? " · rest at the bench to refill" : "";
+                // The output (mouse wheel): bright for a moment after a change, then a quiet tag.
+                bool justChanged = Time.unscaledTime - a.OutputChangedAt < 1.5f;
+                auraNote += justChanged ? $"  <color=#ffd27a>OUTPUT {a.Output * 100f:0}%</color>"
+                          : $"  <color=#9fb8c8>Output {a.Output * 100f:0}%</color>";
                 HudGui.Bar(new Rect(x, y, w, 16), auraFill, auraFill < 0.25f ? new Color(0.35f, 0.55f, 0.75f) : HudGui.AuraCyan,
                     $"<size=11><b>Aura {a.Current:0} / {a.Capacity:0}</b>{auraNote}</size>");
                 y += 20f;

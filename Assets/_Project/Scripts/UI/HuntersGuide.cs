@@ -99,6 +99,11 @@ namespace HunterAwakening
                     "Push out more aura than usual. Strikes hit much harder, guard-break and knock back, and weaker opponents hesitate. " +
                     "Ren drains aura quickly and can break under pressure. Train output at the Ren Circle.",
                     Aura, "Awaken your aura first."),
+                new Entry("Output — mouse wheel",
+                    "Choose how much of your aura you let out, from 10% to 100%. Ten, Ren and Ken cost and give in proportion: " +
+                    "held back, your aura lasts far longer and Ren rarely breaks; at full output it is at its strongest and burns at " +
+                    "its biggest. How big that is grows with your Max Output, Aura Capacity and Ren mastery.",
+                    Aura, "Awaken your aura first."),
                 new Entry("Hatsu",
                     "Your own ability: Nen shaped by your type and your will. Gon's is Jajanken (see its chapter).",
                     Jajanken, "Learn Ko, then raise Ren mastery to 50.")),

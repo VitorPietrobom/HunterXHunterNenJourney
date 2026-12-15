@@ -422,7 +422,8 @@ namespace HunterAwakening
             }
 
             // Ren stronger than this opponent's presence: it hesitates (slower to commit) and guards more.
-            Intimidated = playerAura != null && playerAura.RenActive && StatEffects.RenOutput(p.GetAttribute(AttributeId.MaxOutput)) > presence;
+            Intimidated = playerAura != null && playerAura.RenActive
+                          && StatEffects.RenOutput(p.GetAttribute(AttributeId.MaxOutput)) * playerAura.Output > presence;
             if (Intimidated && !intimidationAnnounced)
             {
                 intimidationAnnounced = true;

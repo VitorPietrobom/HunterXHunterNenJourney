@@ -54,8 +54,22 @@ namespace HunterAwakening
         public Color LookColor { get; private set; }
         /// <summary>0..1: how fully the look shows (the Ren drill's output, otherwise 1).</summary>
         public float LookStrength { get; private set; }
-        /// <summary>How large Ren burns: 1 at awakening, growing with Max Output and Ren mastery.</summary>
-        public float RenPresence => StatEffects.RenPresence(MaxOutput, P.GetMastery(TechniqueId.Ren));
+        /// <summary>How large the aura burns at full output: grows with Max Output, Aura Capacity and Ren mastery.</summary>
+        public float AuraPower => StatEffects.AuraPower(MaxOutput, P.GetAttribute(AttributeId.AuraCapacity), P.GetMastery(TechniqueId.Ren));
+        /// <summary>How large the aura burns now: its power at the chosen output (Ten, Ren and Ken all draw on it).</summary>
+        public float RenPresence => Mathf.Max(0.3f, AuraPower * Output);
+
+        /// <summary>
+        /// Share of the aura's power the player lets out (mouse wheel, 10%..100%). Ten, Ren and Ken cost and give in
+        /// proportion: low output saves aura and steadies Ren; full output is the strongest, hungriest and biggest.
+        /// </summary>
+        public float Output { get; private set; } = 1f;
+        public const float MinOutput = 0.1f, OutputStep = 0.1f;
+        /// <summary>When the output was last changed (the HUD shows it big for a moment).</summary>
+        public float OutputChangedAt { get; private set; } = -10f;
+        const string OutputPref = "aura_output";
+        /// <summary>A benefit at the chosen output: none at 0, all of it at 100%.</summary>
+        float Scaled(float full) => 1f + (full - 1f) * Output;
 
         public const string KenInsight = "technique:ken";
         public const string KoInsight = "technique:ko";
@@ -75,9 +89,9 @@ namespace HunterAwakening
         public bool SuppressRen { get; set; }
 
         /// <summary>Ren-enhanced movement (run, sprint, dodge).</summary>
-        public float SpeedMultiplier => RenActive && !KenActive ? StatEffects.RenSpeedMultiplier(MaxOutput) : 1f;
+        public float SpeedMultiplier => RenActive && !KenActive ? Scaled(StatEffects.RenSpeedMultiplier(MaxOutput)) : 1f;
         /// <summary>Ren-enhanced attack wind-up and recovery (timings are divided by this). Ken is a rooted stance.</summary>
-        public float AttackSpeedMultiplier => RenActive && !KenActive ? StatEffects.RenAttackSpeedMultiplier(MaxOutput) : 1f;
+        public float AttackSpeedMultiplier => RenActive && !KenActive ? Scaled(StatEffects.RenAttackSpeedMultiplier(MaxOutput)) : 1f;
         /// <summary>Extra parry window (seconds) while Gyo reads the opponent.</summary>
         public float ParryWindowBonus => GyoActive ? StatEffects.GyoParryBonus(P.GetAttribute(AttributeId.Perception)) * GyoBreakthroughFactor : 0f;
         /// <summary>Extra dodge invulnerability (seconds) while Gyo reads the opponent.</summary>
@@ -88,7 +102,7 @@ namespace HunterAwakening
         double Control => P.GetAttribute(AttributeId.ControlPrecision);
 
         /// <summary>Damage multiplier applied to the player's outgoing attacks.</summary>
-        public float OutgoingMultiplier => RenActive ? StatEffects.RenDamageFactor(MaxOutput, Control) : 1f;
+        public float OutgoingMultiplier => RenActive ? Scaled(StatEffects.RenDamageFactor(MaxOutput, Control)) : 1f;
 
         /// <summary>Damage multiplier applied to hits the player receives. Ten and Ren don't stack (that is Ken, later).</summary>
         public float IncomingMultiplier
@@ -97,11 +111,11 @@ namespace HunterAwakening
             {
                 if (ZetsuActive) return StatEffects.ZetsuDamageTakenMultiplier;
                 float m = 1f;
-                if (KenActive) m = StatEffects.KenDamageTakenMultiplier(MaxOutput, Control, P.GetMastery(TechniqueId.Ten));
+                if (KenActive) m = Scaled(StatEffects.KenDamageTakenMultiplier(MaxOutput, Control, P.GetMastery(TechniqueId.Ten)));
                 else
                 {
-                    if (TenActive) m = StatEffects.TenDamageMultiplier(Control, P.GetMastery(TechniqueId.Ten));
-                    if (RenActive) m = Mathf.Min(m, StatEffects.RenDamageTakenMultiplier(MaxOutput));
+                    if (TenActive) m = Scaled(StatEffects.TenDamageMultiplier(Control, P.GetMastery(TechniqueId.Ten)));
+                    if (RenActive) m = Mathf.Min(m, Scaled(StatEffects.RenDamageTakenMultiplier(MaxOutput)));
                 }
                 if (GyoActive) m *= StatEffects.GyoDamageTakenMultiplier;
                 if (vulnerableTimer > 0f) m *= breakDamageMultiplier;
@@ -114,6 +128,17 @@ namespace HunterAwakening
             input = GetComponent<InputReader>();
             motor = GetComponent<PlayerMotor>();
             if (GetComponent<AuraVisual>() == null) gameObject.AddComponent<AuraVisual>();
+            Output = Mathf.Clamp(PlayerPrefs.GetFloat(OutputPref, 1f), MinOutput, 1f);
+        }
+
+        /// <summary>Sets the output (rounded to the 10% steps, 10%..100%) and remembers it between sessions.</summary>
+        public void SetOutput(float output)
+        {
+            float o = Mathf.Clamp(Mathf.Round(output / OutputStep) * OutputStep, MinOutput, 1f);
+            if (Mathf.Approximately(o, Output)) return;
+            Output = o;
+            OutputChangedAt = Time.unscaledTime;
+            PlayerPrefs.SetFloat(OutputPref, o);
         }
 
         public void FillReserve() => P.SetAuraCurrent(Capacity, Capacity);
@@ -134,7 +159,8 @@ namespace HunterAwakening
             if (!RenActive) return false;
             float chance = StatEffects.RenBreakChance(MaxOutput, Control, P.GetMastery(TechniqueId.Ren))
                            * (P.HasBreakthrough(Breakthroughs.UnbrokenRen) ? 0.7f : 1f)
-                           * (KenActive ? StatEffects.KenBreakChanceMultiplier : 1f);
+                           * (KenActive ? StatEffects.KenBreakChanceMultiplier : 1f)
+                           * (0.4f + 0.6f * Output); // held back, Ren is far steadier
             if (Random.value >= chance) return false;
             RenActive = false;
             lockoutTimer = renLockout;
@@ -193,6 +219,11 @@ namespace HunterAwakening
             bool blocked = session.InputBlocked || motor.Locked;
             CheckAdvancedUnlocks();
 
+            // The mouse wheel turns the output up or down.
+            float wheel = session.InputBlocked ? 0f : input.OutputScroll;
+            if (wheel > 0.01f) SetOutput(Output + OutputStep);
+            else if (wheel < -0.01f) SetOutput(Output - OutputStep);
+
             // Physical drills measure the body: Zetsu's fast fatigue recovery would inflate them, like Ren would.
             if (SuppressRen && ZetsuActive) EndZetsu("Zetsu released — physical drills train the body, not the aura.");
             if (!blocked && input.ZetsuPressed && SuppressRen)
@@ -223,18 +254,18 @@ namespace HunterAwakening
             GyoActive = !blocked && input.GyoHeld && Current > 1f && !ZetsuActive;
 
             float powerPerSecond = 0f;
-            if (TenActive) powerPerSecond += StatEffects.TenDrain(P.GetMastery(TechniqueId.Ten));
+            if (TenActive) powerPerSecond += StatEffects.TenDrain(P.GetMastery(TechniqueId.Ten)) * Output;
             if (GyoActive) powerPerSecond += StatEffects.GyoDrain(P.GetMastery(TechniqueId.Gyo));
             if (RenActive)
             {
                 double sustained = P.GetAttribute(AttributeId.SustainedOutput);
                 float output = StatEffects.RenOutput(MaxOutput);
                 float leakage = StatEffects.RenLeakage(MaxOutput, Control, P.GetMastery(TechniqueId.Ren));
-                float renPower = output * (1f + leakage);
+                float renPower = output * (1f + leakage) * Output;
                 if (KenActive) renPower *= StatEffects.KenDrainMultiplier(P.GetMastery(TechniqueId.Ken));
                 else if (motor.IsMoving) renPower *= StatEffects.RenMovingDrainMultiplier(sustained);
                 powerPerSecond += renPower;
-                P.AddExertion(StatEffects.RenFatiguePerSecond(sustained) * dt);
+                P.AddExertion(StatEffects.RenFatiguePerSecond(sustained) * Output * dt);
             }
 
             float capacity = Capacity;
@@ -314,7 +345,7 @@ namespace HunterAwakening
             if (auraLight == null) return;
             auraLight.enabled = Look != AuraLook.None;
             if (!auraLight.enabled) return;
-            float presence = Look == AuraLook.Ren || Look == AuraLook.Ken ? RenPresence : 1f;
+            float presence = Look == AuraLook.Broken || Look == AuraLook.Gyo ? 1f : RenPresence;
             float flicker = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 9f, 0.37f);
             // Aura light is pale: the aura's hue only tints it, or a strong Ren floods the whole scene with its colour.
             auraLight.color = Color.Lerp(Color.white, LookColor, 0.4f);
@@ -324,7 +355,7 @@ namespace HunterAwakening
                 AuraLook.Broken => 1.5f,
                 AuraLook.Ken => 1.8f * Mathf.Sqrt(presence),
                 AuraLook.Ren => (RenActive ? 1.8f : 0.8f + 1.2f * LookStrength) * Mathf.Sqrt(presence),
-                AuraLook.Ten => 2.5f,
+                AuraLook.Ten => 2.5f * (0.6f + 0.4f * Mathf.Sqrt(Mathf.Min(presence, 4f))),
                 _ => 1.2f
             };
         }

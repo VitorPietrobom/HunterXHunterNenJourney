@@ -611,34 +611,49 @@ namespace HunterAwakening
             Look l;
             switch (look)
             {
-                case AuraLook.Ten: l = Ten; break;
+                case AuraLook.Ten:
+                    // Ten stays close to the skin, but a strong hunter's shroud is visibly deeper and denser.
+                    l = Ten;
+                    l.thickness *= Mathf.Min(0.75f + 0.25f * presence, 2.2f);
+                    l.surfaceSize *= 0.7f + 0.3f * presence;
+                    l.surfaceOut *= 0.5f + 0.5f * presence;
+                    l.surfaceRate *= Mathf.Min(0.8f + 0.2f * presence, 2.2f);
+                    l.light *= 0.7f + 0.3f * presence;
+                    l.ground *= 0.7f + 0.3f * presence;
+                    break;
                 case AuraLook.Broken: l = Broken; break;
                 case AuraLook.Ken:
                     // Ken: wider and denser with power, but always even — no tendrils.
                     l = Ken;
-                    l.thickness *= 0.7f + 0.3f * presence;
-                    l.surfaceSize *= 0.75f + 0.25f * presence;
-                    l.surfaceOut *= 0.7f + 0.3f * presence;
-                    l.surfaceRate *= 0.7f + 0.3f * presence;
-                    l.light *= 0.8f + 0.2f * presence;
+                    l.thickness *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
+                    l.surfaceSize *= 0.6f + 0.4f * presence;
+                    l.surfaceOut *= 0.5f + 0.5f * presence;
+                    l.life *= 0.85f + 0.15f * presence;
+                    l.surfaceRate *= Mathf.Min(0.6f + 0.4f * presence, 3f);
+                    l.light *= 0.7f + 0.3f * presence;
+                    l.ground *= 0.7f + 0.3f * presence;
                     break;
                 case AuraLook.Ren:
-                    // Ren: the envelope swells and the tendrils multiply, reach further and thicken as presence grows.
+                    // Ren: the envelope grows almost in step with presence (power × output): a beginner's is a
+                    // hand's width, a master's at full output towers over them; the tendrils multiply and reach.
                     l = Ren;
-                    l.thickness *= 0.7f + 0.3f * presence;
+                    l.thickness *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
                     l.flameHeight *= presence;
-                    l.surfaceSize *= 0.7f + 0.3f * presence;
-                    l.surfaceOut *= 0.6f + 0.4f * presence;
-                    l.surfaceRate *= 0.7f + 0.3f * presence;
-                    l.tendrilRate *= 0.6f + 0.4f * presence;
-                    l.tendrilSpeed *= 0.85f + 0.15f * presence;
-                    l.tendrilLife *= 0.9f + 0.1f * presence;
-                    l.tendrilWidth *= 0.7f + 0.3f * presence;
+                    l.surfaceSize *= 0.6f + 0.4f * presence;
+                    l.surfaceOut *= 0.5f + 0.5f * presence;
+                    l.life *= 0.85f + 0.15f * presence;
+                    l.surfaceRate *= Mathf.Min(0.6f + 0.4f * presence, 3f);
+                    l.tendrilRate *= 0.5f + 0.5f * presence;
+                    l.tendrilSpeed *= 0.7f + 0.3f * presence;
+                    l.tendrilLife *= 0.8f + 0.2f * presence;
+                    l.tendrilWidth *= 0.6f + 0.4f * presence;
                     l.light *= 0.7f + 0.3f * presence;
-                    l.ground *= 0.8f + 0.2f * presence;
+                    l.ground *= 0.7f + 0.3f * presence;
                     break;
                 default: return default; // None (Zetsu) and Gyo: no body aura
             }
+            // A big aura spreads its smoke thinner, so the hunter stays readable inside it.
+            if (presence > 1f) l.smokeAlpha /= 0.55f + 0.45f * Mathf.Sqrt(presence);
             l.alpha *= strength;
             l.surfaceRate *= strength;
             l.tendrilRate *= strength;
@@ -701,7 +716,7 @@ namespace HunterAwakening
                 p.startLifetime = 0.4f;
                 streaks.Emit(p, 1);
             }
-            if (combat != null) HitFeedback.Shake(0.08f * presence); // only the player's own Ren shakes the camera
+            if (combat != null) HitFeedback.Shake(0.08f * Mathf.Min(presence, 4.5f)); // only the player's own Ren shakes the camera
         }
 
         /// <summary>A broken Ren: red aura scatters off the body.</summary>
