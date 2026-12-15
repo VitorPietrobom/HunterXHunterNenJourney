@@ -72,12 +72,14 @@ Shader "HunterAwakening/AuraShell"
                 Varyings o;
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
-                float n = Flow(positionWS, _NoiseScale, _ScrollSpeed);
-                float tongue = saturate((n - 0.35) * 2.2);
-                // Tongues grow from the top and sides of each limb, not from surfaces facing the ground.
+                // Broad, slow swells (low-frequency noise): neighbouring vertices move together, so the layer stays one
+                // smooth surface — fine flame detail is left to the fragment shader, never to the geometry (shards).
+                float n = Flow(positionWS, _NoiseScale * 0.22, _ScrollSpeed * 0.6);
+                float tongue = saturate((n - 0.3) * 1.8);
+                // Swells rise from the top and sides of each limb, not from surfaces facing the ground.
                 float facing = saturate(normalWS.y * 0.6 + 0.7);
                 positionWS += normalWS * (_Thickness + _FlameHeight * tongue * facing);
-                positionWS.y += _FlameHeight * 1.6 * tongue * tongue;
+                positionWS.y += _FlameHeight * 0.8 * tongue * facing;
                 o.positionWS = positionWS;
                 o.normalWS = normalWS;
                 o.tongue = tongue;
@@ -92,7 +94,9 @@ Shader "HunterAwakening/AuraShell"
                 float rim = pow(1.0 - facing, _RimPower);
                 float n = Flow(i.positionWS, _NoiseScale * 1.8, _ScrollSpeed * 1.7);
                 // A faint even veil over the body, a strong broken rim, and bright tongues where the noise peaks.
-                float flame = 0.015 + rim * lerp(1.0, saturate(n * 1.8 - 0.25), _Turbulence) * 1.3 + i.tongue * rim * 0.8;
+                // Rising streaks break the rim into licks of aura.
+                float licks = saturate(n * 1.8 - 0.25);
+                float flame = 0.01 + rim * lerp(1.0, licks, _Turbulence) * 1.3 + i.tongue * rim * 0.5;
                 flame = saturate(flame) * _Alpha;
                 // White-hot where the aura is densest.
                 float3 color = lerp(_Color.rgb, float3(1, 1, 1), saturate(flame * flame * 0.5 + _Flash * 0.5));

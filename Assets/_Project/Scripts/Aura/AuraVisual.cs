@@ -25,8 +25,6 @@ namespace HunterAwakening
             public float surfaceRate, surfaceSize, surfaceOut, moteRate, light, ground;
             // How opaque the envelope's smoke is, and Ren's tendrils
             public float smokeAlpha, tendrilRate, tendrilSpeed, tendrilLife, tendrilWidth;
-            // The aura's body: the big flame-shaped mass behind the hunter (metres, and how wild its tongues are)
-            public float bodyAlpha, bodyHeight, bodyWidth, bodyWild;
 
             public static Look Lerp(Look a, Look b, float t) => new Look
             {
@@ -52,10 +50,6 @@ namespace HunterAwakening
                 tendrilSpeed = Mathf.Lerp(a.tendrilSpeed, b.tendrilSpeed, t),
                 tendrilLife = Mathf.Lerp(a.tendrilLife, b.tendrilLife, t),
                 tendrilWidth = Mathf.Lerp(a.tendrilWidth, b.tendrilWidth, t),
-                bodyAlpha = Mathf.Lerp(a.bodyAlpha, b.bodyAlpha, t),
-                bodyHeight = Mathf.Lerp(a.bodyHeight, b.bodyHeight, t),
-                bodyWidth = Mathf.Lerp(a.bodyWidth, b.bodyWidth, t),
-                bodyWild = Mathf.Lerp(a.bodyWild, b.bodyWild, t),
             };
         }
 
@@ -96,6 +90,8 @@ namespace HunterAwakening
         float totalWeight;
         Transform head;
         Material shellMaterial;
+        /// <summary>The second, wider shell: the aura's outer layer, its tongues licking upward.</summary>
+        Material shellOuterMaterial;
         ParticleSystem flames, streaks, motes, tendrils;
         float tendrilDebt;
         Material puffMaterial, ribbonMaterial;
@@ -105,9 +101,6 @@ namespace HunterAwakening
         Material surfaceMaterial;
         Transform groundGlow;
         Mesh groundMesh;
-        Transform auraBody;
-        MeshRenderer auraBodyRenderer;
-        Material auraBodyMaterial;
         Look current;
         AuraLook lastLook;
         bool lastRenActive;
@@ -122,6 +115,7 @@ namespace HunterAwakening
         static readonly int ScrollSpeedId = Shader.PropertyToID("_ScrollSpeed");
         static readonly int TurbulenceId = Shader.PropertyToID("_Turbulence");
         static readonly int FlashId = Shader.PropertyToID("_Flash");
+        static readonly int RimPowerId = Shader.PropertyToID("_RimPower");
 
         void Awake()
         {
@@ -154,6 +148,7 @@ namespace HunterAwakening
                 return;
             }
             shellMaterial = new Material(shellShader);
+            shellOuterMaterial = new Material(shellShader);
             var particleMaterial = new Material(particleShader);
             // The body's aura: translucent smoke and ribbons (AuraWisp); the additive glow is kept for concentrated energy.
             var wisp = Resources.Load<Shader>("Shaders/AuraWisp");
@@ -172,7 +167,6 @@ namespace HunterAwakening
             motes = CreateMotes(particleMaterial);
             tendrils = CreateTendrils();
             CreateGlow(particleShader);
-            CreateBody();
             ready = true;
         }
 
@@ -214,25 +208,9 @@ namespace HunterAwakening
                 if (source.sharedMesh == null || source.sharedMesh.vertexCount > maxShellVertices
                     || source.localBounds.size.magnitude < minShellSize) continue;
                 // Our own shrouds from the previous model are destroyed only at the end of the frame: skip them.
-                if (source.sharedMaterial == shellMaterial || source.name.EndsWith(" (Aura)")) continue;
-                var go = new GameObject(source.name + " (Aura)");
-                go.transform.SetParent(source.transform.parent, false);
-                go.transform.SetLocalPositionAndRotation(source.transform.localPosition, source.transform.localRotation);
-                go.transform.localScale = source.transform.localScale;
-                var shell = go.AddComponent<SkinnedMeshRenderer>();
-                shell.sharedMesh = source.sharedMesh;
-                shell.bones = source.bones;
-                shell.rootBone = source.rootBone;
-                var bounds = source.localBounds;
-                bounds.Expand(1f); // flame tongues reach past the body
-                shell.localBounds = bounds;
-                var materials = new Material[source.sharedMesh.subMeshCount];
-                for (int i = 0; i < materials.Length; i++) materials[i] = shellMaterial;
-                shell.sharedMaterials = materials;
-                shell.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                shell.receiveShadows = false;
-                shell.enabled = false;
-                shells.Add(shell);
+                if (source.sharedMaterial == shellMaterial || source.sharedMaterial == shellOuterMaterial || source.name.EndsWith(" (Aura)")) continue;
+                foreach (var layer in new[] { shellMaterial, shellOuterMaterial })
+                    shells.Add(CreateShell(source, layer, layer == shellMaterial ? " (Aura)" : " Outer (Aura)"));
 
                 // The envelope: particles born on this mesh's real, animated surface.
                 var surface = CreateSurfaceSystem(source);
@@ -242,6 +220,64 @@ namespace HunterAwakening
                 surfaces.Add((surface, weight));
                 surfaceWeight += weight;
             }
+            BindBones(animator);
+        }
+
+        /// <summary>A copy of a skinned mesh drawn with an aura shell material (pushed out along the normals).</summary>
+        SkinnedMeshRenderer CreateShell(SkinnedMeshRenderer source, Material material, string suffix)
+        {
+                var go = new GameObject(source.name + suffix);
+                go.transform.SetParent(source.transform.parent, false);
+                go.transform.SetLocalPositionAndRotation(source.transform.localPosition, source.transform.localRotation);
+                go.transform.localScale = source.transform.localScale;
+                var shell = go.AddComponent<SkinnedMeshRenderer>();
+                shell.sharedMesh = SmoothedCopy(source.sharedMesh);
+                shell.bones = source.bones;
+                shell.rootBone = source.rootBone;
+                var bounds = source.localBounds;
+                bounds.Expand(1f); // flame tongues reach past the body
+                shell.localBounds = bounds;
+                var materials = new Material[source.sharedMesh.subMeshCount];
+                for (int i = 0; i < materials.Length; i++) materials[i] = material;
+                shell.sharedMaterials = materials;
+                shell.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                shell.receiveShadows = false;
+                shell.enabled = false;
+                return shell;
+        }
+
+        static readonly Dictionary<Mesh, Mesh> smoothed = new Dictionary<Mesh, Mesh>();
+
+        /// <summary>
+        /// The mesh with one averaged normal wherever vertices share a position: the model is split at its UV and
+        /// shading seams, and pushing split vertices out along their own normals would tear the shell into shards.
+        /// </summary>
+        static Mesh SmoothedCopy(Mesh mesh)
+        {
+            if (smoothed.TryGetValue(mesh, out var copy) && copy != null) return copy;
+            copy = Instantiate(mesh);
+            copy.name = mesh.name + " (aura shell)";
+            var vertices = mesh.vertices;
+            var normals = mesh.normals;
+            if (normals.Length == vertices.Length)
+            {
+                var sums = new Dictionary<Vector3Int, Vector3>();
+                Vector3Int Key(Vector3 v) => new Vector3Int(Mathf.RoundToInt(v.x * 2000f), Mathf.RoundToInt(v.y * 2000f), Mathf.RoundToInt(v.z * 2000f));
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    var k = Key(vertices[i]);
+                    sums[k] = (sums.TryGetValue(k, out var n) ? n : Vector3.zero) + normals[i];
+                }
+                var result = new Vector3[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++) result[i] = sums[Key(vertices[i])].normalized;
+                copy.normals = result;
+            }
+            smoothed[mesh] = copy;
+            return copy;
+        }
+
+        void BindBones(Animator animator)
+        {
 
             Transform B(HumanBodyBones bone) => animator.GetBoneTransform(bone);
             head = B(HumanBodyBones.Head);
@@ -403,52 +439,6 @@ namespace HunterAwakening
             return ps;
         }
 
-        /// <summary>The aura's body: a quad (feet at its bottom edge) drawn with the AuraBody flame shader.</summary>
-        void CreateBody()
-        {
-            var shader = Resources.Load<Shader>("Shaders/AuraBody");
-            if (shader == null) return;
-            var go = new GameObject("Aura Body");
-            go.transform.SetParent(transform, false);
-            var mesh = new Mesh { name = "Aura body" };
-            mesh.vertices = new[] { new Vector3(-0.5f, 0, 0), new Vector3(0.5f, 0, 0), new Vector3(-0.5f, 1, 0), new Vector3(0.5f, 1, 0) };
-            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
-            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
-            mesh.RecalculateBounds();
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            auraBodyRenderer = go.AddComponent<MeshRenderer>();
-            auraBodyMaterial = new Material(shader);
-            auraBodyMaterial.SetFloat("_Seed", Random.value * 50f);
-            auraBodyRenderer.sharedMaterial = auraBodyMaterial;
-            auraBodyRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            auraBodyRenderer.receiveShadows = false;
-            auraBodyRenderer.enabled = false;
-            auraBody = go.transform;
-        }
-
-        /// <summary>Stands the aura's body behind the hunter, facing the camera, at the look's size.</summary>
-        void UpdateBody(Color color, AuraLook look)
-        {
-            if (auraBody == null) return;
-            var cam = Camera.main;
-            bool show = cam != null && current.bodyAlpha > 0.01f && current.bodyHeight > 0.2f;
-            auraBodyRenderer.enabled = show;
-            if (!show) return;
-            Vector3 feet = transform.position;
-            Vector3 away = feet - cam.transform.position;
-            away.y = 0f;
-            if (away.sqrMagnitude < 1e-4f) away = transform.forward;
-            away.Normalize();
-            // Just behind the body (the hunter stands in front of it), sunk a little so it rises out of the ground.
-            auraBody.SetPositionAndRotation(feet + away * (0.35f + 0.08f * current.bodyWidth) + Vector3.down * 0.25f, Quaternion.LookRotation(away, Vector3.up));
-            auraBody.localScale = new Vector3(current.bodyWidth, current.bodyHeight, 1f);
-            auraBodyMaterial.SetColor(ColorId, color);
-            auraBodyMaterial.SetFloat(AlphaId, current.bodyAlpha + flash * 0.2f);
-            auraBodyMaterial.SetFloat("_Rise", 0.6f + 0.5f * current.rise);
-            auraBodyMaterial.SetFloat("_Wild", current.bodyWild);
-            auraBodyMaterial.SetFloat("_Flicker", look == AuraLook.Broken ? 0.7f : 0f);
-        }
-
         /// <summary>The world reacts: a soft pale pool on the ground under the feet (the light is AuraController's).</summary>
         void CreateGlow(Shader particleShader)
         {
@@ -544,19 +534,17 @@ namespace HunterAwakening
             Color color = aura.LookColor;
             bool visible = current.alpha > 0.01f || flash > 0f;
             foreach (var shell in shells) shell.enabled = visible;
-            if (!visible && auraBodyRenderer != null) auraBodyRenderer.enabled = false;
             if (visible)
             {
                 // A broken Ren sputters: the shell flickers as it dies.
                 float sputter = look == AuraLook.Broken ? (Random.value < 0.5f ? 0.3f : 1f) : 1f;
-                shellMaterial.SetColor(ColorId, Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.75f : 0.4f));
-                shellMaterial.SetFloat(AlphaId, Mathf.Clamp01(current.alpha * sputter + flash * 0.6f));
-                shellMaterial.SetFloat(IntensityId, current.intensity);
-                shellMaterial.SetFloat(ThicknessId, current.thickness + flash * 0.03f);
-                shellMaterial.SetFloat(FlameHeightId, current.flameHeight);
-                shellMaterial.SetFloat(ScrollSpeedId, current.rise);
-                shellMaterial.SetFloat(TurbulenceId, current.turbulence);
-                shellMaterial.SetFloat(FlashId, flash);
+                bool calm = look == AuraLook.Ten;
+                // Inner layer: a bright, crisp outline hugging the body, paler (white-hot) near the skin.
+                SetShell(shellMaterial, Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.8f : calm ? 0.25f : 0.5f),
+                    current.alpha * sputter + flash * 0.6f, current.intensity * 1.2f, current.thickness * 0.4f, current.flameHeight * 0.3f, 3.5f);
+                // Outer layer: the aura's own colour, standing well off the body, tongues rising from its top.
+                SetShell(shellOuterMaterial, Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.9f : calm ? 0.35f : 0.85f),
+                    (current.alpha * 0.75f) * sputter + flash * 0.4f, current.intensity, current.thickness, current.flameHeight, calm ? 2f : 2.4f);
             }
 
             Color hot = Color.Lerp(color, Color.white, 0.2f);
@@ -570,10 +558,21 @@ namespace HunterAwakening
             EmitOverTime(streaks, ref streakDebt, current.streakRate, dt, current.speed * 1.6f, current.size * 0.6f, current.life * 0.8f, hot, 0.1f);
             EmitMotes(dt, color);
             UpdateGlow(pale, look);
-            // The body takes the aura's real colour, saturated (a broken Ren keeps its red).
-            UpdateBody(color, look);
             if (look == AuraLook.Gyo) EmitEyes(dt, color);
             if (combat != null && combat.IsChargingRock) EmitFist(dt, combat.RockCharge, color);
+        }
+
+        void SetShell(Material m, Color color, float alpha, float intensity, float thickness, float flameHeight, float rimPower)
+        {
+            m.SetColor(ColorId, color);
+            m.SetFloat(AlphaId, Mathf.Clamp01(alpha));
+            m.SetFloat(IntensityId, intensity);
+            m.SetFloat(ThicknessId, thickness + flash * 0.03f);
+            m.SetFloat(FlameHeightId, flameHeight);
+            m.SetFloat(RimPowerId, rimPower);
+            m.SetFloat(ScrollSpeedId, current.rise);
+            m.SetFloat(TurbulenceId, current.turbulence);
+            m.SetFloat(FlashId, flash);
         }
 
         void EmitSurface(float dt, Color color)
@@ -673,57 +672,44 @@ namespace HunterAwakening
                 case AuraLook.Ten:
                     // Ten stays close to the skin, but a strong hunter's shroud is visibly deeper and denser.
                     l = Ten;
-                    l.thickness *= Mathf.Min(0.75f + 0.25f * presence, 2.2f);
+                    // Ten: a translucent veil standing off the skin, deeper for a strong hunter.
+                    l.thickness = 0.03f + 0.012f * presence;
+                    l.flameHeight = 0.02f + 0.008f * presence;
                     l.surfaceSize *= Mathf.Min(0.8f + 0.2f * presence, 1.6f);
                     l.surfaceOut *= Mathf.Min(0.7f + 0.3f * presence, 1.8f);
                     l.surfaceRate *= Mathf.Min(0.8f + 0.2f * presence, 2.2f);
-                    // A calm glow standing close around the body.
-                    l.bodyAlpha = 0.3f;
-                    l.bodyHeight = 2.05f + 0.12f * presence;
-                    l.bodyWidth = 0.95f + 0.15f * presence;
-                    l.bodyWild = 0.1f;
                     l.light *= 0.7f + 0.3f * presence;
                     l.ground *= 0.7f + 0.3f * presence;
                     break;
                 case AuraLook.Broken:
                     l = Broken;
-                    l.bodyAlpha = 0.55f;
-                    l.bodyHeight = 2.4f;
-                    l.bodyWidth = 1.3f;
-                    l.bodyWild = 1f;
                     break;
                 case AuraLook.Ken:
                     // Ken: wider and denser with power, but always even — no tendrils.
                     l = Ken;
-                    l.thickness *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
+                    // Ken: a broad, dense, even layer all round the body.
+                    l.thickness = 0.06f + 0.03f * presence;
+                    l.flameHeight = 0.03f + 0.015f * presence;
                     l.surfaceSize *= Mathf.Min(0.7f + 0.25f * presence, 1.8f);
                     l.surfaceOut *= Mathf.Min(0.6f + 0.3f * presence, 2f);
                     l.surfaceRate *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
                     l.light *= 0.7f + 0.3f * presence;
                     l.ground *= 0.7f + 0.3f * presence;
-                    // A broad, dense, even mass: Ken's tongues barely move.
-                    l.bodyAlpha = 0.7f;
-                    l.bodyHeight = 2.1f + 0.4f * presence;
-                    l.bodyWidth = 1.2f + 0.55f * presence;
-                    l.bodyWild = 0.3f;
                     break;
                 case AuraLook.Ren:
                     // Ren: the envelope grows almost in step with presence (power × output): a beginner's is a
                     // hand's width, a master's at full output towers over them; the tendrils multiply and reach.
                     l = Ren;
-                    l.thickness *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
-                    l.flameHeight *= presence;
+                    // The aura pours off the body's own outline: it stands further off the skin and its tongues
+                    // rise higher in step with presence (power x output).
+                    l.thickness = 0.05f + 0.035f * presence;
+                    l.flameHeight = 0.06f + 0.06f * presence;
                     l.surfaceSize *= Mathf.Min(0.7f + 0.25f * presence, 1.8f);
                     l.surfaceOut *= Mathf.Min(0.6f + 0.3f * presence, 2f);
                     l.surfaceRate *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
-                    l.tendrilRate *= Mathf.Min(0.6f + 0.3f * presence, 2.5f);
-                    l.tendrilSpeed *= Mathf.Min(0.8f + 0.2f * presence, 1.8f);
-                    l.tendrilWidth *= Mathf.Min(0.7f + 0.3f * presence, 1.8f);
-                    // The aura itself: a towering flame mass, roughly in step with presence (power x output).
-                    l.bodyAlpha = 0.8f;
-                    l.bodyHeight = 2.2f + 0.5f * presence;
-                    l.bodyWidth = 1.1f + 0.48f * presence;
-                    l.bodyWild = Mathf.Clamp01(0.65f + 0.05f * presence);
+                    l.tendrilRate *= Mathf.Min(0.6f + 0.2f * presence, 1.6f);
+                    l.tendrilSpeed *= Mathf.Min(0.8f + 0.1f * presence, 1.3f);
+                    l.tendrilWidth *= 0.6f;
                     l.light *= 0.7f + 0.3f * presence;
                     l.ground *= 0.7f + 0.3f * presence;
                     break;
@@ -732,7 +718,6 @@ namespace HunterAwakening
             // A big aura spreads its smoke thinner, so the hunter stays readable inside it.
             if (presence > 1f) l.smokeAlpha /= 0.55f + 0.45f * Mathf.Sqrt(presence);
             l.alpha *= strength;
-            l.bodyAlpha *= strength;
             l.surfaceRate *= strength;
             l.tendrilRate *= strength;
             l.moteRate *= strength;
