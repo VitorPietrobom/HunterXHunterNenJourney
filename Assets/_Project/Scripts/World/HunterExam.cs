@@ -4,28 +4,24 @@ using UnityEngine;
 namespace HunterAwakening
 {
     /// <summary>
-    /// The Hunter Exam (the open-world plan's Phase 2). Apply at the registration booth in town once your body passes
-    /// the entry bar (Quests.ReadyForExam); an airship takes you to the exam grounds, where three phases test you:
+    /// The Hunter Exam (the open-world plan's Phase 2). Apply at the registration booth in the hometown once your body
+    /// passes the entry bar (Quests.ReadyForExam); you're taken to the exam site (its own scene, laid out by an
+    /// <see cref="ExamCourse"/>), where three phases test you:
     /// <list type="number">
-    /// <item><b>The Marathon</b>: follow the examiner's route — checkpoints around a long circuit — before time runs out.
-    /// The limit comes from the running speed the entry bar implies, so a candidate at the bar has to keep moving.</item>
-    /// <item><b>The Wilds</b>: beasts of the exam grounds attack; defeat them all in time.</item>
-    /// <item><b>The Final Duel</b>: one on one against a seasoned examinee.</item>
+    /// <item><b>The Marathon</b>: run the examiner's route — checkpoints down the long tunnel and up the stairs — before
+    /// time runs out. The limit comes from the running speed the entry bar implies, so a candidate at the bar has to keep moving.</item>
+    /// <item><b>The Wilds</b>: beasts of the swamp attack; defeat them all in time.</item>
+    /// <item><b>The Final Duel</b>: one on one against a seasoned examinee on top of the tower.</item>
     /// </list>
-    /// Run out of time or get knocked out and you fail: you're flown home and can apply again whenever you like — only
+    /// Run out of time or get knocked out and you fail: you're sent home and can apply again whenever you like — only
     /// your strength decides. Passing grants the Hunter License (story mark <see cref="Quests.Licensed"/>): the quest
     /// pays out, the post-exam Nen path and the ants' rumour open, and licensed Hunters earn 10% more XP.
-    /// The exam is not saved midway: leaving the game during it counts as withdrawing.
+    /// The exam is not saved midway: leaving the game during it counts as withdrawing (the save stays in the hometown).
     /// </summary>
     public class HunterExam : MonoBehaviour
     {
         public enum Stage { None, Marathon, Wilds, Duel }
 
-        /// <summary>The exam grounds: an open stretch south-east of town (trees cleared at runtime).</summary>
-        static readonly Vector3 Venue = new Vector3(110f, 0f, -80f);
-        const float VenueClearRadius = 42f;
-        const int Checkpoints = 8, Laps = 2;
-        const float RouteRadiusX = 30f, RouteRadiusZ = 22f;
         const float WildsSeconds = 150f;
         public const float LicenseXpBonus = 1.1f;
 
@@ -41,11 +37,7 @@ namespace HunterAwakening
         bool timerRunning;
         readonly List<EnemyController> foes = new List<EnemyController>();
         readonly List<HatsuConstruct> markers = new List<HatsuConstruct>();
-        Vector3 homePosition;
-        float homeYaw;
-        public Vector3 HomePosition => homePosition;
-        public float HomeYaw => homeYaw;
-        ExamBooth booth;
+        ExamCourse course;
         static readonly Color ExamGold = new Color(1f, 0.82f, 0.35f);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -57,61 +49,44 @@ namespace HunterAwakening
             session = GetComponent<GameSession>();
         }
 
+        /// <summary>Arriving at the exam site for the exam starts it.</summary>
         void Start()
         {
-            ClearVenue();
-            booth = ExamBooth.Build(BoothPosition(), this);
+            if (Areas.Current != Areas.Exam || !Areas.TakePendingExam()) return;
+            player = session.Player;
+            course = FindAnyObjectByType<ExamCourse>();
+            if (player == null || course == null || course.Checkpoints.Length < 2)
+            {
+                Debug.LogWarning("[Hunter Awakening] The exam site has no course; sending the candidate home.");
+                Areas.Travel(Areas.Hometown, AreaSpawn.ExamReturn);
+                return;
+            }
+            player.Health.Died += OnKnockedOut;
+            player.Health.RestoreFull();
+            player.Vitals.RestoreFull();
+            StartMarathon();
         }
 
-        /// <summary>Next to the Hunter's Guide board in town (or near the start, if there's no board).</summary>
-        static Vector3 BoothPosition()
+        /// <summary>The ground under a point (characters ignored): the highest surface below <paramref name="ceiling"/>
+        /// (default: just above the point, so a tunnel roof or the tower's top doesn't count from below).</summary>
+        static Vector3 Ground(Vector3 at, float? ceiling = null)
         {
-            var board = FindAnyObjectByType<GuideBoard>();
-            Vector3 at = board != null ? board.transform.position + board.transform.right * 4.5f : new Vector3(6f, 0f, 4f);
-            return Ground(at);
-        }
-
-        /// <summary>The ground under a point (scenery and characters ignored).</summary>
-        static Vector3 Ground(Vector3 at)
-        {
-            var hits = Physics.RaycastAll(new Vector3(at.x, 60f, at.z), Vector3.down, 120f, ~0, QueryTriggerInteraction.Ignore);
+            float top = (ceiling ?? at.y) + 2.5f;
+            var hits = Physics.RaycastAll(new Vector3(at.x, top, at.z), Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MinValue;
             foreach (var h in hits)
-                if (!(h.collider is CharacterController) && h.point.y > best && h.point.y < 20f) best = h.point.y;
-            return new Vector3(at.x, best > float.MinValue ? best : 0f, at.z);
+                if (!(h.collider is CharacterController) && h.point.y > best) best = h.point.y;
+            return new Vector3(at.x, best > float.MinValue ? best : at.y, at.z);
         }
 
-        static void ClearVenue()
-        {
-            var scenery = GameObject.Find("Scenery");
-            if (scenery == null) return;
-            foreach (Transform child in scenery.transform)
-            {
-                if (child.name == "Hill") continue;
-                Vector3 d = child.position - Venue;
-                d.y = 0f;
-                if (d.magnitude < VenueClearRadius) child.gameObject.SetActive(false);
-            }
-        }
+        /// <summary>The time the Marathon allows: the route at the entry bar's running speed (with a little slack).</summary>
+        public static float MarathonLimit(float routeLength) => routeLength / (StatEffects.RunSpeed(Quests.ExamSpeed) * 0.9f) + 8f;
 
-        /// <summary>The time the Marathon allows: the route at the entry bar's running speed, with a little slack.</summary>
-        public static float MarathonLimit()
+        static float Length(List<Vector3> points)
         {
-            float lap = 0f;
-            var points = RoutePoints();
-            for (int i = 0; i < points.Count; i++) lap += Vector3.Distance(points[i], points[(i + 1) % points.Count]);
-            return lap * Laps / (StatEffects.RunSpeed(Quests.ExamSpeed) * 0.9f) + 8f;
-        }
-
-        static List<Vector3> RoutePoints()
-        {
-            var points = new List<Vector3>();
-            for (int i = 0; i < Checkpoints; i++)
-            {
-                float a = i * Mathf.PI * 2f / Checkpoints;
-                points.Add(Venue + new Vector3(Mathf.Cos(a) * RouteRadiusX, 0f, Mathf.Sin(a) * RouteRadiusZ));
-            }
-            return points;
+            float length = 0f;
+            for (int i = 1; i < points.Count; i++) length += Vector3.Distance(points[i - 1], points[i]);
+            return length;
         }
 
         // ------------------------------------------------------------------ Applying
@@ -138,27 +113,15 @@ namespace HunterAwakening
                 session.PushNotice(why, 3f);
                 return;
             }
-            player = applicant;
             var p = session.Progression;
             p.State.examAttempts++;
-            homePosition = player.transform.position;
-            homeYaw = player.transform.eulerAngles.y;
-            player.Health.Died += OnKnockedOut;
-            player.Health.RestoreFull();
-            player.Vitals.RestoreFull();
             DialogueBox.Play("Exam registration", new[]
             {
                 p.State.examAttempts > 1
                     ? $"Back again? Good. Attempt number {p.State.examAttempts} — the exam doesn't care how many times you've tried, only whether you pass."
                     : "Application accepted. An airship leaves for the exam grounds right now.",
                 "Three trials. Fail any of them and you go home. Pass all three and you leave as a Hunter.",
-            }, () =>
-            {
-                var start = RoutePoints();
-                Vector3 heading = start[1] - start[0];
-                player.Motor.Teleport(Ground(start[0]) + Vector3.up * 1.05f, Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg);
-                StartMarathon();
-            });
+            }, () => Areas.Travel(Areas.Exam, AreaSpawn.ExamStart));
         }
 
         // ------------------------------------------------------------------ Phases
@@ -167,16 +130,15 @@ namespace HunterAwakening
         {
             Current = Stage.Marathon;
             route.Clear();
-            for (int lap = 0; lap < Laps; lap++)
-                foreach (var point in RoutePoints()) route.Add(Ground(point));
-            route.Add(route[0]); // the finish: back where you started
+            route.Add(player.transform.position);
+            foreach (var point in course.Checkpoints) route.Add(point.position);
             nextCheckpoint = 1;
-            timeLeft = MarathonLimit();
+            timeLeft = MarathonLimit(Length(route));
             timerRunning = false;
             ShowMarkers();
             DialogueBox.Play("Examiner", new[]
             {
-                "First trial: the Marathon. Follow my route — the glowing rings — around the grounds, twice.",
+                "First trial: the Marathon. Follow my route — the glowing rings — down the tunnel and out the other side.",
                 $"You have {timeLeft:0} seconds. Fall behind and you're out. Go!",
             }, () => timerRunning = true);
         }
@@ -189,16 +151,14 @@ namespace HunterAwakening
             timerRunning = false;
             DialogueBox.Play("Examiner", new[]
             {
-                "Second trial: the Wilds. The beasts of these grounds don't like visitors.",
+                "Second trial: the Wilds. This swamp is their home, and its beasts don't like visitors.",
                 $"Take down every one of them within {WildsSeconds:0} seconds.",
             }, () =>
             {
                 timerRunning = true;
-                for (int i = 0; i < 4; i++)
+                foreach (var point in course.BeastSpawns)
                 {
-                    float a = (i + 0.5f) * Mathf.PI * 0.5f;
-                    var at = Ground(Venue + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 11f);
-                    var beast = Spawn("Exam Beast", at, new RivalTier
+                    var beast = Spawn("Exam Beast", Ground(point.position), new RivalTier
                     {
                         id = "exam_beast", displayName = "Exam Beast", maxHealth = 150f, moveSpeed = 3.8f, attackDamage = 12f,
                         telegraphTime = 0.75f, recoveryTime = 1.0f, attackCooldown = 1.6f, baseGuardChance = 0.05f,
@@ -215,12 +175,14 @@ namespace HunterAwakening
             timerRunning = false;
             DialogueBox.Play("Examiner", new[]
             {
-                "Final trial. One opponent, one on one: an examinee who's passed this far before.",
+                "Final trial, on top of the tower. One opponent, one on one: an examinee who's passed this far before.",
                 "No time limit. The one still standing passes.",
             }, () =>
             {
-                var at = Ground(player.transform.position + player.transform.forward * 8f);
-                foes.Add(Spawn("Examinee", at, new RivalTier
+                if (course.DuelSpot != null)
+                    player.Motor.Teleport(course.DuelSpot.position + Vector3.up * 1.05f, course.DuelSpot.eulerAngles.y);
+                Vector3 at = course.ExamineeSpot != null ? course.ExamineeSpot.position : player.transform.position + player.transform.forward * 8f;
+                foes.Add(Spawn("Examinee", Ground(at, player.transform.position.y), new RivalTier
                 {
                     id = "examinee", displayName = "Seasoned Examinee", maxHealth = 380f, moveSpeed = 4.2f, attackDamage = 22f,
                     telegraphTime = 0.62f, recoveryTime = 0.8f, attackCooldown = 1.0f, baseGuardChance = 0.3f,
@@ -239,16 +201,12 @@ namespace HunterAwakening
             look.y = 0f;
             var facing = look.sqrMagnitude > 0.01f ? Quaternion.LookRotation(look) : Quaternion.identity;
             GameObject host = null;
-            if (body == null)
+            if (body == null && course != null && course.Examinee != null)
             {
-                EnemyController template = null;
-                foreach (var e in FindObjectsByType<EnemyController>(FindObjectsInactive.Exclude))
-                    if (e.name == "Sparring Rival") template = e;
-                if (template != null)
-                {
-                    host = Instantiate(template.gameObject, at + Vector3.up * 1.05f, facing);
-                    host.SetActive(true);
-                }
+                // The site keeps an animated fighter (the rival's model) switched off until the duel.
+                host = course.Examinee.gameObject;
+                host.transform.SetPositionAndRotation(at + Vector3.up * 1.05f, facing);
+                host.SetActive(true);
             }
             if (host == null)
             {
@@ -372,7 +330,11 @@ namespace HunterAwakening
         void ClearFoes(float delay)
         {
             foreach (var f in foes)
-                if (f != null) Destroy(f.gameObject, delay);
+                if (f != null)
+                {
+                    if (course != null && f == course.Examinee) f.gameObject.SetActive(false);
+                    else Destroy(f.gameObject, delay);
+                }
             foes.Clear();
         }
 
@@ -385,12 +347,11 @@ namespace HunterAwakening
             if (!Running) return;
             End();
             player.Health.RestoreFraction(0.6f);
-            player.Motor.Teleport(homePosition + Vector3.up * 0.1f, homeYaw);
             DialogueBox.Play("Examiner", new[]
             {
                 $"{why} You fail this year's exam.",
                 "Train, and apply again whenever you think you're ready. The exam will be here.",
-            });
+            }, () => Areas.Travel(Areas.Hometown, AreaSpawn.ExamReturn));
         }
 
         void Pass()
@@ -399,7 +360,6 @@ namespace HunterAwakening
             End();
             p.MarkStory(Quests.Licensed);
             p.NotifyChanged();
-            player.Motor.Teleport(homePosition + Vector3.up * 0.1f, homeYaw);
             session.Save();
             HitFeedback.SlowMotion(0.5f, 0.8f);
             DialogueBox.Play("Chairman Netero", new[]
@@ -407,7 +367,7 @@ namespace HunterAwakening
                 $"Congratulations. You pass. From today you are a Hunter, {p.Hunter.name}.",
                 "This card opens doors most people never see. Licensed Hunters learn faster from every fight they win (+10% XP).",
                 "And there's more to being a Hunter than strength. Keep your eyes open — you'll find out what I mean.",
-            });
+            }, () => Areas.Travel(Areas.Hometown, AreaSpawn.ExamReturn));
         }
 
         void End()

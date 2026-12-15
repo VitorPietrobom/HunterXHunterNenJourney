@@ -108,6 +108,8 @@ namespace HunterAwakening
         public List<QuestEntry> quests = new List<QuestEntry>();
         public int trainingSessions;
         public double activePlaySeconds;
+        /// <summary>The area (scene) the saved position belongs to — see <see cref="Areas"/>. Empty in old saves.</summary>
+        public string area = "";
         public bool hasPosition;
         public Vector3 position;
         public float yaw;

@@ -91,10 +91,10 @@ tells you *why* you lost and what to train next.
 
 ### Open and play
 1. Clone the repository and open the folder in Unity Hub with the Unity version above.
-2. Open `Assets/_Project/Scenes/TrainingSandbox.unity` and press **Play**.
-3. If the scene is missing or broken, rebuild it from the menu: **Hunter Awakening → Build Prototype Scene**. The
-   scene is generated from code (`Assets/_Project/Editor/PrototypeSceneBuilder*.cs`), so this always gives you a
-   clean, current version.
+2. Open `Assets/_Project/Scenes/Hometown.unity` and press **Play** (a save from another area loads that area).
+3. If the scenes are missing or broken, rebuild them from the menu: **Hunter Awakening → Build All Areas**. The
+   areas (Hometown, TheWoods, ExamSite) are generated from code (`Assets/_Project/Editor/PrototypeSceneBuilder*.cs`),
+   so this always gives you clean, current versions.
 
 ### Saves
 Progress is saved as JSON in Unity's persistent data folder. On Windows that's

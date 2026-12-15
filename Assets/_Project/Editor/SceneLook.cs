@@ -19,21 +19,24 @@ namespace HunterAwakening.EditorTools
 
         static readonly Color Horizon = new Color(0.72f, 0.80f, 0.88f);
 
-        public static void Apply(Material ground, Material arenaFloor, Material wall, GameObject groundPlane)
+        public static void Apply(Material ground, Material arenaFloor, Material wall, GameObject groundPlane, bool scenery = true, bool lighting = true)
         {
             if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets/_Project/Art", "Environment");
-            var sun = Sun();
-            Sky(sun);
-            Atmosphere();
-            PostProcessing();
+            if (lighting)
+            {
+                var sun = Sun();
+                Sky(sun);
+                Atmosphere();
+                PostProcessing();
+            }
             Surfaces(ground, arenaFloor, wall, groundPlane);
-            Scenery();
+            if (scenery) Scenery();
             AssetDatabase.SaveAssets();
         }
 
         // ------------------------------------------------------------------ Light, sky, fog
 
-        static Light Sun()
+        internal static Light Sun()
         {
             Light sun = null;
             foreach (var light in Object.FindObjectsByType<Light>())
@@ -50,7 +53,7 @@ namespace HunterAwakening.EditorTools
             return sun;
         }
 
-        static void Sky(Light sun)
+        internal static void Sky(Light sun)
         {
             string path = $"{Dir}/Sky.mat";
             var sky = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -71,7 +74,19 @@ namespace HunterAwakening.EditorTools
             RenderSettings.sun = sun;
         }
 
-        static void Atmosphere()
+        /// <summary>Sun, sky, fog and post-processing, for an area whose ground the area builder makes itself.</summary>
+        internal static void ApplyLighting(float fogStart = 45f, float fogEnd = 260f)
+        {
+            if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets/_Project/Art", "Environment");
+            var sun = Sun();
+            Sky(sun);
+            Atmosphere();
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
+            PostProcessing();
+        }
+
+        internal static void Atmosphere()
         {
             // Three-colour ambient needs no baking and keeps shadowed sides readable: cool sky, neutral horizon,
             // warm bounce from the grass.
@@ -86,7 +101,7 @@ namespace HunterAwakening.EditorTools
             RenderSettings.fogEndDistance = 260f;
         }
 
-        static void PostProcessing()
+        internal static void PostProcessing()
         {
             string path = $"{Dir}/SandboxLook.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
@@ -141,10 +156,10 @@ namespace HunterAwakening.EditorTools
 
         // ------------------------------------------------------------------ Ground
 
-        static void Surfaces(Material ground, Material arenaFloor, Material wall, GameObject groundPlane)
+        internal static void Surfaces(Material ground, Material arenaFloor, Material wall, GameObject groundPlane)
         {
             // A wider field, so the scenery and fog have room and the world doesn't end at the stations.
-            groundPlane.transform.localScale = new Vector3(40f, 1f, 40f);
+            if (groundPlane != null) groundPlane.transform.localScale = new Vector3(40f, 1f, 40f);
             var grass = Texture("Grass", 1024, GrassPixel);
             ground.SetTexture("_BaseMap", grass);
             ground.SetTextureScale("_BaseMap", new Vector2(66f, 66f)); // a 6 m tile across 400 m
@@ -173,7 +188,7 @@ namespace HunterAwakening.EditorTools
             EditorUtility.SetDirty(wall);
         }
 
-        static Color GrassPixel(float u, float v)
+        internal static Color GrassPixel(float u, float v)
         {
             float patches = Fbm(u, v, 2, 4, 11);
             float blades = Fbm(u, v, 64, 3, 23);
@@ -189,7 +204,7 @@ namespace HunterAwakening.EditorTools
         }
 
         /// <summary>Detail-map multiplier around 0.5 (neutral): lusher and drier regions tens of metres across.</summary>
-        static Color GrassVariationPixel(float u, float v)
+        internal static Color GrassVariationPixel(float u, float v)
         {
             float lush = Fbm(u, v, 3, 3, 71);
             float bright = Fbm(u, v, 5, 2, 83);
@@ -197,7 +212,7 @@ namespace HunterAwakening.EditorTools
             return new Color(b + 0.05f * (1f - lush), b + 0.04f * lush, b - 0.03f * (1f - lush));
         }
 
-        static Color StonePixel(float u, float v)
+        internal static Color StonePixel(float u, float v)
         {
             // Two staggered rows of blocks per tile, with mortar lines and weathering.
             float rowF = v * 2f;
@@ -211,7 +226,7 @@ namespace HunterAwakening.EditorTools
             return Color.Lerp(new Color(0.28f, 0.26f, 0.24f), stone, Mathf.Clamp01(mortar));
         }
 
-        static Color SandPixel(float u, float v)
+        internal static Color SandPixel(float u, float v)
         {
             float grain = Fbm(u, v, 96, 2, 51);
             float drifts = Fbm(u, v, 4, 3, 63);
@@ -258,7 +273,7 @@ namespace HunterAwakening.EditorTools
             return sum / norm;
         }
 
-        static float ValueNoise(float x, float y, int period, int seed)
+        internal static float ValueNoise(float x, float y, int period, int seed)
         {
             int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
             float fx = x - x0, fy = y - y0;
@@ -278,11 +293,11 @@ namespace HunterAwakening.EditorTools
             return (h ^ (h >> 16)) / (float)uint.MaxValue;
         }
 
-        static float Smooth(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
+        internal static float Smooth(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
 
         // ------------------------------------------------------------------ Scenery
 
-        static void Scenery()
+        internal static void Scenery()
         {
             var root = new GameObject("Scenery");
             var rng = new System.Random(1999);
@@ -331,7 +346,7 @@ namespace HunterAwakening.EditorTools
             }
         }
 
-        static void Pine(Transform parent, Vector3 pos, float size, Material trunk, Material needles, Mesh cone, float yaw)
+        internal static void Pine(Transform parent, Vector3 pos, float size, Material trunk, Material needles, Mesh cone, float yaw)
         {
             var tree = new GameObject("Pine");
             tree.transform.SetParent(parent, false);
@@ -348,7 +363,7 @@ namespace HunterAwakening.EditorTools
             }
         }
 
-        static void RoundTree(Transform parent, Vector3 pos, float size, Material trunk, Material leaves, System.Random rng)
+        internal static void RoundTree(Transform parent, Vector3 pos, float size, Material trunk, Material leaves, System.Random rng)
         {
             var tree = new GameObject("Tree");
             tree.transform.SetParent(parent, false);
@@ -366,7 +381,7 @@ namespace HunterAwakening.EditorTools
             }
         }
 
-        static GameObject Part(Transform parent, string name, Mesh mesh, Material material, Vector3 position, Vector3 scale, Quaternion rotation, bool shadows = true)
+        internal static GameObject Part(Transform parent, string name, Mesh mesh, Material material, Vector3 position, Vector3 scale, Quaternion rotation, bool shadows = true)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, true);
@@ -380,7 +395,7 @@ namespace HunterAwakening.EditorTools
             return go;
         }
 
-        static Material Mat(string name, Color color, float smoothness)
+        internal static Material Mat(string name, Color color, float smoothness)
         {
             string path = $"{Dir}/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -397,7 +412,7 @@ namespace HunterAwakening.EditorTools
         }
 
         /// <summary>A unit cone (base radius 0.5 at y=-0.5, tip at y=+0.5), flat-shaded for a low-poly look.</summary>
-        static Mesh ConeMesh()
+        internal static Mesh ConeMesh()
         {
             string path = $"{Dir}/Cone.asset";
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -428,7 +443,7 @@ namespace HunterAwakening.EditorTools
         }
 
         /// <summary>Flips any triangle facing inward (Unity's front faces wind clockwise seen from outside).</summary>
-        static void OutwardWinding(Vector3[] verts, int[] tris, Vector3 center)
+        internal static void OutwardWinding(Vector3[] verts, int[] tris, Vector3 center)
         {
             for (int i = 0; i < tris.Length; i += 3)
             {
@@ -438,7 +453,7 @@ namespace HunterAwakening.EditorTools
             }
         }
 
-        static Mesh BuiltinMesh(PrimitiveType type)
+        internal static Mesh BuiltinMesh(PrimitiveType type)
         {
             var temp = GameObject.CreatePrimitive(type);
             var mesh = temp.GetComponent<MeshFilter>().sharedMesh;

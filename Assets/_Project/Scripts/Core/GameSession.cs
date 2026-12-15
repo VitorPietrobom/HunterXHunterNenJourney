@@ -97,12 +97,54 @@ namespace HunterAwakening
             if (GetComponent<QuestTracker>() == null) gameObject.AddComponent<QuestTracker>();
             if (GetComponent<HunterExam>() == null) gameObject.AddComponent<HunterExam>();
             Progression.Notice += text => PushNotice(text, 5f);
+            RedirectToSavedArea();
+        }
+
+        /// <summary>Loading a save (or a slot) that belongs to another area loads that area's scene instead.</summary>
+        void RedirectToSavedArea()
+        {
+            var s = Progression.State;
+            if (string.IsNullOrEmpty(s.area))
+            {
+                s.area = Areas.Hometown;
+                s.hasPosition = false; // a position from the old single map means nothing on the island
+            }
+            string here = Areas.Current;
+            if (here == null || here == Areas.Exam && Areas.PendingExam) return;
+            if (here != s.area && Areas.SceneAvailable(s.area))
+            {
+                leavingScene = true;
+                SceneManager.LoadScene(Areas.SceneFor(s.area));
+            }
         }
 
         void Start()
         {
+            if (leavingScene || player == null) return;
             var s = Progression.State;
-            if (player != null && s.hasPosition) player.Motor.Teleport(s.position, s.yaw);
+            string spawnId = Areas.TakePendingSpawn();
+            if (spawnId == null && s.hasPosition && Areas.Current == s.area)
+            {
+                player.Motor.Teleport(s.position, s.yaw);
+                return;
+            }
+            var spawn = AreaSpawn.Find(spawnId ?? AreaSpawn.Start);
+            if (spawn != null) player.Motor.Teleport(spawn.transform.position + Vector3.up * 1.05f, spawn.transform.eulerAngles.y);
+        }
+
+        /// <summary>Saves and loads another area (see <see cref="Areas.Travel"/>). The exam site isn't saved as your area.</summary>
+        public void TravelTo(string area)
+        {
+            if (area != Areas.Exam)
+            {
+                Progression.State.area = area;
+                Progression.State.hasPosition = false;
+            }
+            if (SaveService.Started(Progression.State)) Save();
+            leavingScene = true;
+            SetPaused(false);
+            DashboardOpen = false;
+            SceneManager.LoadScene(Areas.SceneFor(area));
         }
 
         void OnDestroy()
@@ -154,9 +196,9 @@ namespace HunterAwakening
         public bool Save()
         {
             if (leavingScene || Progression == null) return false;
-            if (HunterExam.Instance != null && HunterExam.Instance.Running)
-                Progression.CapturePosition(HunterExam.Instance.HomePosition, HunterExam.Instance.HomeYaw); // the exam isn't saved midway
-            else if (player != null) Progression.CapturePosition(player.transform.position, player.transform.eulerAngles.y);
+            // Positions are only saved in the area the save belongs to (the exam site never is: leaving mid-exam = home).
+            if (player != null && Areas.Current != null && Areas.Current == Areas.Of(Progression.State))
+                Progression.CapturePosition(player.transform.position, player.transform.eulerAngles.y);
             try
             {
                 Saves.Save(Progression.State);

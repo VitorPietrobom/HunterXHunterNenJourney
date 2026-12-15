@@ -11,7 +11,7 @@ This file tracks what exists, what is missing, and what to do next.
 
 **Direction now:** the open-world career below. Phases 1 (quests, the "nobody" start, discovering Nen, Nen at the first divination, the ants as a rumour) and 2 (the Hunter Exam) are done; **next is Phase 3, items and money.** Everything else in this file is the systems those phases build on.
 
-The first playable vertical slice exists: the `TrainingSandbox` scene (built by **Hunter Awakening → Build Prototype Scene**), three physical drills, aura awakening, Ten/Ren, an aura control drill, a fixed-stat sparring rival, fatigue, save/load and a progression dashboard. Killua is the animated player model (12 Mixamo clips).
+The first playable vertical slice exists: the area scenes (built by **Hunter Awakening → Build All Areas**; the old single-map `TrainingSandbox` is retired), three physical drills, aura awakening, Ten/Ren, an aura control drill, a fixed-stat sparring rival, fatigue, save/load and a progression dashboard. Killua is the animated player model (12 Mixamo clips).
 
 ### GDD §13 — MVP definition of done
 
@@ -70,9 +70,10 @@ The first playable vertical slice exists: the `TrainingSandbox` scene (built by 
    - **Shop:** items, gear, travel tickets.
    - **Bounties and hunts:** targets at locations, with rewards.
    - **Information:** reveals places, rumours and dangerous creatures.
-5. ◻️ **Areas and travel**
-   - The hometown (gyms), the exam site, a city, the woods and castle, each its own area.
-   - Travel by boat, plane or airship, paid in Jenny.
+5. 🔥 **Areas and travel** (started early, at your request)
+   - ✅ Three area scenes, built by **Hunter Awakening → Build All Areas**: **Whale Cove** (the hometown island: fishing village, harbour, training yard, forest, mountain), **the Woods** (the ant camps and castle), **the Hunter Exam site** (plaza → tunnel → swamp → tower).
+   - ✅ The save remembers your area; the **ferry** at each pier travels between them (500 J to the Woods, home is free). The exam site is reached only through the exam.
+   - Next: hero props modelled in Blender (boats, houses, the tower), a city, more destinations and travel by airship.
    - Arcs triggered by rumours in each area.
 6. ◻️ **Custom enemies and bosses**
    - Enemies placed at locations, defined as data, or even **scripted in Lua like a Hatsu**, and offered as bounties on the portal.

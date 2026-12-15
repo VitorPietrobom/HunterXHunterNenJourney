@@ -18,7 +18,7 @@ namespace HunterAwakening.EditorTools
         const string SceneDir = Root + "/Scenes";
         public const string ScenePath = SceneDir + "/TrainingSandbox.unity";
 
-        [MenuItem("Hunter Awakening/Build Prototype Scene", priority = 0)]
+        [MenuItem("Hunter Awakening/Build All Areas", priority = 0)]
         public static void BuildFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -37,7 +37,26 @@ namespace HunterAwakening.EditorTools
                 saves.Delete();
         }
 
+        /// <summary>Builds every area scene (hometown, the Woods, the exam site) and sets the build order.</summary>
         public static void Build()
+        {
+            var data = CreateData();
+            BuildHometown(data);
+            BuildWoods(data);
+            BuildExamSite(data);
+            SetAreaBuildOrder();
+            EditorSceneManager.OpenScene(ScenePathFor(Areas.Hometown));
+            Debug.Log("[Hunter Awakening] Built all areas. Open Hometown and press Play.");
+        }
+
+        /// <summary>The data assets every area shares: progression config and the exercise definitions.</summary>
+        class Data
+        {
+            public ProgressionConfig config;
+            public ExerciseDefinition lift, sprint, precision, ten, ren, gyoStones, sparring, gyo;
+        }
+
+        static Data CreateData()
         {
             EnsureFolder(Root);
             EnsureFolder(DataDir);
@@ -101,13 +120,22 @@ namespace HunterAwakening.EditorTools
                 qualityHint: "you read the attacks but still got hit — act on what Gyo shows you (dodge or parry on the countdown).",
                 lowHint: "this opponent's wind-ups are slow for your eyes now. Face a faster opponent.",
                 metric: "", lowerIsBetter: false);
+            return new Data
+            {
+                config = config, lift = liftDef, sprint = sprintDef, precision = precisionDef, ten = tenDef, ren = renDef,
+                gyoStones = gyoStonesDef, sparring = sparringDef, gyo = gyoDef,
+            };
+        }
 
-            var m = new Materials();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        public static string ScenePathFor(string area) => $"{SceneDir}/{Areas.SceneFor(area)}.unity";
 
-            var ground = Prim(PrimitiveType.Plane, "Ground", null, Vector3.zero, new Vector3(10f, 1f, 10f), m.Ground);
-            ground.isStatic = true;
-            SceneLook.Apply(m.Ground, m.ArenaFloor, m.Wall, ground);
+        /// <summary>
+        /// A new, empty area scene with what every area needs: the player (model, components), the follow camera and
+        /// the game systems. The caller adds the ground, the lighting and the area's contents.
+        /// </summary>
+        static PlayerContext NewAreaScene(Data d, Materials m)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             // Player
             var player = Prim(PrimitiveType.Capsule, "Player", null, new Vector3(0f, 1f, 0f), Vector3.one, m.Player);
@@ -160,31 +188,62 @@ namespace HunterAwakening.EditorTools
             // Systems
             var systems = new GameObject("GameSession");
             var session = systems.AddComponent<GameSession>();
-            SetRef(session, "config", config);
+            SetRef(session, "config", d.config);
             SetRef(session, "player", context);
             var effects = systems.AddComponent<ImpactEffects>();
             SetRef(effects, "particleMaterial", ParticleMaterial());
             var hud = systems.AddComponent<PrototypeHUD>();
             SetRef(hud, "player", context);
             SetRef(hud, "worldCamera", camera);
+            return context;
+        }
 
+        /// <summary>
+        /// The training yard: home (rest bench, guide board, Kite) and every training station, laid out around the
+        /// origin as in the old single map, then moved as one group to <paramref name="at"/> on the area's ground.
+        /// Returns the respawn point (beside the bench).
+        /// </summary>
+        static Transform BuildTrainingYard(Data d, Materials m, PlayerContext player, Vector3 at, float yaw)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var before = new HashSet<GameObject>(scene.GetRootGameObjects());
             BuildRestBench(m);
             BuildGuideBoard(m);
             BuildMentor();
-            BuildLiftRack(m, liftDef);
-            BuildSprintCourse(m, sprintDef);
-            BuildPrecisionPads(m, precisionDef);
-            BuildAuraArea(m, tenDef, renDef);
-            BuildGyoStones(m, gyoStonesDef);
-            BuildArena(m, context, sparringDef, gyoDef);
+            BuildLiftRack(m, d.lift);
+            BuildSprintCourse(m, d.sprint);
+            BuildPrecisionPads(m, d.precision);
+            BuildAuraArea(m, d.ten, d.ren);
+            BuildGyoStones(m, d.gyoStones);
+            BuildArena(m, player, d.sparring, d.gyo);
             // Where a beaten player wakes up: beside the rest bench.
             var respawn = Empty("RespawnPoint", null, new Vector3(0f, 1f, 4.5f), 180f);
-            BuildWorld(m, sparringDef, gyoDef, respawn.transform);
+            var start = Empty("Spawn (start)", null, new Vector3(0f, 0f, 0f), 0f);
+            start.AddComponent<AreaSpawn>().SetId(AreaSpawn.Start);
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AddToBuildSettings(ScenePath);
+            var yard = new GameObject("Training Yard");
+            foreach (var go in scene.GetRootGameObjects())
+                if (!before.Contains(go) && go != yard) go.transform.SetParent(yard.transform, true);
+            yard.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            return respawn.transform;
+        }
+
+        static void SaveAreaScene(string area)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            string path = ScenePathFor(area);
+            EditorSceneManager.SaveScene(scene, path);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Hunter Awakening] Built {ScenePath}. Press Play to start.");
+            Debug.Log($"[Hunter Awakening] Built {path}.");
+        }
+
+        /// <summary>The hometown first (the game starts there); the old single-map scene leaves the build.</summary>
+        static void SetAreaBuildOrder()
+        {
+            var scenes = new List<EditorBuildSettingsScene>();
+            foreach (var area in new[] { Areas.Hometown, Areas.Woods, Areas.Exam })
+                scenes.Add(new EditorBuildSettingsScene(ScenePathFor(area), true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         // ------------------------------------------------------------------ Areas
@@ -488,8 +547,27 @@ namespace HunterAwakening.EditorTools
             Prim(PrimitiveType.Cube, "Wall W1", root.transform, new Vector3(-9f, 0.6f, 5.5f), new Vector3(0.5f, 1.2f, 7f), m.Wall);
             Prim(PrimitiveType.Cube, "Wall W2", root.transform, new Vector3(-9f, 0.6f, -5.5f), new Vector3(0.5f, 1.2f, 7f), m.Wall);
 
-            var enemy = Prim(PrimitiveType.Capsule, "Sparring Rival", root.transform, new Vector3(3f, 1f, 0f), Vector3.one, m.Enemy);
-            enemy.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            var controller = BuildRivalFighter("Sparring Rival", root.transform, new Vector3(3f, 1f, 0f), -90f, m);
+
+            var post = Prim(PrimitiveType.Cube, "Arena Post", root.transform, new Vector3(-11f, 1f, 2.5f), new Vector3(0.3f, 2f, 0.3f), m.Accent);
+            StationProps.Signpost(post, m.Accent);
+            StationProps.Arena(root.transform, 9f, m.Wall);
+            var entry = Empty("EntryPoint", root.transform, new Vector3(-11f, 1f, 0f), 90f, local: true);
+            var arena = post.AddComponent<ArenaController>();
+            SetString(arena, "displayName", "Sparring Arena");
+            SetFloat(arena, "interactRadius", 3f);
+            SetRef(arena, "enemy", controller);
+            SetRef(arena, "arenaCenter", root.transform);
+            SetRef(arena, "entryPoint", entry.transform);
+            SetRef(arena, "sparringExercise", sparringDef);
+            SetRef(arena, "gyoReadingExercise", gyoDef);
+        }
+
+        /// <summary>An animated fighter (the rival's model, colours and per-tier looks) wired as an opponent.</summary>
+        static EnemyController BuildRivalFighter(string name, Transform parent, Vector3 localPosition, float yaw, Materials m)
+        {
+            var enemy = Prim(PrimitiveType.Capsule, name, parent, localPosition, Vector3.one, m.Enemy);
+            enemy.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             Object.DestroyImmediate(enemy.GetComponent<CapsuleCollider>());
             var ecc = enemy.AddComponent<CharacterController>();
             ecc.height = 2f;
@@ -528,18 +606,7 @@ namespace HunterAwakening.EditorTools
                 SetRef(controller, "guardVisual", guard);
             }
 
-            var post = Prim(PrimitiveType.Cube, "Arena Post", root.transform, new Vector3(-11f, 1f, 2.5f), new Vector3(0.3f, 2f, 0.3f), m.Accent);
-            StationProps.Signpost(post, m.Accent);
-            StationProps.Arena(root.transform, 9f, m.Wall);
-            var entry = Empty("EntryPoint", root.transform, new Vector3(-11f, 1f, 0f), 90f, local: true);
-            var arena = post.AddComponent<ArenaController>();
-            SetString(arena, "displayName", "Sparring Arena");
-            SetFloat(arena, "interactRadius", 3f);
-            SetRef(arena, "enemy", controller);
-            SetRef(arena, "arenaCenter", root.transform);
-            SetRef(arena, "entryPoint", entry.transform);
-            SetRef(arena, "sparringExercise", sparringDef);
-            SetRef(arena, "gyoReadingExercise", gyoDef);
+            return controller;
         }
 
         // ------------------------------------------------------------------ Player model

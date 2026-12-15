@@ -5,15 +5,12 @@ namespace HunterAwakening.Tests
     public class HunterExamTests
     {
         [Test]
-        public void Marathon_IsBeatableAtTheEntryBar_ButNotByWalking()
+        public void Marathon_IsBeatableAtTheEntryBar_ButNotAtAFreshPace()
         {
-            float limit = HunterExam.MarathonLimit();
-            float barSpeed = StatEffects.RunSpeed(Quests.ExamSpeed);
-            float baseSpeed = StatEffects.RunSpeed(PlayerState.Baseline);
-            // Route length implied by the limit: running at the bar's speed must make it, a fresh nobody's pace must not.
-            float route = (limit - 8f) * barSpeed * 0.9f;
-            Assert.Less(route / barSpeed, limit, "a candidate at the bar should finish in time");
-            Assert.Greater(route / baseSpeed, limit, "an untrained runner should not");
+            const float route = 300f; // about the length of the exam site's tunnel course
+            float limit = HunterExam.MarathonLimit(route);
+            Assert.Less(route / StatEffects.RunSpeed(Quests.ExamSpeed), limit, "a candidate at the bar should finish in time");
+            Assert.Greater(route / StatEffects.RunSpeed(PlayerState.Baseline), limit, "an untrained runner should not");
         }
 
         [Test]
