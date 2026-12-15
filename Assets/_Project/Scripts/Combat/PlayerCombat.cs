@@ -427,7 +427,7 @@ namespace HunterAwakening
             float nen = aura.OutgoingMultiplier;
             bool ambush = aura.ZetsuActive;
             double maxOutput = P.GetAttribute(AttributeId.MaxOutput);
-            float damage = current.baseDamage * strength * technique * execution * nen * Mathf.Lerp(0.8f, 1f, P.Fatigue.Readiness)
+            float damage = current.baseDamage * Gear.DamageMultiplier(P) * strength * technique * execution * nen * Mathf.Lerp(0.8f, 1f, P.Fatigue.Readiness)
                            * (ambush ? (P.HasBreakthrough(Breakthroughs.ShadowStrike) ? 2f : StatEffects.ZetsuAmbushDamageMultiplier) : 1f)
                            * (currentIsKo ? StatEffects.KoDamageMultiplier(maxOutput) : 1f)
                            * (currentIsRock ? StatEffects.JajankenDamageMultiplier(rockCharge, maxOutput, P.GetMastery(TechniqueId.Jajanken))
@@ -595,6 +595,7 @@ namespace HunterAwakening
             if (tenWasActive) P.ApplyMastery(TechniqueId.Ten, 0.5f);
             if (kenWasActive) P.ApplyMastery(TechniqueId.Ken, 0.5f);
             damage *= 1f - StatEffects.DamageReduction(P.GetAttribute(AttributeId.Durability));
+            damage *= Gear.DamageTakenMultiplier(P);
 
             // Ren protected this hit; the impact may still knock it loose for the next ones.
             if (renWasActive)
@@ -624,7 +625,7 @@ namespace HunterAwakening
         {
             double maxOutput = P.GetAttribute(AttributeId.MaxOutput);
             float strength = StatEffects.NenStrikeStrengthFactor(P.GetAttribute(AttributeId.Strength)) * P.StrainPenalty(BodyArea.Upper);
-            float damage = current.baseDamage * strength * aura.OutgoingMultiplier * Mathf.Lerp(0.8f, 1f, P.Fatigue.Readiness)
+            float damage = current.baseDamage * Gear.DamageMultiplier(P) * strength * aura.OutgoingMultiplier * Mathf.Lerp(0.8f, 1f, P.Fatigue.Readiness)
                            * StatEffects.JajankenDamageMultiplier(rockCharge, maxOutput, P.GetMastery(TechniqueId.Jajanken))
                            * StatEffects.JajankenPaperFactor * StatEffects.HunterLevelDamageFactor(P.HunterLevel) * EnhancerFactor;
             var hit = new HitInfo

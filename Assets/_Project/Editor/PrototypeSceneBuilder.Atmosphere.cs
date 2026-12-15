@@ -309,7 +309,12 @@ namespace HunterAwakening.EditorTools
                     var person = Person(models[n % models.Length], $"Villager {n + 1}", root.transform, at, yaw, n + 2, false);
                     // People chatting mostly stay put; someone on their own strolls about the plaza.
                     if (person != null)
+                    {
                         person.AddComponent<Wanderer>().Configure(size == 1 ? 14f : 9f, 1.3f, new Vector2(4f, 12f), size == 1 ? 0.15f : 0.7f);
+                        // The first of them is Hana the baker; the rest are just townsfolk.
+                        if (n == 0) Talker(person, Villager.Role.Baker, "Hana the Baker", n);
+                        else Talker(person, Villager.Role.Generic, "Villager", n);
+                    }
                     n++;
                 }
             }
@@ -317,11 +322,48 @@ namespace HunterAwakening.EditorTools
             foreach (var offset in new[] { new Vector3(14f, 0f, -10f), new Vector3(-3f, 0f, 14f), new Vector3(-16f, 0f, -12f) })
             {
                 var person = Person(models[n % models.Length], $"Villager {n + 1}", root.transform, VillageCenter + offset, offset.x * 10f, n + 2, false);
-                if (person != null) person.AddComponent<Wanderer>().Configure(16f, 1.4f, new Vector2(2f, 7f), 0f);
+                if (person != null)
+                {
+                    person.AddComponent<Wanderer>().Configure(16f, 1.4f, new Vector2(2f, 7f), 0f);
+                    Talker(person, Villager.Role.Generic, "Villager", n);
+                }
                 n++;
             }
+
+            // Tomo: a small kid who never stops running about the plaza.
+            var tomo = Person("SM_CandidateSlim", "Tomo", root.transform, VillageCenter + new Vector3(5f, 0f, -6f), 200f, 11, false);
+            if (tomo != null)
+            {
+                tomo.transform.localScale = Vector3.one * 0.68f;
+                tomo.AddComponent<Wanderer>().Configure(13f, 2.4f, new Vector2(0.5f, 3f), 0f);
+                Talker(tomo, Villager.Role.Kid, "Tomo", 40);
+            }
+            // Gus, hands on hips by the harbour crates.
+            var gus = Person("SM_CandidateBig", "Gus", root.transform, VillageCenter + new Vector3(6f, 0f, -21f), 10f, 9, false);
+            if (gus != null)
+            {
+                gus.transform.localScale = Vector3.one * 1.08f;
+                Talker(gus, Villager.Role.Dockworker, "Gus the Dockworker", 41);
+            }
+            // The elder, pottering about by the well.
+            var elder = Person("SM_CandidateSlim", "Elder", root.transform, VillageCenter + new Vector3(-3.5f, 0f, 3f), 140f, 4, false);
+            if (elder != null)
+            {
+                elder.transform.localScale = Vector3.one * 0.93f;
+                elder.AddComponent<Wanderer>().Configure(4f, 0.6f, new Vector2(6f, 14f), 0.4f);
+                Talker(elder, Villager.Role.Elder, "Elder Sato", 42);
+            }
             var pierEnd = PierStart + new Vector3(-1.1f, 1.22f, -PierLength + 6f);
-            Person("SM_CandidateBig", "Fisherman", root.transform, pierEnd, -90f, 7, false);
+            var fisher = Person("SM_CandidateBig", "Fisherman", root.transform, pierEnd, -90f, 7, false);
+            if (fisher != null) Talker(fisher, Villager.Role.Fisherman, "Kenji the Fisherman", 43);
+            // The ferry captain, waiting by the ferry post where new arrivals step off.
+            var captain = Person("SM_Candidate", "Ferry Captain", root.transform, PierStart + new Vector3(1.5f, 1.22f, -PierLength + 3f), -90f, 3, false);
+            if (captain != null) Talker(captain, Villager.Role.Captain, "Ferry Captain", 44);
+        }
+
+        static void Talker(GameObject person, Villager.Role role, string name, int seed)
+        {
+            person.AddComponent<Villager>().Configure(role, name, seed);
         }
 
         /// <summary>A boat that rides the waves: it has to move, so it can't be static.</summary>

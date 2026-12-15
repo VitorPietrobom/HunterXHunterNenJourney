@@ -12,6 +12,18 @@ namespace HunterAwakening
         [SerializeField] float turnSpeed = 14f;
         [SerializeField] float jumpStaminaCost = 6f;
 
+        [Header("Feel")]
+        [Tooltip("How fast you reach running speed, and how fast you stop (m/s²).")]
+        [SerializeField] float groundAccel = 48f, groundDecel = 60f, airAccel = 10f;
+        [Tooltip("How fast the direction of travel swings round (radians/s) on the ground and in the air.")]
+        [SerializeField] float groundTurnRate = 13f, airTurnRate = 3.5f;
+        [Tooltip("A jump still works this long after running off an edge.")]
+        [SerializeField] float coyoteTime = 0.12f;
+        [Tooltip("A jump pressed this long before landing happens on landing.")]
+        [SerializeField] float jumpBuffer = 0.14f;
+        [Tooltip("Stay on the ground over bumps and down slopes instead of hopping off them.")]
+        [SerializeField] float groundSnap = 0.45f;
+
         [Header("Dodge")]
         [SerializeField] float dodgeDuration = 0.32f;
         [SerializeField] float dodgeSpeedMultiplier = 2.4f;
@@ -30,6 +42,9 @@ namespace HunterAwakening
         float dodgeTimer;
         float dodgeCooldownTimer;
         Vector3 dodgeDirection;
+        Vector3 planarVelocity;
+        float lastGroundedTime = -1f, jumpPressedTime = -1f, airTime, fallSpeed;
+        bool wasGrounded = true;
 
         public bool Locked { get; private set; }
         public bool IsSprinting { get; private set; }
@@ -56,6 +71,11 @@ namespace HunterAwakening
 
         public event Action Dodged;
         public event Action Jumped;
+        /// <summary>Touched down after a real fall; the argument is the downward speed at impact (m/s).</summary>
+        public event Action<float> Landed;
+
+        /// <summary>Current ground-plane velocity (m/s).</summary>
+        public Vector3 PlanarVelocity => planarVelocity;
 
         float IFrameEnd
         {
@@ -99,7 +119,7 @@ namespace HunterAwakening
 
             double speedStat = p.GetAttribute(AttributeId.Speed);
             double endurance = p.GetAttribute(AttributeId.Endurance);
-            float performance = p.Fatigue.PerformanceMultiplier * (aura != null ? aura.SpeedMultiplier : 1f) * (hatsu != null ? hatsu.SpeedMultiplier : 1f) * p.StrainPenalty(BodyArea.Lower);
+            float performance = Gear.SpeedMultiplier(p) * p.Fatigue.PerformanceMultiplier * (aura != null ? aura.SpeedMultiplier : 1f) * (hatsu != null ? hatsu.SpeedMultiplier : 1f) * p.StrainPenalty(BodyArea.Lower);
 
             bool wantsSprint = input.SprintHeld && IsMoving && !blocked && !vitals.IsExhausted
                                && (combat == null || (!combat.IsBlocking && !combat.IsAttacking));
@@ -112,7 +132,25 @@ namespace HunterAwakening
             }
 
             float speed = (IsSprinting ? StatEffects.SprintSpeed(speedStat) : StatEffects.RunSpeed(speedStat)) * performance * MoveMultiplier;
-            Vector3 horizontal = direction * speed;
+            Vector3 wanted = direction * speed;
+            bool grounded = controller.isGrounded;
+            if (grounded) lastGroundedTime = Time.time;
+
+            // Speed builds and bleeds off instead of snapping; the heading swings round quickly, and a hard reversal
+            // on the ground skids (loses most of the speed) rather than pivoting on the spot.
+            float current = planarVelocity.magnitude;
+            float targetSpeed = wanted.magnitude;
+            Vector3 heading = current > 0.05f ? planarVelocity / current : (targetSpeed > 0.01f ? wanted / targetSpeed : transform.forward);
+            if (targetSpeed > 0.01f)
+            {
+                Vector3 want = wanted / targetSpeed;
+                if (grounded && current > 2f && Vector3.Dot(heading, want) < -0.6f) current *= 0.35f;
+                heading = Vector3.RotateTowards(heading, want, (grounded ? groundTurnRate : airTurnRate) * dt, 0f);
+            }
+            float rate = grounded ? (targetSpeed > current ? groundAccel : groundDecel) : airAccel;
+            current = Mathf.MoveTowards(current, targetSpeed, rate * dt);
+            planarVelocity = heading * current;
+            Vector3 horizontal = planarVelocity;
 
             dodgeCooldownTimer -= dt;
             if (!blocked && input.DodgePressed && !IsDodging && dodgeCooldownTimer <= 0f && controller.isGrounded
@@ -133,18 +171,43 @@ namespace HunterAwakening
                 dodgeTimer -= dt;
                 if (dodgeTimer <= 0f) dodgeCooldownTimer = dodgeCooldown;
                 horizontal = dodgeDirection * StatEffects.RunSpeed(speedStat) * dodgeSpeedMultiplier * performance;
+                // Come out of the roll still moving (at running pace at most), not from a standstill.
+                planarVelocity = dodgeDirection * Mathf.Min(horizontal.magnitude, StatEffects.RunSpeed(speedStat) * performance);
             }
 
-            if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
-            if (!blocked && input.JumpPressed && controller.isGrounded && !IsDodging && (combat == null || !combat.IsChargingRock)
+            if (grounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            if (!blocked && input.JumpPressed) jumpPressedTime = Time.time;
+            bool jumped = false;
+            bool canLeave = grounded || (Time.time - lastGroundedTime <= coyoteTime && verticalVelocity <= 0f);
+            if (!blocked && Time.time - jumpPressedTime <= jumpBuffer && canLeave && !IsDodging && (combat == null || !combat.IsChargingRock)
                 && vitals.TrySpend(jumpStaminaCost))
             {
                 verticalVelocity = Mathf.Sqrt(2f * StatEffects.JumpHeight(p.GetAttribute(AttributeId.Mobility)) * -gravity);
+                jumpPressedTime = lastGroundedTime = -1f;
+                jumped = true;
                 Jumped?.Invoke();
             }
             verticalVelocity += gravity * dt;
 
             controller.Move((horizontal + Vector3.up * verticalVelocity) * dt);
+
+            // Running over a crest or down a slope: hold the ground instead of sailing off it for a moment.
+            if (wasGrounded && !controller.isGrounded && !jumped && verticalVelocity <= 0f
+                && Physics.Raycast(FeetPosition + Vector3.up * 0.1f, Vector3.down, out var below, groundSnap + 0.1f, ~0, QueryTriggerInteraction.Ignore))
+                controller.Move(Vector3.down * (below.distance - 0.1f + 0.02f));
+
+            bool nowGrounded = controller.isGrounded;
+            if (!nowGrounded)
+            {
+                airTime += dt;
+                fallSpeed = Mathf.Max(0f, -verticalVelocity);
+            }
+            else
+            {
+                if (!wasGrounded && airTime > 0.2f) Landed?.Invoke(fallSpeed);
+                airTime = 0f;
+            }
+            wasGrounded = nowGrounded;
 
             var lockTarget = combat != null ? combat.LockTarget : null;
             if (lockTarget != null && !IsDodging && !combat.IsAttacking)
@@ -186,6 +249,9 @@ namespace HunterAwakening
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             controller.enabled = true;
             verticalVelocity = 0f;
+            planarVelocity = Vector3.zero;
+            airTime = 0f;
+            wasGrounded = true;
         }
     }
 }

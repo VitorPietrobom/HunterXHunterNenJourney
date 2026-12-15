@@ -14,6 +14,8 @@ namespace HunterAwakening
         public string DisplayName => displayName;
         public float InteractRadius => interactRadius;
         public virtual Vector3 Position => transform.position;
+        /// <summary>How close you must be to see its floating name (passers-by in the street don't all wear one).</summary>
+        public virtual float LabelRange => float.MaxValue;
 
         /// <summary>While busy, the interactor keeps routing input here regardless of distance.</summary>
         public virtual bool IsBusy => false;

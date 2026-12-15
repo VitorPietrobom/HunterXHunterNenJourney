@@ -42,6 +42,13 @@ namespace HunterAwakening
             state.accumulated = ProgressionMath.NextFatigue(state.accumulated, amount * config.accumulatedFraction * 0.25f, 0f);
         }
 
+        /// <summary>Food and tonics: takes fatigue off directly (never below zero).</summary>
+        public void Ease(float immediate, float accumulated)
+        {
+            state.immediate = UnityEngine.Mathf.Max(0f, state.immediate - immediate);
+            state.accumulated = UnityEngine.Mathf.Max(0f, state.accumulated - accumulated);
+        }
+
         /// <summary>Recovery happens only during active play (called from Update), never while the game is closed.</summary>
         public void Recover(float dt, bool resting)
         {

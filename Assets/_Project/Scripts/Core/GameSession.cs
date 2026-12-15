@@ -50,7 +50,7 @@ namespace HunterAwakening
         /// <summary>True while any full-screen UI owns the mouse and keyboard.</summary>
         /// <summary>The launch title screen is up (see TitleScreen).</summary>
         public bool TitleOpen { get; set; }
-        public bool InputBlocked => DashboardOpen || Paused || TitleOpen || DialogueBox.IsOpen || EndingOpen || CheatsOpen || NenInterviewOpen;
+        public bool InputBlocked => DashboardOpen || Paused || TitleOpen || DialogueBox.IsOpen || EndingOpen || CheatsOpen || NenInterviewOpen || Shop.Current != null;
         /// <summary>Kite's Nen interview at the Water Divination glass (a created Hunter's first divination).</summary>
         public bool NenInterviewOpen { get; set; }
         /// <summary>The , + . cheat menu is open (see CheatMenu).</summary>

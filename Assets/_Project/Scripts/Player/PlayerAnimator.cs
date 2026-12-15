@@ -105,7 +105,17 @@ namespace HunterAwakening
             if (procedural == null) procedural = animator.gameObject.AddComponent<ProceduralMotion>();
             procedural.enabled = true;
             procedural.Bind(player != null ? player : GetComponent<PlayerContext>(), this);
+            if (calm != null) calm.enabled = false;
+            calm = animator.GetComponent<CalmPose>();
+            if (calm == null) calm = animator.gameObject.AddComponent<CalmPose>();
+            calm.enabled = true;
+            calm.Bind(player != null ? player : GetComponent<PlayerContext>(), this);
         }
+
+        CalmPose calm;
+
+        /// <summary>Standing still in the idle clip (not posing, acting or moving).</summary>
+        public bool IdleState => hasState && state == State.Idle && !airborne;
 
         /// <summary>The body is in plain locomotion (not attacking, dodging, posing…): the procedural layer may act fully.</summary>
         public bool InLocomotion => hasState && (state == State.Locomotion || state == State.Idle || state == State.Run || state == State.Sprint);

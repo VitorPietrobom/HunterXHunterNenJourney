@@ -1,0 +1,204 @@
+using UnityEngine;
+
+namespace HunterAwakening
+{
+    /// <summary>
+    /// Someone in Whale Cove you can talk to. What they say depends on how far you've come (and never mentions Nen
+    /// before you know it). Some of them have an errand: talking starts it, and talking again finishes it (the quest
+    /// side is in Quests: errand, armwrestle, tomo).
+    /// </summary>
+    public class Villager : Interactable
+    {
+        public enum Role { Generic, Fisherman, Captain, Baker, Dockworker, Kid, Elder }
+
+        // Story marks the side quests share with Quests.
+        public const string BreadGiven = "errand_bread", BreadDelivered = "errand_done";
+        public const string GusChallenge = "gus_challenge", GusBeaten = "gus_beaten";
+        public const string TomoMet = "tomo_met", TomoTold = "tomo_told";
+        public const double GusStrength = 12;
+
+        [SerializeField] Role role;
+        [SerializeField] int seed;
+
+        Wanderer wanderer;
+        bool talking;
+
+        public void Configure(Role r, string name, int s)
+        {
+            role = r;
+            displayName = name;
+            seed = s;
+            interactRadius = 2.6f;
+        }
+
+        void Awake() => wanderer = GetComponent<Wanderer>();
+
+        public override Vector3 Position => transform.position + Vector3.up * 0.6f;
+        public override float LabelRange => role == Role.Generic ? 0f : 14f;
+
+        public override string GetPrompt()
+        {
+            var p = Progression;
+            string hint = role switch
+            {
+                Role.Fisherman when p.HasHeardStory(BreadGiven) && !p.HasHeardStory(BreadDelivered) => "  <color=#ffc552>(deliver the bread)</color>",
+                Role.Dockworker when p.HasHeardStory(GusChallenge) && !p.HasHeardStory(GusBeaten) && p.GetAttribute(AttributeId.Strength) >= GusStrength
+                    => "  <color=#ffc552>(arm-wrestle)</color>",
+                Role.Kid when p.HasHeardStory(TomoMet) && !p.HasHeardStory(TomoTold) && p.BestSparringTime("rookie") > 0f
+                    => "  <color=#ffc552>(tell him about the fight)</color>",
+                _ => "",
+            };
+            return $"[E] Talk to {displayName}{hint}";
+        }
+
+        public override void Interact(PlayerContext player)
+        {
+            if (talking) return;
+            talking = true;
+            if (wanderer != null) wanderer.enabled = false;
+            Vector3 to = player.transform.position - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(to, Vector3.up);
+            player.Motor.FaceTowards(transform.position);
+            DialogueBox.Play(displayName, Lines(Progression), () =>
+            {
+                talking = false;
+                if (wanderer != null) wanderer.enabled = true;
+            });
+        }
+
+        string[] Lines(ProgressionService p)
+        {
+            bool licensed = p.HasHeardStory(Quests.Licensed);
+            bool nen = Quests.NenKnown(p);
+            switch (role)
+            {
+                case Role.Fisherman:
+                    if (p.HasHeardStory(BreadGiven) && !p.HasHeardStory(BreadDelivered))
+                    {
+                        p.MarkStory(BreadDelivered);
+                        return new[]
+                        {
+                            "Is that Hana's bread? Still warm, too! You're a lifesaver. I've been out here since before dawn.",
+                            "Here, take this for your trouble. And a tip: the fish bite best when the tide turns. So do opponents. Wait for them to commit.",
+                        };
+                    }
+                    return licensed
+                        ? new[] { "A licensed Hunter, fishing off my pier? Ha! Go on, the whole sea's yours now." }
+                        : new[]
+                        {
+                            "Quiet morning. The whale that gave this cove its name hasn't been seen in years, but I keep looking.",
+                            "Training for the Exam? Then eat well. A Grilled Fish Set at the Harbour Kitchen will set you right after a hard session.",
+                        };
+
+                case Role.Captain:
+                    return licensed
+                        ? new[] { "Back again, Hunter? The ferry runs where you need it. Just say where." }
+                        : new[]
+                        {
+                            "The ferry runs to the woods and wherever the Exam's being held this year. Step up to the post when you're ready.",
+                            "Every year I carry a boatload of hopefuls out. Fewer come back than you'd think. Don't go before you're ready.",
+                        };
+
+                case Role.Baker:
+                    if (!p.HasHeardStory(BreadGiven))
+                    {
+                        p.MarkStory(BreadGiven);
+                        return new[]
+                        {
+                            "Oh, perfect timing! Old Kenji's been fishing at the end of the pier since dawn and he's forgotten his lunch again.",
+                            "Could you run this loaf out to him? You've got young legs. I'll make sure he pays you for it!",
+                        };
+                    }
+                    return p.HasHeardStory(BreadDelivered)
+                        ? new[] { "Kenji says you ran that bread out faster than the gulls could get to it. Thank you, dear." }
+                        : new[] { "The bread's for Kenji, at the very end of the pier. Hurry before it goes cold!" };
+
+                case Role.Dockworker:
+                    if (p.HasHeardStory(GusBeaten))
+                        return new[] { "My arm still aches. You've got a real grip on you. I've been telling everyone at the docks." };
+                    if (!p.HasHeardStory(GusChallenge))
+                    {
+                        p.MarkStory(GusChallenge);
+                        return new[]
+                        {
+                            "You? A Hunter? Hah! I haul nets heavier than you all day. Nobody on this island beats me at arm-wrestling.",
+                            $"Tell you what. Get your Strength up to {GusStrength:0}, come back, and we'll see. Beat me and I'll pay you 600 Jenny.",
+                        };
+                    }
+                    if (p.GetAttribute(AttributeId.Strength) >= GusStrength)
+                    {
+                        p.MarkStory(GusBeaten);
+                        HitFeedback.Impact(0.08f, 0.6f);
+                        ImpactEffects.Hit(transform.position + Vector3.up * 1.1f, true, false);
+                        return new[]
+                        {
+                            "Alright, elbow on the barrel. Ready... GO!",
+                            "Nngh... how are you... this strong...",
+                            "...You won. Fair and square. Here's your money. Don't you dare tell the other dockhands.",
+                        };
+                    }
+                    return new[] { $"Still looking a bit thin there. Strength {p.GetAttribute(AttributeId.Strength):0.0}? Come back at {GusStrength:0}. The Lift Rack in the training grounds will get you there." };
+
+                case Role.Kid:
+                    if (!p.HasHeardStory(TomoMet))
+                    {
+                        p.MarkStory(TomoMet);
+                        return new[]
+                        {
+                            "Are you going to be a Hunter? I'm going to be one too, when I'm bigger! The best one ever!",
+                            "Have you fought at the arena up in the training grounds? Beat someone and come tell me everything!",
+                        };
+                    }
+                    if (!p.HasHeardStory(TomoTold) && p.BestSparringTime("rookie") > 0f)
+                    {
+                        p.MarkStory(TomoTold);
+                        return new[]
+                        {
+                            "You won? REALLY? What did you do? Did you dodge? Did you go POW?",
+                            "...So you watch for when they wind up, slip aside, then hit back. Wow. I'm going to practise that right now!",
+                            "Here, it's all my pocket money. Hunters get paid, right? So it counts!",
+                        };
+                    }
+                    return p.HasHeardStory(TomoTold)
+                        ? new[] { "Watch, watch! Wind-up... dodge... POW! I'm getting good, right?" }
+                        : new[] { "Did you win a fight at the arena yet? Beat the Rookie at least! Then come tell me!" };
+
+                case Role.Elder:
+                    if (nen)
+                        return new[]
+                        {
+                            "So you've seen it too. The power some Hunters carry. My grandfather spoke of a man who could split a boulder with one finger.",
+                            "Strength without restraint is just a storm. Be more than a storm.",
+                        };
+                    if (licensed)
+                        return new[] { "A Hunter from Whale Cove. I've lived long enough to see it twice now. Make us proud, child." };
+                    return new[]
+                    {
+                        "Hunters... Long ago a boy from this island left to become one. He became one of the greatest, they say. Never came home, though.",
+                        "The Exam takes the strong and spits out the rest. Train your body until it never fails you. Then train some more.",
+                    };
+
+                default:
+                    string[] pool = licensed
+                        ? new[]
+                        {
+                            "Is that a Hunter License? Can I touch it? ...Just kidding. Mostly.",
+                            "Everyone's talking about you. Whale Cove's own Hunter!",
+                            "My cousin says Licensed Hunters ride the trains for free. Is that true?",
+                        }
+                        : new[]
+                        {
+                            "Lovely weather for the market. The Outfitter just got new running shoes in.",
+                            "You're the one training up at the old grounds? I hear the thump of that heavy bag all the way down here!",
+                            "The Exam? Bah. My brother tried. He came home with a broken arm and a lot of stories.",
+                            "If you're hungry, the Harbour Kitchen does the best grilled fish on the island.",
+                            "Don't stay out too late. The lamps don't reach far once the sun goes down.",
+                            "Gus at the docks thinks he's the strongest man alive. Someone ought to prove him wrong.",
+                        };
+                    int pick = Mathf.Abs(seed + (int)(Time.time / 30f)) % pool.Length;
+                    return new[] { pool[pick] };
+            }
+        }
+    }
+}

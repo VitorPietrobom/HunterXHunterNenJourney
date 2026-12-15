@@ -19,7 +19,7 @@ namespace HunterAwakening
         ParticleSystem sparks;
         AudioSource[] sources;
         int nextSource;
-        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell;
+        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land;
 
         static readonly Color HitColor = new Color(1f, 0.9f, 0.6f);
         static readonly Color RenColor = new Color(1f, 0.55f, 0.15f);
@@ -79,6 +79,26 @@ namespace HunterAwakening
                     v += (Mathf.Sin(2f * Mathf.PI * notes[n] * u) + 0.3f * Mathf.Sin(4f * Mathf.PI * notes[n] * u)) * decay * Mathf.Clamp01(u / 0.005f);
                 }
                 return v * 0.28f;
+            });
+            // Footsteps: a muffled scuff on earth and grass, a hollow knock on boards, a short click on stone.
+            float soft = 0f;
+            stepSoft = Synth("StepSoft", 0.12f, t =>
+            {
+                soft += (Noise(rng) - soft) * 0.18f;
+                return soft * 2.4f * Mathf.Exp(-t * 38f) + Sweep(t, 95f, 60f, 0.12f) * 0.35f * Mathf.Exp(-t * 45f);
+            });
+            stepWood = Synth("StepWood", 0.14f, t => Sweep(t, 240f, 175f, 0.14f) * 0.55f * Mathf.Exp(-t * 32f) + Noise(rng) * 0.18f * Mathf.Exp(-t * 140f));
+            float grit = 0f;
+            stepStone = Synth("StepStone", 0.09f, t =>
+            {
+                grit += (Noise(rng) - grit) * 0.6f;
+                return grit * 0.55f * Mathf.Exp(-t * 70f) + Mathf.Sin(2f * Mathf.PI * 520f * t) * 0.08f * Mathf.Exp(-t * 60f);
+            });
+            float dust = 0f;
+            land = Synth("Land", 0.35f, t =>
+            {
+                dust += (Noise(rng) - dust) * 0.1f;
+                return Sweep(t, 85f, 42f, 0.35f) * 0.8f * Mathf.Exp(-t * 13f) + dust * 2.2f * Mathf.Exp(-t * 16f);
             });
             float low = 0f;
             whoosh = Synth("Whoosh", 0.3f, t =>
@@ -166,6 +186,31 @@ namespace HunterAwakening
 
         public static void Swing(bool heavy) => Play(i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
         public static void Dodge() => Play(i => i.whoosh, 0.45f, 1f);
+
+        // ------------------------------------------------------------------ Movement
+
+        public enum Surface { Soft, Wood, Stone }
+
+        /// <summary>One footfall; <paramref name="pace"/> 0 (walk) .. 1 (flat-out sprint).</summary>
+        public static void Footstep(Surface surface, float pace)
+        {
+            float volume = Mathf.Lerp(0.07f, 0.17f, pace);
+            switch (surface)
+            {
+                case Surface.Wood: Play(i => i.stepWood, volume * 1.2f, 1f, 0.12f); break;
+                case Surface.Stone: Play(i => i.stepStone, volume, 1f, 0.15f); break;
+                default: Play(i => i.stepSoft, volume * 1.3f, 1f, 0.15f); break;
+            }
+        }
+
+        /// <summary>Touching down after a fall: a thump and a puff of dust, bigger the harder you land.</summary>
+        public static void Land(Vector3 feet, float strength, Surface surface)
+        {
+            strength = Mathf.Clamp01(strength);
+            Burst(feet + Vector3.up * 0.1f, DustColor, 4 + (int)(16f * strength), 0.3f + 0.4f * strength);
+            Play(i => i.land, 0.18f + 0.5f * strength, 1.1f - 0.25f * strength);
+            Footstep(surface, 1f);
+        }
 
         // ------------------------------------------------------------------ Training
 

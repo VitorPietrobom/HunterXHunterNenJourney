@@ -36,6 +36,48 @@ namespace HunterAwakening
             worstInWindow = 0f;
         }
 
+        // ------------------------------------------------------------------ Hurt vignette
+
+        Texture2D vignette;
+        float hurtFlash, lastHealth = -1f;
+
+        /// <summary>Red closing in from the screen edges when you're hit (stronger for bigger hits), and a slow pulse
+        /// while you're badly hurt.</summary>
+        void DrawHurtVignette()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float hp = player.Health.Current;
+            if (lastHealth >= 0f && hp < lastHealth - 0.01f)
+                hurtFlash = Mathf.Clamp01(hurtFlash + 0.45f + (lastHealth - hp) / Mathf.Max(1f, player.Health.Max) * 3f);
+            lastHealth = hp;
+            hurtFlash = Mathf.Max(0f, hurtFlash - Time.unscaledDeltaTime * 2.2f);
+            float low = player.Health.Fraction < 0.3f && !player.Combat.IsDefeated
+                ? (0.3f - player.Health.Fraction) / 0.3f * (0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 5f)) * 0.6f : 0f;
+            float a = Mathf.Max(hurtFlash * 0.75f, low);
+            if (a <= 0.01f) return;
+            if (vignette == null) vignette = MakeVignette();
+            var old = GUI.color;
+            GUI.color = new Color(0.85f, 0.05f, 0.03f, a);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), vignette, ScaleMode.StretchToFill);
+            GUI.color = old;
+        }
+
+        static Texture2D MakeVignette()
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy) / 1.414f;
+                    float alpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, d));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            tex.Apply();
+            return tex;
+        }
+
         void OnGUI()
         {
             var session = GameSession.Instance;
@@ -50,6 +92,7 @@ namespace HunterAwakening
                 return;
             }
 
+            DrawHurtVignette();
             DrawWorldLabels();
             DrawVitals(session);
             DrawObjective(session);
@@ -220,7 +263,7 @@ namespace HunterAwakening
                 keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
-            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{p.State.jenny:N0} J · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
+            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{(DayNight.Active ? DayNight.Clock + " · " : "")}{p.State.jenny:N0} J · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
 
             // The tracked quest's current step, so a player always knows what to aim for.
             float goalY = 16f + height;
@@ -335,7 +378,8 @@ namespace HunterAwakening
         {
             if (worldCamera == null) return;
             foreach (var i in Interactable.All)
-                DrawLabel(i.Position + Vector3.up * 2.6f, i.DisplayName, null);
+                if ((i.Position - player.transform.position).sqrMagnitude <= i.LabelRange * i.LabelRange)
+                    DrawLabel(i.Position + Vector3.up * 2.6f, i.DisplayName, null);
 
             bool gyo = player.Aura.GyoActive;
             foreach (var e in EnemyController.All)

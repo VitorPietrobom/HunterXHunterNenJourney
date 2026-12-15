@@ -44,6 +44,8 @@ namespace HunterAwakening.EditorTools
             IslandGrass(terrain);
             ShoreFoam(IslandHeightAt, 262f, _ => false);
             Villagers();
+            BuildMarket();
+            new GameObject("Day Night").AddComponent<DayNight>();
             GullFlock("Gulls (harbour)", PierStart + new Vector3(0f, 0f, -18f), 8, 30f, 16f);
             GullFlock("Gulls (cliffs)", new Vector3(25f, 0f, 150f), 5, 45f, 55f);
             Ambience(AmbientSynth.Profile.Island, 0.5f);

@@ -104,6 +104,30 @@ namespace HunterAwakening
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
                 }),
 
+            new Quest("errand", "A Loaf for the Pier", false,
+                "Hana the baker's husband has been fishing since dawn without his lunch. Somebody with young legs should run it out to him.",
+                p => p.HasHeardStory(Villager.BreadGiven), new[]
+                {
+                    new Step(p => "Take Hana's bread to Kenji, fishing at the very end of the pier.", p => p.HasHeardStory(Villager.BreadDelivered)),
+                }, jenny: 250, xp: 10f),
+
+            new Quest("armwrestle", "Stronger Than Gus", false,
+                "Gus the dockworker says nobody on the island can beat him at arm-wrestling. He's offered 600 Jenny to anyone who can.",
+                p => p.HasHeardStory(Villager.GusChallenge), new[]
+                {
+                    new Step(p => $"Build your Strength to {Villager.GusStrength:0} ({Bar(p.GetAttribute(AttributeId.Strength), Villager.GusStrength)}). The Lift Rack is the place.",
+                        p => p.GetAttribute(AttributeId.Strength) >= Villager.GusStrength),
+                    new Step(p => "Arm-wrestle Gus down by the harbour crates.", p => p.HasHeardStory(Villager.GusBeaten)),
+                }, jenny: 600, xp: 20f),
+
+            new Quest("tomo", "Tomo's Hero", false,
+                "Tomo, a village kid, wants to be a Hunter more than anything, and wants to hear about a real fight.",
+                p => p.HasHeardStory(Villager.TomoMet), new[]
+                {
+                    new Step(p => "Beat the Rookie at the arena post in the training grounds.", p => p.BestSparringTime("rookie") > 0f),
+                    new Step(p => "Tell Tomo about the fight. He runs around the village plaza.", p => p.HasHeardStory(Villager.TomoTold)),
+                }, jenny: 400, xp: 15f),
+
             new Quest("nen", "A Power You Don't Understand", true,
                 "That fighter was wrapped in something you could almost see — and their blows hit like nothing natural. What was that?",
                 p => p.HasHeardStory(SawNen) || p.HasHeardStory(Licensed) || p.IsAuraAwakened, new[]
