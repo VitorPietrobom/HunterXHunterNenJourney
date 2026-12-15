@@ -8,7 +8,7 @@ namespace HunterAwakening
     /// </summary>
     public class InputReader : MonoBehaviour
     {
-        InputAction move, look, sprint, jump, dodge, light, heavy, block, interact,
+        InputAction move, look, sprint, walk, jump, dodge, light, heavy, block, interact,
             ten, ren, zetsu, gyo, ko, hatsu, lockOn, pause, dashboard, previous, next, drillPrimary, save, load, help, quests;
         InputAction[] all;
         /// <summary>A created Hunter's extra techniques (hatsu.techniques), on 1, 2 and 3.</summary>
@@ -17,6 +17,8 @@ namespace HunterAwakening
         public Vector2 Move => move.ReadValue<Vector2>();
         public Vector2 Look => look.ReadValue<Vector2>();
         public bool SprintHeld => sprint.IsPressed();
+        /// <summary>Held to walk slowly (sneaking up on wildlife).</summary>
+        public bool WalkHeld => walk.IsPressed();
         public bool JumpPressed => jump.WasPressedThisFrame();
         public bool DodgePressed => dodge.WasPressedThisFrame();
         public bool LightPressed => light.WasPressedThisFrame();
@@ -59,6 +61,7 @@ namespace HunterAwakening
             look.AddBinding("<Gamepad>/rightStick").WithProcessor("scaleVector2(x=12,y=12)");
 
             sprint = Button("Sprint", "<Keyboard>/leftShift", "<Gamepad>/leftStickPress");
+            walk = Button("Walk", "<Keyboard>/leftAlt");
             jump = Button("Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
             dodge = Button("Dodge", "<Keyboard>/leftCtrl", "<Keyboard>/c", "<Gamepad>/buttonEast");
             light = Button("LightAttack", "<Mouse>/leftButton", "<Gamepad>/buttonWest");
@@ -82,7 +85,7 @@ namespace HunterAwakening
             help = Button("Help", "<Keyboard>/f1");
             quests = Button("Quests", "<Keyboard>/j");
 
-            all = new[] { move, look, sprint, jump, dodge, light, heavy, block, interact, ten, ren, zetsu, gyo, ko, hatsu, lockOn, pause,
+            all = new[] { move, look, sprint, walk, jump, dodge, light, heavy, block, interact, ten, ren, zetsu, gyo, ko, hatsu, lockOn, pause,
                           dashboard, previous, next, drillPrimary, save, load, help, quests };
             techniques = new[] { Button("Technique1", "<Keyboard>/1"), Button("Technique2", "<Keyboard>/2"), Button("Technique3", "<Keyboard>/3") };
             all = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(all, techniques));

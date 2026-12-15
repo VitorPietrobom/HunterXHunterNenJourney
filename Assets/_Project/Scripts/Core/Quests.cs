@@ -106,6 +106,30 @@ namespace HunterAwakening
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
                 }),
 
+            new Quest("hermit", "Moon-Herbs for the Hermit", false,
+                "The hermit who lives by the lake in the woods wants five moon-herbs: pale plants that glow, brightest after dark.",
+                p => p.HasHeardStory(Villager.HermitMet), new[]
+                {
+                    new Step(p => $"Find and pick the moon-herbs in the woods ({MoonHerb.Picked(p)}/{MoonHerb.Needed}). Look for the glow.",
+                        p => MoonHerb.Picked(p) >= MoonHerb.Needed),
+                    new Step(p => "Tell the hermit by the lake.", p => p.HasHeardStory(Villager.HerbsDelivered)),
+                }, jenny: 800, xp: 25f),
+
+            new Quest("quietfeet", "Quiet Feet", false,
+                "The hermit says a Hunter should be able to walk right up to a deer without it bolting.",
+                p => p.HasHeardStory(Villager.HermitMet), new[]
+                {
+                    new Step(p => "Creep up to a deer in the woods until you could touch it. Hold Alt to walk slowly when close.",
+                        p => p.HasHeardStory(Critter.DeerTouched)),
+                }, jenny: 500, xp: 20f),
+
+            new Quest("glade", "The Hidden Glade", false,
+                "West in the woods, past the ant mounds, the pines close ranks like a wall. The hermit says there's a gap.",
+                p => p.HasHeardStory(Villager.HerbsDelivered), new[]
+                {
+                    new Step(p => "Find the hidden glade in the western woods.", p => p.HasHeardStory(SecretGlade.Found)),
+                }, xp: 20f),
+
             new Quest("errand", "A Loaf for the Pier", false,
                 "Hana the baker's husband has been fishing since dawn without his lunch. Somebody with young legs should run it out to him.",
                 p => p.HasHeardStory(Villager.BreadGiven), new[]

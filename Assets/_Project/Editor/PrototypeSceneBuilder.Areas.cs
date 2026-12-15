@@ -32,6 +32,7 @@ namespace HunterAwakening.EditorTools
             var respawn = Empty("RespawnPoint", null, new Vector3(0f, 1f, 4.5f), 180f);
             Empty("Spawn (start)", null, new Vector3(0f, 0f, 0f), 0f).AddComponent<AreaSpawn>().SetId(AreaSpawn.Start);
             BuildWorld(m, d.sparring, d.gyo, respawn.transform);
+            BuildWoodsLife(respawn.transform);
             new GameObject("Day Night").AddComponent<DayNight>();
             SaveAreaScene(Areas.Woods);
         }

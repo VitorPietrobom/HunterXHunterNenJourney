@@ -9,12 +9,13 @@ namespace HunterAwakening
     /// </summary>
     public class Villager : Interactable
     {
-        public enum Role { Generic, Fisherman, Captain, Baker, Dockworker, Kid, Elder }
+        public enum Role { Generic, Fisherman, Captain, Baker, Dockworker, Kid, Elder, Hermit }
 
         // Story marks the side quests share with Quests.
         public const string BreadGiven = "errand_bread", BreadDelivered = "errand_done";
         public const string GusChallenge = "gus_challenge", GusBeaten = "gus_beaten";
         public const string TomoMet = "tomo_met", TomoTold = "tomo_told";
+        public const string HermitMet = "hermit_met", HerbsDelivered = "herbs_delivered";
         public const double GusStrength = 12;
 
         [SerializeField] Role role;
@@ -46,6 +47,8 @@ namespace HunterAwakening
                     => "  <color=#ffc552>(arm-wrestle)</color>",
                 Role.Kid when p.HasHeardStory(TomoMet) && !p.HasHeardStory(TomoTold) && p.BestSparringTime("rookie") > 0f
                     => "  <color=#ffc552>(tell him about the fight)</color>",
+                Role.Hermit when p.HasHeardStory(HermitMet) && !p.HasHeardStory(HerbsDelivered) && MoonHerb.Picked(p) >= MoonHerb.Needed
+                    => "  <color=#ffc552>(give him the herbs)</color>",
                 _ => "",
             };
             return $"[E] Talk to {displayName}{hint}";
@@ -77,6 +80,7 @@ namespace HunterAwakening
             Role.Fisherman => 0.82f,
             Role.Captain => 0.78f,
             Role.Baker => 1.25f,
+            Role.Hermit => 0.68f,
             _ => 0.85f + (seed % 7) * 0.07f,
         };
 
@@ -122,6 +126,8 @@ namespace HunterAwakening
                 case Role.Kid: return night ? new[] { "Mom says I gotta go home…", "Is that a ghost?!" }
                                             : new[] { "Wanna race?!", "I'm gonna be a Hunter too!", "Hiyaa! Did you see that kick?" };
                 case Role.Elder: return new[] { "Hmm. Good posture, at least.", "Slow down, youngster.", "Rest is training too." };
+                case Role.Hermit: return night ? new[] { "Hear that? The pack is out.", "Stay by the fire, child." }
+                                               : new[] { "Quiet feet, quiet mind.", "The forest talks. Few listen.", "Mind the mushrooms. Not those ones." };
                 default: return night ? new[] { "Evening.", "Getting late…", "Lamps are lit — off home soon." }
                                       : new[] { "Lovely day for it.", "Morning!", "Mind the gulls, they steal.", "Training again?", "Fresh air does wonders." };
             }
@@ -221,6 +227,38 @@ namespace HunterAwakening
                         };
                     }
                     return new[] { $"Still looking a bit thin there. Strength {p.GetAttribute(AttributeId.Strength):0.0}? Come back at {GusStrength:0}. The Lift Rack in the training grounds will get you there." };
+
+                case Role.Hermit:
+                    if (!p.HasHeardStory(HermitMet))
+                    {
+                        p.MarkStory(HermitMet);
+                        return new[]
+                        {
+                            "Hm. A visitor. Few come this far from the landing, and fewer come back the same.",
+                            "You want to be a Hunter? Then learn the woods. Start with this: moon-herbs. Pale leaves that glow, brightest after dark.",
+                            $"Five of them grow near here — by the old trees and the rocks. Pick all {MoonHerb.Needed} and bring word. My knees aren't what they were.",
+                            "And when you've time: walk up to a deer. Close enough to touch. Run and it bolts; walk slow (hold Alt) and it lets you be. Quiet feet, quiet mind.",
+                            "One more thing. Don't wander after dark. The wolves don't care how strong you think you are.",
+                        };
+                    }
+                    if (!p.HasHeardStory(HerbsDelivered))
+                    {
+                        int n = MoonHerb.Picked(p);
+                        if (n < MoonHerb.Needed)
+                            return new[] { $"{n} of {MoonHerb.Needed} moon-herbs. Look for the glow — by the trees, near the rocks, out past the clearing. Easier at night, if you dare." };
+                        p.MarkStory(HerbsDelivered);
+                        return new[]
+                        {
+                            "All five. You've sharp eyes. Good. My tea will be strong tonight.",
+                            "Here — something for your trouble. And something better: a secret.",
+                            "West, beyond where the ants dug in, the pines close ranks like a wall. There's a gap if you look. Walk through it.",
+                        };
+                    }
+                    if (!p.HasHeardStory(Critter.DeerTouched))
+                        return new[] { "Have you reached a deer yet? Walk, don't run: hold Alt and go slow. Let it decide you're harmless." };
+                    if (!p.HasHeardStory(SecretGlade.Found))
+                        return new[] { "Quiet feet. Good. Now — did you find the glade? West, past the ant mounds, through the pines." };
+                    return new[] { "You've learned what the woods had to teach. Come and sit by the fire whenever you like. Mind the wolves." };
 
                 case Role.Kid:
                     if (!p.HasHeardStory(TomoMet))

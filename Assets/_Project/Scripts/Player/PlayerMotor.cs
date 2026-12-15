@@ -48,6 +48,8 @@ namespace HunterAwakening
 
         public bool Locked { get; private set; }
         public bool IsSprinting { get; private set; }
+        public bool IsWalking { get; private set; }
+        public const float WalkSpeed = 1.6f;
         public bool IsMoving { get; private set; }
         public bool IsGrounded => controller.isGrounded;
         public bool IsDodging => dodgeTimer > 0f;
@@ -132,6 +134,9 @@ namespace HunterAwakening
             }
 
             float speed = (IsSprinting ? StatEffects.SprintSpeed(speedStat) : StatEffects.RunSpeed(speedStat)) * performance * MoveMultiplier;
+            // Walking (held key, or a half-pushed stick) is slow and quiet.
+            IsWalking = !IsSprinting && IsMoving && (input.WalkHeld || raw.magnitude < 0.5f);
+            if (IsWalking) speed = Mathf.Min(speed, WalkSpeed);
             Vector3 wanted = direction * speed;
             bool grounded = controller.isGrounded;
             if (grounded) lastGroundedTime = Time.time;

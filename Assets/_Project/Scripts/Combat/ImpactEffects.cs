@@ -19,7 +19,7 @@ namespace HunterAwakening
         ParticleSystem sparks;
         AudioSource[] sources;
         int nextSource;
-        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land, blip, warn, counter;
+        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land, blip, warn, counter, howl;
 
         static readonly Color HitColor = new Color(1f, 0.9f, 0.6f);
         static readonly Color RenColor = new Color(1f, 0.55f, 0.15f);
@@ -109,6 +109,15 @@ namespace HunterAwakening
             // Counter: a bright crack with a ringing top.
             counter = Synth("Counter", 0.6f, t => Noise(rng) * 0.6f * Mathf.Exp(-t * 35f) + Sweep(t, 180f, 70f, 0.6f) * 0.7f * Mathf.Exp(-t * 9f)
                                                    + Mathf.Sin(2f * Mathf.PI * 1568f * t) * 0.3f * Mathf.Exp(-t * 6f));
+            // A wolf's howl: a breathy tone rising, holding with a waver, and falling away.
+            float howlPhase = 0f;
+            howl = Synth("Howl", 2.4f, t =>
+            {
+                float f = t < 0.5f ? Mathf.Lerp(380f, 640f, t / 0.5f) : t < 1.7f ? 640f + 25f * Mathf.Sin(t * 30f) : Mathf.Lerp(640f, 420f, (t - 1.7f) / 0.7f);
+                howlPhase += f / SampleRate;
+                float env = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((2.4f - t) / 0.6f);
+                return (Mathf.Sin(2f * Mathf.PI * howlPhase) * 0.5f + Mathf.Sin(4f * Mathf.PI * howlPhase) * 0.12f + Noise(rng) * 0.05f) * env;
+            });
             float low = 0f;
             whoosh = Synth("Whoosh", 0.3f, t =>
             {
@@ -277,6 +286,9 @@ namespace HunterAwakening
 
         /// <summary>A thrown stone leaving the hand.</summary>
         public static void Throw() => Play(i => i.whoosh, 0.5f, 1.5f);
+
+        /// <summary>A wolf howling somewhere out in the dark.</summary>
+        public static void Howl() => Play(i => i.howl, 0.35f, 1f, 0.08f);
 
         /// <summary>The last opponent of a fight goes down.</summary>
         public static void Victory(Vector3 at)

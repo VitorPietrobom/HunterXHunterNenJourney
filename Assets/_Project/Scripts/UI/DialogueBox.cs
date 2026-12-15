@@ -45,6 +45,17 @@ namespace HunterAwakening
             instance.voiced = 0;
         }
 
+        /// <summary>Ends the conversation at once (its callback still runs), e.g. when leaving the area.</summary>
+        public static void Close()
+        {
+            if (instance == null || instance.lines == null) return;
+            instance.lines = null;
+            ClosedAt = Time.unscaledTime;
+            var done = instance.onDone;
+            instance.onDone = null;
+            done?.Invoke();
+        }
+
         void Update()
         {
             if (lines == null) return;

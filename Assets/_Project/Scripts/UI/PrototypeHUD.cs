@@ -475,7 +475,7 @@ namespace HunterAwakening
         {
             string text =
                 "<b>Controls</b>\n" +
-                "WASD move · Mouse look · Shift sprint · Space jump · Ctrl dodge\n" +
+                "WASD move · Mouse look · Shift sprint · Alt walk · Space jump · Ctrl dodge\n" +
                 "LMB light · RMB heavy · Q block (tap just before a hit to parry)\n" +
                 "E interact · [ / ] drill intensity · Space/LMB drill action\n" +
                 (p != null && p.IsAuraAwakened
