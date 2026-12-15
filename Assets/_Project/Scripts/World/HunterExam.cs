@@ -217,6 +217,9 @@ namespace HunterAwakening
                 host.transform.SetPositionAndRotation(at + Vector3.up * 0.05f, facing);
             }
             host.name = name;
+            // A CharacterController keeps its own physics position (transforms don't auto-sync): without this a beast
+            // built at the origin snaps back there on its first move — 360 m from the swamp, where no one sees it.
+            Physics.SyncTransforms();
             var enemy = host.GetComponent<EnemyController>() ?? host.AddComponent<EnemyController>();
             enemy.ApplyTier(tier);
             enemy.Defeated += () => OnFoeDefeated(enemy, tier.xp);
