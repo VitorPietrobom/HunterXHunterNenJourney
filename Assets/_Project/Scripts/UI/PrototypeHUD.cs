@@ -354,13 +354,14 @@ namespace HunterAwakening
                     state = state == null ? read : state + "  " + read;
                 }
                 if (player.Combat.LockTarget == e) state = state == null ? "<color=#ffc552><b>◆ LOCKED ◆</b></color>" : "<color=#ffc552><b>◆</b></color> " + state;
-                DrawLabel(e.transform.position + Vector3.up * 1.6f, e.DisplayName, e.IsActive ? e.Health : null, state);
+                DrawLabel(e.transform.position + Vector3.up * 1.6f, e.DisplayName, e.IsActive ? e.Health : null, state,
+                    e.IsTelegraphing ? e.TimeToImpact : -1f);
             }
             if (player.Aura.ZetsuActive)
                 DrawLabel(player.transform.position + Vector3.up * 1.4f, "", null, "<color=#999999>ZETSU — next strike is an ambush</color>");
         }
 
-        void DrawLabel(Vector3 world, string text, Health health, string extra = null)
+        void DrawLabel(Vector3 world, string text, Health health, string extra = null, float impactIn = -1f)
         {
             Vector3 toTarget = world - worldCamera.transform.position;
             if (toTarget.magnitude > labelRange || Vector3.Dot(toTarget, worldCamera.transform.forward) <= 0f) return;
@@ -369,6 +370,14 @@ namespace HunterAwakening
             if (text.Length > 0) HudGui.ShadowLabel(r, $"<b>{text}</b>", HudGui.Center);
             if (health != null)
                 HudGui.Bar(new Rect(s.x - 60, r.yMax, 120, 9), health.Fraction, HudGui.Bad, null);
+            if (impactIn >= 0f)
+            {
+                // The wind-up as a fuse burning down to the hit: dodge or parry as it runs out.
+                bool now = impactIn < 0.22f;
+                float fuse = Mathf.Clamp01(impactIn / 0.9f);
+                HudGui.Bar(new Rect(s.x - 60, r.yMax + 12f, 120, 8), fuse, now ? Color.white : new Color(1f, 0.3f, 0.2f), null);
+                if (now) HudGui.ShadowLabel(new Rect(s.x - 60, r.yMax + 20f, 120, 20), "<color=#ffffff><b>DODGE!</b></color>", HudGui.Center);
+            }
             if (extra != null)
                 HudGui.ShadowLabel(new Rect(s.x - 110, r.y - 20, 220, 22), extra, HudGui.Center);
         }

@@ -19,7 +19,7 @@ namespace HunterAwakening
         ParticleSystem sparks;
         AudioSource[] sources;
         int nextSource;
-        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum;
+        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell;
 
         static readonly Color HitColor = new Color(1f, 0.9f, 0.6f);
         static readonly Color RenColor = new Color(1f, 0.55f, 0.15f);
@@ -57,6 +57,29 @@ namespace HunterAwakening
             });
             // Jajanken chant beat: a taiko-like drum.
             drum = Synth("Drum", 0.4f, t => Sweep(t, 150f, 58f, 0.4f) * Mathf.Exp(-t * 9f) + Noise(rng) * 0.4f * Mathf.Exp(-t * 120f));
+            // Training: a small bell for a clean rep or a reached target, a dull knock for poor form, a low buzz for a
+            // miss, and a rising four-note arpeggio when a session is done.
+            chime = Synth("Chime", 0.6f, t => (Mathf.Sin(2f * Mathf.PI * 1046f * t) + 0.45f * Mathf.Sin(2f * Mathf.PI * 2887f * t) * Mathf.Exp(-t * 10f))
+                                              * 0.45f * Mathf.Exp(-t * 6f) * Mathf.Clamp01(t / 0.004f));
+            // An enemy's wind-up: a short bright metallic "ting" that cuts through the fight.
+            tell = Synth("Tell", 0.35f, t => (Mathf.Sin(2f * Mathf.PI * 1760f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 2640f * t))
+                                            * 0.3f * Mathf.Exp(-t * 14f) * Mathf.Clamp01(t / 0.002f) + Noise(rng) * 0.2f * Mathf.Exp(-t * 200f));
+            dull = Synth("Dull", 0.2f, t => Sweep(t, 240f, 120f, 0.2f) * 0.7f * Mathf.Exp(-t * 22f) + Noise(rng) * 0.15f * Mathf.Exp(-t * 80f));
+            buzz = Synth("Buzz", 0.32f, t => Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 98f * t)) * 0.16f * Mathf.Clamp01(t / 0.01f) * Mathf.Clamp01((0.32f - t) / 0.08f)
+                                             + Mathf.Sin(2f * Mathf.PI * 196f * t) * 0.12f);
+            fanfare = Synth("Fanfare", 1.3f, t =>
+            {
+                float v = 0f;
+                float[] notes = { 523f, 659f, 784f, 1046f };
+                for (int n = 0; n < notes.Length; n++)
+                {
+                    float u = t - n * 0.1f;
+                    if (u < 0f) continue;
+                    float decay = Mathf.Exp(-u * (n == notes.Length - 1 ? 2.6f : 7f));
+                    v += (Mathf.Sin(2f * Mathf.PI * notes[n] * u) + 0.3f * Mathf.Sin(4f * Mathf.PI * notes[n] * u)) * decay * Mathf.Clamp01(u / 0.005f);
+                }
+                return v * 0.28f;
+            });
             float low = 0f;
             whoosh = Synth("Whoosh", 0.3f, t =>
             {
@@ -132,8 +155,54 @@ namespace HunterAwakening
             Play(i => i.surge, 0.5f * charge, 1.4f);
         }
 
+        static readonly Color TellColor = new Color(1f, 0.3f, 0.15f);
+
+        /// <summary>An opponent starts a wind-up: a glint at the striking hand and a ting (lower for heavy hitters).</summary>
+        public static void Tell(Vector3 at, bool heavy)
+        {
+            Burst(at, TellColor, heavy ? 14 : 8, heavy ? 0.6f : 0.4f);
+            Play(i => i.tell, heavy ? 0.5f : 0.38f, heavy ? 0.75f : 1f, 0.03f);
+        }
+
         public static void Swing(bool heavy) => Play(i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
         public static void Dodge() => Play(i => i.whoosh, 0.45f, 1f);
+
+        // ------------------------------------------------------------------ Training
+
+        static readonly Color GoldColor = new Color(1f, 0.8f, 0.3f);
+        static readonly Color DustColor = new Color(0.6f, 0.52f, 0.42f);
+
+        /// <summary>A rep, pad or target done well: a bell (brighter the better) and a puff of gold.</summary>
+        public static void TrainingHit(Vector3 at, float quality)
+        {
+            Burst(at, Color.Lerp(DustColor, GoldColor, quality), 6 + (int)(14f * quality), 0.55f);
+            Play(i => i.chime, 0.3f + 0.25f * quality, 0.85f + 0.3f * quality, 0.01f);
+        }
+
+        /// <summary>Done, but done badly: a dull knock.</summary>
+        public static void TrainingPoor(Vector3 at)
+        {
+            Burst(at, DustColor, 5, 0.45f);
+            Play(i => i.dull, 0.55f, 1f);
+        }
+
+        /// <summary>A target missed or a rep failed.</summary>
+        public static void TrainingMiss() => Play(i => i.buzz, 0.45f, 1f, 0f);
+
+        /// <summary>The next note of a run (sprint checkpoints climb a scale; <paramref name="step"/> 0..7).</summary>
+        public static void TrainingStep(Vector3 at, int step)
+        {
+            int[] scale = { 0, 2, 4, 5, 7, 9, 11, 12 };
+            Burst(at, GoldColor, 10, 0.6f);
+            Play(i => i.chime, 0.4f, 0.75f * Mathf.Pow(2f, scale[Mathf.Clamp(step, 0, 7) % 8] / 12f), 0f);
+        }
+
+        /// <summary>A session finished in full: a fanfare and a big gold burst.</summary>
+        public static void TrainingComplete(Vector3 at, float quality)
+        {
+            Burst(at, GoldColor, 30 + (int)(30f * quality), 1.3f);
+            Play(i => i.fanfare, 0.6f, 1f, 0f);
+        }
 
         // ------------------------------------------------------------------ Internals
 
@@ -147,14 +216,14 @@ namespace HunterAwakening
             instance.sparks.Emit(p, count);
         }
 
-        static void Play(Func<ImpactEffects, AudioClip> pick, float volume, float pitch)
+        static void Play(Func<ImpactEffects, AudioClip> pick, float volume, float pitch, float jitter = 0.07f)
         {
             if (instance == null || GameSettings.SfxVolume <= 0f) return;
             var clip = pick(instance);
             if (clip == null) return;
             var source = instance.sources[instance.nextSource];
             instance.nextSource = (instance.nextSource + 1) % instance.sources.Length;
-            source.pitch = pitch * UnityEngine.Random.Range(0.93f, 1.07f);
+            source.pitch = pitch * UnityEngine.Random.Range(1f - jitter, 1f + jitter);
             source.PlayOneShot(clip, volume * GameSettings.SfxVolume);
         }
 

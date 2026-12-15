@@ -222,6 +222,7 @@ namespace HunterAwakening.EditorTools
                 if (!beforeNen.Contains(go) && go != nenStations) go.transform.SetParent(nenStations.transform, true);
             nenStations.AddComponent<NenOnly>();
             BuildArena(m, player, d.sparring, d.gyo);
+            BuildYardDressing();
             // Where a beaten player wakes up: beside the rest bench.
             var respawn = Empty("RespawnPoint", null, new Vector3(0f, 1f, 4.5f), 180f);
             var start = Empty("Spawn (start)", null, new Vector3(0f, 0f, 0f), 0f);

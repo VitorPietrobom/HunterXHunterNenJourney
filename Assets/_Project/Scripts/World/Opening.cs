@@ -1,0 +1,58 @@
+using UnityEngine;
+
+namespace HunterAwakening
+{
+    /// <summary>
+    /// The first minutes of a new game: you step off the ferry onto Whale Cove's pier, the captain sends you up the
+    /// road to the old training grounds, and "A Hunter's Dream" walks you through your first workout from there.
+    /// Plays once per save (story mark <see cref="Seen"/>); nothing about Nen.
+    /// </summary>
+    public static class Opening
+    {
+        public const string Seen = "opening_seen";
+        /// <summary>Marked by the quest tracker when you first reach the training grounds.</summary>
+        public const string ReachedYard = "reached_yard";
+
+        static readonly string[] CaptainLines =
+        {
+            "End of the line: Whale Cove. Mind your step on the gangplank, the boards are slick.",
+            "Off to the Hunter Exam, are you? You and every other kid with a dream this year.",
+            "Hunters go where nobody else can. But the Exam weeds out the weak before it even starts. Plenty never come home.",
+            "If you're serious, take the road up past the village to the old training grounds. Lift, run, jump. Build a body worth testing.",
+            "When you're strong enough, the registration booth in the plaza takes applications. Good luck, kid. You'll need it.",
+        };
+
+        public static void Play(GameSession session)
+        {
+            if (session == null || session.Progression == null || session.Progression.HasHeardStory(Seen)) return;
+            session.Progression.MarkStory(Seen);
+            var spawn = AreaSpawn.Find(AreaSpawn.Dock);
+            if (spawn != null && session.Player != null)
+                session.Player.Motor.Teleport(spawn.transform.position + Vector3.up * 1.05f, spawn.transform.eulerAngles.y);
+            DialogueBox.Play("Ferry Captain", CaptainLines, () =>
+                session.PushNotice("Follow the road up through the village to the training grounds.", 6f));
+        }
+
+        /// <summary>The training grounds' start point, for "how far is it" hints (null outside the hometown).</summary>
+        public static AreaSpawn Yard => Areas.Current != Areas.Hometown ? null : cachedYard != null ? cachedYard : cachedYard = AreaSpawn.Find(AreaSpawn.Start);
+        static AreaSpawn cachedYard;
+
+        /// <summary>The Lift Rack, for the first-workout hint (null outside the hometown).</summary>
+        public static LiftDrill LiftRack => Areas.Current != Areas.Hometown ? null
+            : cachedLift != null ? cachedLift : cachedLift = Object.FindAnyObjectByType<LiftDrill>();
+        static LiftDrill cachedLift;
+
+        /// <summary>"  (120 m N)" from the player to a point, or "" when there's no player or it's close.</summary>
+        public static string Bearing(Vector3 target, float hideWithin = 6f)
+        {
+            var player = GameSession.Instance != null ? GameSession.Instance.Player : null;
+            if (player == null) return "";
+            Vector3 to = target - player.transform.position;
+            to.y = 0f;
+            if (to.magnitude < hideWithin) return "";
+            string[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            float bearing = (Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + 360f + 22.5f) % 360f;
+            return $"  <color=#9aa4b2>({to.magnitude:0} m {names[(int)(bearing / 45f) % 8]})</color>";
+        }
+    }
+}

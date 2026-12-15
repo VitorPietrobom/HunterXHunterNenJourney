@@ -19,6 +19,8 @@ namespace HunterAwakening.EditorTools
         public static readonly (string name, string tierId, float height)[] Characters =
         {
             ("Killua", "rookie", 2f),
+            ("Hisoka", "brawler", 2.65f),   // street tiers reuse the rigged fighters: a towering brawler...
+            ("Killua", "scrapper", 1.85f),  // ...and a small, quick kid
             ("Kurapika", "rival", 2.2f),
             ("Hisoka", "veteran", 2.45f),
             ("Killua", "elite", 2f), // Killua in Godspeed; Meruem is the castle's King (PrototypeSceneBuilder.World)

@@ -42,7 +42,21 @@ namespace HunterAwakening
                 }
             }
             WatchForNen(p);
+            WatchForYard(p);
             Evaluate(p, silent: false);
+        }
+
+        /// <summary>The opening's first goal: reaching the training grounds.</summary>
+        void WatchForYard(ProgressionService p)
+        {
+            if (p.HasHeardStory(Opening.ReachedYard) || session.Player == null) return;
+            var yard = Opening.Yard;
+            if (yard == null) return;
+            Vector3 to = yard.transform.position - session.Player.transform.position;
+            to.y = 0f;
+            if (to.magnitude > 30f) return;
+            p.MarkStory(Opening.ReachedYard);
+            session.PushNotice("The old training grounds: a gym shed, a running track, jumping pads and a fighting ring. Time to work.", 6f);
         }
 
         /// <summary>The first time someone who uses Nen fights you, you notice — and a quest begins.</summary>

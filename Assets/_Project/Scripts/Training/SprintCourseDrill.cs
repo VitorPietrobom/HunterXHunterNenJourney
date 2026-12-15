@@ -56,6 +56,9 @@ namespace HunterAwakening
             if (delta.magnitude > checkpointRadius) return;
 
             passed++;
+            ImpactEffects.TrainingStep(checkpoints[nextIndex].position + Vector3.up * 1.6f, (passed - 1) % checkpoints.Length);
+            if (passed % checkpoints.Length == 0 && passed < TotalCheckpoints)
+                DamageNumbers.Callout(player.transform.position + Vector3.up * 2.4f, $"LAP {passed / checkpoints.Length} — {elapsed:0.0}s");
             nextIndex = (nextIndex + 1) % checkpoints.Length;
             if (passed >= TotalCheckpoints)
             {
@@ -70,7 +73,19 @@ namespace HunterAwakening
         {
             if (renderers == null) return;
             for (int i = 0; i < renderers.Length; i++)
-                if (renderers[i] != null) renderers[i].material.color = i == index ? nextColor : idleColor;
+                if (renderers[i] != null)
+                {
+                    renderers[i].material.color = i == index ? nextColor : idleColor;
+                    Glow(renderers[i], nextColor, i == index ? 1.2f : 0f);
+                }
+        }
+
+        protected override void DrawWorldGuides()
+        {
+            if (checkpoints == null || nextIndex >= checkpoints.Length || player == null) return;
+            Vector3 p = checkpoints[nextIndex].position;
+            float d = Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(player.transform.position.x, 0f, player.transform.position.z));
+            DrawMarker(p + Vector3.up * 2.2f, $"{d:0} m", nextColor);
         }
 
         protected override string StatusText

@@ -127,6 +127,13 @@ namespace HunterAwakening
             else if (aborted && outcome.endReason == null) outcome.endReason = "Session ended early.";
             OnEnd();
             player.Aura.SuppressRen = false;
+            Vector3 head = player.transform.position + Vector3.up * 2.2f;
+            if (!aborted && outcome.completion >= 0.99f)
+            {
+                ImpactEffects.TrainingComplete(player.transform.position + Vector3.up * 1.2f, outcome.quality);
+                DamageNumbers.Callout(head, outcome.quality >= 0.85f ? "EXCELLENT SESSION" : outcome.quality >= 0.6f ? "SESSION COMPLETE" : "DONE — WORK ON FORM");
+            }
+            else if (!aborted) ImpactEffects.TrainingMiss();
             Progression.ApplyExercise(definition, outcome);
             player = null;
         }
@@ -147,6 +154,38 @@ namespace HunterAwakening
             if (!running || Session == null || Session.InputBlocked) return;
             var meter = HudGui.DrillPanel($"{displayName} — {IntensityLabel}", StatusText + "\n<size=11>[E] end early</size>", MeterHeight);
             if (MeterHeight > 0f) DrawMeter(meter);
+            DrawWorldGuides();
+        }
+
+        /// <summary>On-screen guides in the world (a marker over the next target), drawn after the drill panel.</summary>
+        protected virtual void DrawWorldGuides() { }
+
+        /// <summary>A bobbing marker over a world point, with its distance; nothing when it is behind the camera.</summary>
+        protected static void DrawMarker(Vector3 world, string label, Color color)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 s = cam.WorldToScreenPoint(world + Vector3.up * (0.15f * Mathf.Sin(Time.unscaledTime * 5f)));
+            if (s.z <= 0f) return;
+            var r = new Rect(s.x - 60f, Screen.height - s.y - 30f, 120f, 40f);
+            var old = GUI.color;
+            GUI.color = color;
+            HudGui.ShadowLabel(new Rect(r.x, r.y, r.width, 26f), "<size=22><b>▼</b></size>", HudGui.Center);
+            GUI.color = old;
+            HudGui.ShadowLabel(new Rect(r.x, r.y - 18f, r.width, 20f), $"<size=12><b>{label}</b></size>", HudGui.Center);
+        }
+
+        /// <summary>Makes a renderer glow (or stop glowing) through its instanced material.</summary>
+        protected static void Glow(Renderer r, Color color, float strength)
+        {
+            if (r == null) return;
+            var mat = r.material;
+            if (strength > 0f)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color * strength);
+            }
+            else mat.SetColor("_EmissionColor", Color.black);
         }
     }
 }

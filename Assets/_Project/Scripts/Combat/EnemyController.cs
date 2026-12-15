@@ -419,6 +419,8 @@ namespace HunterAwakening
             {
                 Enter(State.Telegraph, telegraphTime);
                 TelegraphStarted?.Invoke();
+                // The tell: a sharp glint and a ring on the fist that's about to come at you.
+                ImpactEffects.Tell(transform.position + Vector3.up * 1.3f + transform.forward * 0.4f, attackDamage >= 30f);
             }
         }
 

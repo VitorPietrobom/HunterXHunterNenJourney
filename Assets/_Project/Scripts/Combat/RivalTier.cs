@@ -41,6 +41,12 @@ namespace HunterAwakening
         {
             new RivalTier { id = "rookie", displayName = "Rookie", maxHealth = 160f, moveSpeed = 3f, attackDamage = 14f,
                 telegraphTime = 1f, recoveryTime = 1.2f, attackCooldown = 1.5f, baseGuardChance = 0.1f, damageReduction = 0f, presence = 10f, xp = 10f },
+            // A big, slow street brawler: long wind-ups that hit like a truck. Teaches dodging.
+            new RivalTier { id = "brawler", displayName = "Dock Brawler", maxHealth = 260f, moveSpeed = 2.6f, attackDamage = 30f,
+                telegraphTime = 1.15f, recoveryTime = 1.4f, attackCooldown = 1.8f, baseGuardChance = 0.05f, damageReduction = 0.15f, presence = 9f, attackRange = 2.4f, xp = 15f },
+            // A quick street kid: barely any wind-up, light hits, folds when caught. Teaches reading and punishing.
+            new RivalTier { id = "scrapper", displayName = "Street Scrapper", maxHealth = 150f, moveSpeed = 4.2f, attackDamage = 12f,
+                telegraphTime = 0.55f, recoveryTime = 0.7f, attackCooldown = 0.8f, baseGuardChance = 0.3f, damageReduction = 0f, presence = 9f, xp = 15f },
             new RivalTier { id = "rival", displayName = "Sparring Rival", maxHealth = 240f, moveSpeed = 3.4f, attackDamage = 24f,
                 telegraphTime = 0.8f, recoveryTime = 1f, attackCooldown = 1.1f, baseGuardChance = 0.2f, damageReduction = 0.1f, presence = 16f, xp = 20f },
             new RivalTier { id = "veteran", displayName = "Veteran Hunter", maxHealth = 380f, moveSpeed = 3.9f, attackDamage = 34f,

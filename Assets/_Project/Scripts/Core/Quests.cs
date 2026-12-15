@@ -75,12 +75,18 @@ namespace HunterAwakening
                 "Hunters go where no one else can. Before any of that, the Hunter Exam has to let you in — and it only lets in the strong.",
                 p => true, new[]
                 {
+                    new Step(p => "Walk up the road from the harbour to the training grounds above the village." +
+                                  (Opening.Yard != null ? Opening.Bearing(Opening.Yard.transform.position) : ""),
+                        p => p.HasHeardStory(Opening.ReachedYard) || p.TrainingSessions > 0),
+                    new Step(p => "Your first workout: the Lift Rack in the gym shed. Press E to start, then press Space each time the needle crosses the green." +
+                                  (Opening.LiftRack != null ? Opening.Bearing(Opening.LiftRack.transform.position, 4f) : ""),
+                        p => p.TrainingSessions >= 1, xp: 10f),
                     new Step(p => $"Train at the hometown gyms: the Lift Rack, the Sprint Course or the Precision Pads ({Math.Min(p.TrainingSessions, 3)}/3 sessions).",
                         p => p.TrainingSessions >= 3, xp: 20f),
                     new Step(p => $"Get strong enough to apply for the Hunter Exam — Strength {Bar(p.GetAttribute(AttributeId.Strength), ExamStrength)}, " +
                                   $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}.",
                         ReadyForExam, xp: 60f),
-                    new Step(p => "Take the Hunter Exam. (The exam opens in the next update — keep training meanwhile.)",
+                    new Step(p => "Apply at the registration booth in the village plaza, then pass the Hunter Exam.",
                         p => p.HasHeardStory(Licensed), jenny: 5000),
                 }, xp: 300f),
 
@@ -89,7 +95,11 @@ namespace HunterAwakening
                 p => p.TrainingSessions >= 1, new[]
                 {
                     new Step(p => "Beat the Rookie at the arena post.", p => p.BestSparringTime("rookie") > 0f, jenny: 300, xp: 10f),
-                    new Step(p => "Beat the Sparring Rival (choose it at the post with ] ).", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
+                    new Step(p => "Beat the Dock Brawler (choose opponents at the post with [ and ] ). Slow and heavy: dodge, then hit back.",
+                        p => p.BestSparringTime("brawler") > 0f, jenny: 400, xp: 10f),
+                    new Step(p => "Beat the Street Scrapper. Fast and slippery: watch for the glint and punish the miss.",
+                        p => p.BestSparringTime("scrapper") > 0f, jenny: 400, xp: 10f),
+                    new Step(p => "Beat the Sparring Rival.", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
                     new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
                 }),

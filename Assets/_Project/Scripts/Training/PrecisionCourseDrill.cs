@@ -73,11 +73,14 @@ namespace HunterAwakening
                 hits++;
                 qualitySum += q;
                 lastResult = $"Hit! ({HudGui.Pct(q)})";
+                ImpactEffects.TrainingHit(pad.position + Vector3.up * (pad.lossyScale.y + 0.3f), q);
+                DamageNumbers.Callout(pad.position + Vector3.up * 1.8f, q >= 0.9f ? "PERFECT" : q >= 0.7f ? "GOOD" : "LATE");
                 Advance();
             }
             else if (windowTimer <= 0f)
             {
                 lastResult = "Missed — the window closed.";
+                ImpactEffects.TrainingMiss();
                 Advance();
             }
         }
@@ -93,7 +96,19 @@ namespace HunterAwakening
         {
             if (renderers == null) return;
             for (int i = 0; i < renderers.Length; i++)
-                if (renderers[i] != null) renderers[i].material.color = i == index ? activeColor : idleColor;
+                if (renderers[i] != null)
+                {
+                    renderers[i].material.color = i == index ? activeColor : idleColor;
+                    Glow(renderers[i], activeColor, i == index ? 1.5f : 0f);
+                }
+        }
+
+        protected override void DrawWorldGuides()
+        {
+            if (current < 0 || current >= pads.Length) return;
+            float left = Mathf.Clamp01(windowTimer / Window);
+            DrawMarker(pads[current].position + Vector3.up * (pads[current].lossyScale.y + 1.2f), $"{Mathf.Max(0f, windowTimer):0.0}s",
+                Color.Lerp(new Color(1f, 0.35f, 0.25f), activeColor, left));
         }
 
         protected override float MeterHeight => 18f;

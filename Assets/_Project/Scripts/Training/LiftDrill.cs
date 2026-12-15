@@ -104,6 +104,8 @@ namespace HunterAwakening
             if (reps >= repCapacity)
             {
                 failedRep = true;
+                ImpactEffects.TrainingMiss();
+                DamageNumbers.Callout(player.transform.position + Vector3.up * 2.2f, "FAILED");
                 Finish(false, reps == 0
                     ? $"Failed the first rep — {load:0} kg is beyond what you can move right now. Lower the load ([)."
                     : $"Failed rep {reps + 1}: the load exceeded your remaining capacity.");
@@ -119,6 +121,10 @@ namespace HunterAwakening
             qualitySum += q;
             repTimer = repDuration;
             player.PlayRep(repDuration);
+            Vector3 at = (barbell != null ? barbell.position : player.transform.position + Vector3.up * 1.5f) + Vector3.up * 0.2f;
+            if (q >= 0.7f) ImpactEffects.TrainingHit(at, q);
+            else ImpactEffects.TrainingPoor(at);
+            DamageNumbers.Callout(player.transform.position + Vector3.up * 2.4f, q >= 0.95f ? "PERFECT" : q >= 0.7f ? "CLEAN" : "SLOPPY");
             lastRep = q >= 0.7f ? $"Rep {reps}: clean ({HudGui.Pct(q)})" : $"Rep {reps}: poor form ({HudGui.Pct(q)}) — time it in the green";
             if (reps >= targetReps) Finish(false);
         }

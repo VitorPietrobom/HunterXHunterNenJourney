@@ -48,7 +48,11 @@ namespace HunterAwakening
         CharacterCreator creator;
 
         /// <summary>A fresh save: choose Gon or create a Hunter, then play.</summary>
-        void BeginNewHunter() => creator.Open(Dismiss);
+        void BeginNewHunter() => creator.Open(() =>
+        {
+            Dismiss();
+            Opening.Play(session);
+        });
 
         bool FreshSave => session.Progression.TrainingSessions == 0 && !session.Progression.IsAuraAwakened
                           && !session.Progression.HasHeardStory("chosen");

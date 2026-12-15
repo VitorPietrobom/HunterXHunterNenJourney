@@ -26,6 +26,10 @@ namespace HunterAwakening.EditorTools
             { "Metal", new Color(0.22f, 0.22f, 0.24f) }, { "Accent", new Color(0.88f, 0.38f, 0.1f) },
             { "Lamp", new Color(1f, 0.82f, 0.5f) }, { "Bark", new Color(0.3f, 0.27f, 0.22f) },
             { "Flowers", new Color(0.88f, 0.32f, 0.48f) }, { "Leaves", new Color(0.25f, 0.45f, 0.18f) },
+            { "Canvas", new Color(0.62f, 0.52f, 0.36f) }, { "Rubber", new Color(0.13f, 0.13f, 0.14f) },
+            { "Straw", new Color(0.78f, 0.66f, 0.38f) }, { "Rope", new Color(0.55f, 0.45f, 0.3f) },
+            { "Sign", new Color(0.82f, 0.74f, 0.55f) }, { "Iron", new Color(0.15f, 0.15f, 0.16f) },
+            { "Paint", new Color(0.75f, 0.22f, 0.16f) },
         };
 
         static Material PropMaterial(string slot)
