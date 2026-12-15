@@ -41,7 +41,14 @@ namespace HunterAwakening.EditorTools
             BuildVillage(m);
             BuildPier(m, PierStart, 0f, 1.1f, PierLength, new[] { new Ferry.Route { area = Areas.Woods, fare = 500 } });
             ScatterIsland(terrain);
+            IslandGrass(terrain);
+            ShoreFoam(IslandHeightAt, 262f, _ => false);
+            Villagers();
+            GullFlock("Gulls (harbour)", PierStart + new Vector3(0f, 0f, -18f), 8, 30f, 16f);
+            GullFlock("Gulls (cliffs)", new Vector3(25f, 0f, 150f), 5, 45f, 55f);
+            Ambience(AmbientSynth.Profile.Island, 0.5f);
             IslandBounds();
+            IslandData(terrain);
             SaveAreaScene(Areas.Hometown);
         }
 
@@ -105,10 +112,38 @@ namespace HunterAwakening.EditorTools
             return best;
         }
 
+        const string IslandDataPath = "Assets/_Project/Art/Environment/IslandTerrain.asset";
+
+        /// <summary>
+        /// The island's TerrainData. Asset imports later in the build (textures, materials) can drop the in-memory
+        /// copy the terrain holds, so fetch it back from disk and re-attach it to the terrain and its collider.
+        /// </summary>
+        static TerrainData IslandData(Terrain terrain)
+        {
+            var data = terrain.terrainData;
+            if (data == null)
+            {
+                data = AssetDatabase.LoadAssetAtPath<TerrainData>(IslandDataPath);
+                terrain.terrainData = data;
+            }
+            var collider = terrain.GetComponent<TerrainCollider>();
+            if (collider != null && collider.terrainData != data) collider.terrainData = data;
+            return data;
+        }
+
         static Terrain BuildIslandTerrain()
         {
-            const string dataPath = MaterialDir + "/../Art/Environment/IslandTerrain.asset";
-            var data = new TerrainData { heightmapResolution = IslandRes, alphamapResolution = 512 };
+            const string dataPath = IslandDataPath;
+            // Reuse the asset rather than delete and recreate it: replacing it leaves stale references in the open
+            // editor (an invisible terrain until the project reloads).
+            var data = AssetDatabase.LoadAssetAtPath<TerrainData>(dataPath);
+            if (data == null)
+            {
+                data = new TerrainData();
+                AssetDatabase.CreateAsset(data, dataPath);
+            }
+            data.heightmapResolution = IslandRes;
+            data.alphamapResolution = 512;
             data.size = new Vector3(IslandSize, IslandHeight, IslandSize);
 
             var heights = new float[IslandRes, IslandRes];
@@ -130,8 +165,8 @@ namespace HunterAwakening.EditorTools
             };
             PaintIsland(data);
 
-            AssetDatabase.DeleteAsset(dataPath);
-            AssetDatabase.CreateAsset(data, dataPath);
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssetIfDirty(data);
             var go = Terrain.CreateTerrainGameObject(data);
             go.name = "Island";
             go.transform.position = new Vector3(-IslandSize / 2f, IslandBottom, -IslandSize / 2f);
@@ -232,6 +267,7 @@ namespace HunterAwakening.EditorTools
             var sea = Prim(PrimitiveType.Plane, "Sea", null, Vector3.zero, new Vector3(size / 10f, 1f, size / 10f), WaterMat(), false);
             sea.isStatic = true;
             sea.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            AnimateSea(sea);
         }
 
         /// <summary>Invisible walls a little way out to sea, so nobody wades off the edge of the world.</summary>
@@ -260,20 +296,31 @@ namespace HunterAwakening.EditorTools
             var plaster = new[] { Mat("HouseWhite", new Color(0.88f, 0.86f, 0.80f)), Mat("HouseCream", new Color(0.86f, 0.78f, 0.62f)), Mat("HouseBlue", new Color(0.55f, 0.68f, 0.78f)) };
             var roofs = new[] { Mat("RoofRed", new Color(0.62f, 0.22f, 0.16f)), Mat("RoofTeal", new Color(0.16f, 0.42f, 0.45f)), Mat("RoofSlate", new Color(0.25f, 0.27f, 0.32f)) };
             var wood = Mat("VillageWood", new Color(0.36f, 0.25f, 0.16f));
-            var glass = Mat("Window", new Color(0.12f, 0.16f, 0.2f));
-            var roofMesh = GableMesh();
             var rng = new System.Random(77);
+            string[] models = { "SM_HouseA", "SM_HouseB", "SM_HouseC" };
 
             // Houses on a ring around the plaza, doors facing it, leaving the south open to the harbour and the north to the road.
             int index = 0;
             foreach (float deg in new[] { 20f, 42f, 64f, 116f, 138f, 160f, 188f, 212f, 236f, 304f, 328f, 352f })
             {
                 float a = deg * Mathf.Deg2Rad;
-                float r = 21f + (float)rng.NextDouble() * 9f;
+                float r = 21f + (float)rng.NextDouble() * 8f;
                 var at = VillageCenter + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
                 float yaw = Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)) * Mathf.Rad2Deg; // face the plaza
-                var size = new Vector3(5f + (float)rng.NextDouble() * 3f, 3.2f + (float)rng.NextDouble() * 1.6f, 4.5f + (float)rng.NextDouble() * 2.5f);
-                House(root.transform, $"House {++index}", at, yaw, size, plaster[rng.Next(plaster.Length)], roofs[rng.Next(roofs.Length)], wood, glass, roofMesh);
+                // The model's origin is its front step; push it plaza-wards so the body sits where the slot is.
+                var front = at + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, -0.25f, 2.6f);
+                var colours = new Dictionary<string, Material> { { "Plaster", plaster[rng.Next(plaster.Length)] }, { "Roof", roofs[rng.Next(roofs.Length)] } };
+                var house = Prop(models[index % models.Length], root.transform, front, yaw, 1f, PropCollider.Box, colours);
+                if (house != null) house.name = $"House {index + 1}";
+                index++;
+            }
+
+            // Lamp posts round the plaza, facing in.
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i + 0.5f) / 6f * Mathf.PI * 2f;
+                var at = VillageCenter + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 13f;
+                Prop("SM_LampPost", root.transform, at, Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)) * Mathf.Rad2Deg + 180f, 1f, PropCollider.Trunk);
             }
 
             // The plaza: a well in the middle, the exam booth on its north side, crates and nets by the harbour.
@@ -291,64 +338,8 @@ namespace HunterAwakening.EditorTools
             for (int i = 0; i < 9; i++)
             {
                 var at = VillageCenter + new Vector3(-12f + (float)rng.NextDouble() * 24f, 0f, -26f + (float)rng.NextDouble() * 6f);
-                if (rng.NextDouble() < 0.5)
-                    Prim(PrimitiveType.Cube, "Crate", root.transform, at + Vector3.up * 0.4f, Vector3.one * 0.8f, wood).transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 90f, 0f);
-                else
-                    Prim(PrimitiveType.Cylinder, "Barrel", root.transform, at + Vector3.up * 0.5f, new Vector3(0.7f, 0.5f, 0.7f), wood);
+                Prop(rng.NextDouble() < 0.5 ? "SM_Crate" : "SM_Barrel", root.transform, at, (float)rng.NextDouble() * 360f);
             }
-        }
-
-        static void House(Transform parent, string name, Vector3 at, float yaw, Vector3 size, Material walls, Material roof, Material wood, Material glass, Mesh roofMesh)
-        {
-            var house = Empty(name, parent, at, yaw);
-            var t = house.transform;
-            // The body sinks a little so it sits on gently sloping ground.
-            Prim(PrimitiveType.Cube, "Walls", t, new Vector3(0f, size.y / 2f - 0.4f, 0f), size + new Vector3(0f, 0.8f, 0f), walls).transform.localPosition = new Vector3(0f, size.y / 2f - 0.4f, 0f);
-            var r = new GameObject("Roof");
-            r.transform.SetParent(t, false);
-            r.transform.localPosition = new Vector3(0f, size.y, 0f);
-            r.transform.localScale = new Vector3(size.x + 0.8f, size.y * 0.55f, size.z + 0.8f);
-            r.AddComponent<MeshFilter>().sharedMesh = roofMesh;
-            r.AddComponent<MeshRenderer>().sharedMaterial = roof;
-            r.isStatic = true;
-            Prim(PrimitiveType.Cube, "Door", t, new Vector3(0f, 1.05f, size.z / 2f + 0.02f), new Vector3(1.1f, 2.1f, 0.08f), wood, false);
-            foreach (float x in new[] { -size.x * 0.3f, size.x * 0.3f })
-                Prim(PrimitiveType.Cube, "Window", t, new Vector3(x, size.y * 0.6f, size.z / 2f + 0.02f), new Vector3(0.9f, 0.9f, 0.06f), glass, false);
-            Prim(PrimitiveType.Cube, "Chimney", t, new Vector3(size.x * 0.28f, size.y + size.y * 0.45f, -size.z * 0.15f), new Vector3(0.6f, 1.4f, 0.6f), walls, false);
-        }
-
-        /// <summary>A gabled roof: a unit triangular prism (ridge along x at y=1, eaves at y=0 and z=±0.5).</summary>
-        static Mesh GableMesh()
-        {
-            const string path = "Assets/_Project/Art/Environment/Gable.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) return existing;
-            var v = new List<Vector3>();
-            var tri = new List<int>();
-            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                int i = v.Count;
-                v.AddRange(new[] { a, b, c, d });
-                tri.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
-            }
-            void Tri(Vector3 a, Vector3 b, Vector3 c)
-            {
-                int i = v.Count;
-                v.AddRange(new[] { a, b, c });
-                tri.AddRange(new[] { i, i + 1, i + 2 });
-            }
-            Vector3 l0 = new Vector3(-0.5f, 0f, -0.5f), l1 = new Vector3(-0.5f, 0f, 0.5f), lt = new Vector3(-0.5f, 1f, 0f);
-            Vector3 r0 = new Vector3(0.5f, 0f, -0.5f), r1 = new Vector3(0.5f, 0f, 0.5f), rt = new Vector3(0.5f, 1f, 0f);
-            Quad(l0, lt, rt, r0); // south slope
-            Quad(r1, rt, lt, l1); // north slope
-            Tri(l1, lt, l0);      // west gable
-            Tri(r0, rt, r1);      // east gable
-            Quad(l0, r0, r1, l1); // underside
-            var mesh = new Mesh { name = "Gable", vertices = v.ToArray(), triangles = tri.ToArray() };
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, path);
-            return mesh;
         }
 
         // ------------------------------------------------------------------ Harbour
@@ -365,8 +356,14 @@ namespace HunterAwakening.EditorTools
                     Prim(PrimitiveType.Cylinder, "Pile", root.transform, Vector3.zero, new Vector3(0.3f, 2.2f, 0.3f), wood, false).transform.localPosition = new Vector3(x, -0.6f, -z);
 
             // A fishing boat moored alongside, and the ferry boat at the end.
-            Boat(root.transform, "Fishing Boat", new Vector3(-4.2f, 0f, -12f), 0f, 6f, Mat("BoatBlue", new Color(0.2f, 0.35f, 0.55f)), wood);
-            Boat(root.transform, "Ferry Boat", new Vector3(0f, 0f, -PierLength - 5f), 90f, 10f, Mat("BoatWhite", new Color(0.86f, 0.86f, 0.82f)), wood);
+            // Hulls sit on their waterlines: the fishing boat's is 0.45 m below its deck edge, the ferry's 0.7 m.
+            Prop("SM_FishingBoat", root.transform, new Vector3(-4.6f, 0.45f, -12f), 180f, 1f, PropCollider.Box, local: true);
+            Prop("SM_Rowboat", root.transform, new Vector3(3.4f, 0.25f, -7f), 10f, 1f, PropCollider.Box, local: true);
+            Prop("SM_Ferry", root.transform, new Vector3(0f, 0.7f, -PierLength - 5f), 90f, 1f, PropCollider.Box, local: true);
+            for (float z = 8f; z < PierLength; z += 12f)
+                Prop("SM_LampPost", root.transform, new Vector3(-1.45f, deckY + 0.12f, -z), 90f, 0.9f, PropCollider.None, local: true);
+            Prop("SM_Barrel", root.transform, new Vector3(1.2f, deckY + 0.12f, -PierLength + 3.5f), 0f, 1f, PropCollider.Box, local: true);
+            Prop("SM_Crate", root.transform, new Vector3(1.1f, deckY + 0.12f, -5f), 20f, 1f, PropCollider.Box, local: true);
 
             var post = Prim(PrimitiveType.Cube, "Ferry Post", root.transform, Vector3.zero, new Vector3(0.3f, 2f, 0.3f), m.Accent);
             post.transform.localPosition = new Vector3(1.2f, deckY + 1f, -PierLength + 1.5f);
@@ -378,20 +375,6 @@ namespace HunterAwakening.EditorTools
 
             var dock = Empty("Spawn (dock)", root.transform, new Vector3(0f, deckY + 0.1f, -PierLength + 4f), 0f, local: true);
             dock.AddComponent<AreaSpawn>().SetId(AreaSpawn.Dock);
-        }
-
-        /// <summary>A simple boat: a squashed hull, a cabin and a mast (a stand-in until modelled boats arrive).</summary>
-        static void Boat(Transform parent, string name, Vector3 local, float yaw, float length, Material hull, Material wood)
-        {
-            var boat = Empty(name, parent, local, yaw, local: true);
-            var t = boat.transform;
-            var body = Prim(PrimitiveType.Capsule, "Hull", t, Vector3.zero, new Vector3(length * 0.32f, length * 0.5f, length * 0.16f), hull);
-            body.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-            body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            body.transform.localScale = new Vector3(length * 0.3f, length * 0.5f, length * 0.14f);
-            Prim(PrimitiveType.Cube, "Deck", t, Vector3.zero, new Vector3(length * 0.26f, 0.12f, length * 0.8f), wood, false).transform.localPosition = new Vector3(0f, 0.75f, 0f);
-            Prim(PrimitiveType.Cube, "Cabin", t, Vector3.zero, new Vector3(length * 0.2f, 1.3f, length * 0.22f), hull, false).transform.localPosition = new Vector3(0f, 1.45f, -length * 0.12f);
-            Prim(PrimitiveType.Cylinder, "Mast", t, Vector3.zero, new Vector3(0.14f, length * 0.35f, 0.14f), wood, false).transform.localPosition = new Vector3(0f, 0.8f + length * 0.35f, length * 0.15f);
         }
 
         // ------------------------------------------------------------------ Trees and rocks

@@ -23,6 +23,9 @@ namespace HunterAwakening.EditorTools
 
             var lake = Prim(PrimitiveType.Cylinder, "Lake", null, new Vector3(4f, 0.02f, -30f), new Vector3(34f, 0.02f, 22f), WaterMat(), false);
             lake.isStatic = true;
+            lake.GetComponent<Renderer>().sharedMaterial = RipplingSea();
+            lake.AddComponent<TextureScroll>().Configure(new Vector2(0.002f, 0.0015f), new Vector2(-0.002f, 0.003f), 0f);
+            Ambience(AmbientSynth.Profile.Woods, 0.45f);
             BuildPier(m, new Vector3(4f, 0f, -16f), 0f, 0.2f, 22f, new[] { new Ferry.Route { area = Areas.Hometown, fare = 0 } });
 
             BuildRestBench(m);
@@ -49,7 +52,25 @@ namespace HunterAwakening.EditorTools
             NewAreaScene(d, m);
             SceneLook.ApplyLighting(fogStart: 12f, fogEnd: 150f);
             SceneLook.Apply(m.Ground, m.ArenaFloor, m.Wall, null, scenery: false, lighting: false);
-            RenderSettings.fogColor = new Color(0.55f, 0.6f, 0.56f);
+            // Overcast: a grey-green sky, a weak cool sun and soft shadows; mist does the rest.
+            const string overcastPath = "Assets/_Project/Art/Environment/SkyOvercast.mat";
+            UnityEditor.AssetDatabase.DeleteAsset(overcastPath);
+            var overcast = new Material(RenderSettings.skybox) { name = "SkyOvercast" };
+            overcast.SetColor("_SkyTint", new Color(0.5f, 0.525f, 0.5f));
+            overcast.SetColor("_GroundColor", new Color(0.3f, 0.32f, 0.28f));
+            overcast.SetFloat("_AtmosphereThickness", 1.2f);
+            overcast.SetFloat("_Exposure", 1.3f);
+            overcast.SetFloat("_SunDisk", 0f);
+            UnityEditor.AssetDatabase.CreateAsset(overcast, overcastPath);
+            RenderSettings.skybox = overcast;
+            foreach (var light in Object.FindObjectsByType<Light>())
+                if (light.type == LightType.Directional)
+                {
+                    light.intensity = 0.8f;
+                    light.color = new Color(0.82f, 0.87f, 0.86f);
+                    light.shadowStrength = 0.45f;
+                }
+            RenderSettings.fogColor = new Color(0.46f, 0.5f, 0.46f);
             RenderSettings.ambientSkyColor = new Color(0.45f, 0.5f, 0.5f);
 
             var stone = Mat("ExamStone", new Color(0.5f, 0.48f, 0.45f));
@@ -57,7 +78,6 @@ namespace HunterAwakening.EditorTools
             var mud = Mat("SwampMud", new Color(0.24f, 0.22f, 0.16f));
             var bog = Mat("SwampWater", new Color(0.12f, 0.16f, 0.12f));
             bog.SetFloat("_Smoothness", 0.85f);
-            var deadWood = Mat("DeadWood", new Color(0.3f, 0.27f, 0.22f));
             var moss = Mat("Moss", new Color(0.2f, 0.28f, 0.16f));
             var lamp = Mat("TunnelLamp", new Color(1f, 0.8f, 0.5f));
             lamp.EnableKeyword("_EMISSION");
@@ -112,7 +132,7 @@ namespace HunterAwakening.EditorTools
             }
             var hill = SceneLook.Mat("Hill", new Color(0.24f, 0.34f, 0.22f), 0.05f);
             var sphere = SceneLook.BuiltinMesh(PrimitiveType.Sphere);
-            for (float z = TunnelStart + 10f; z < TunnelStart + TunnelLength + StairsLength; z += 34f)
+            for (float z = TunnelStart + 10f; z < TunnelStart + TunnelLength - 22f; z += 34f) // stop short of the stairs' daylight
                 SceneLook.Part(tunnel.transform, "Hill", sphere, hill, new Vector3(0f, TunnelHeight - 6f + (z - TunnelStart) * 0.04f, z), new Vector3(80f, 34f, 48f), Quaternion.identity, shadows: false);
             for (float z = TunnelStart + 40f; z <= TunnelStart + TunnelLength; z += 40f) Checkpoint(new Vector3(0f, 0f, z));
 
@@ -153,7 +173,7 @@ namespace HunterAwakening.EditorTools
             {
                 var at = new Vector3(R(-100f, 100f), SwampY, R(swampStart + 8f, swampStart + 215f));
                 if (Mathf.Abs(at.x) < 7f || (at - TowerCenter).magnitude < TowerRadius + 12f || (at - BeastClearing(swampStart)).magnitude < 16f) continue;
-                DeadTree(swamp.transform, at, R(0.8f, 1.6f), deadWood, rng);
+                Prop($"SM_DeadTree{rng.Next(1, 4)}", swamp.transform, at + Vector3.down * 0.2f, R(0f, 360f), R(0.8f, 1.5f), PropCollider.Trunk);
             }
             for (int i = 0; i < 24; i++)
             {
@@ -173,16 +193,10 @@ namespace HunterAwakening.EditorTools
 
             // The tower: a stone drum rising out of the swamp; its top is the duel ring.
             var tower = new GameObject("Tower");
-            Prim(PrimitiveType.Cylinder, "Tower Body", tower.transform, TowerCenter + Vector3.up * (TowerHeight / 2f), new Vector3(TowerRadius * 2f, TowerHeight / 2f, TowerRadius * 2f), darkStone);
+            // The keep is modelled (38 m drum, crenellated crown); the duel floor fills its top inside the merlons.
+            Prop("SM_ExamTower", tower.transform, TowerCenter, 0f, 1f, PropCollider.Mesh);
             var topY = TowerCenter.y + TowerHeight;
-            Prim(PrimitiveType.Cylinder, "Duel Floor", tower.transform, new Vector3(TowerCenter.x, topY + 0.1f, TowerCenter.z), new Vector3(TowerRadius * 2.4f, 0.1f, TowerRadius * 2.4f), stone);
-            const int posts = 20;
-            for (int i = 0; i < posts; i++)
-            {
-                float a = i / (float)posts * Mathf.PI * 2f;
-                var at = new Vector3(TowerCenter.x + Mathf.Cos(a) * TowerRadius * 1.15f, topY + 0.8f, TowerCenter.z + Mathf.Sin(a) * TowerRadius * 1.15f);
-                Prim(PrimitiveType.Cube, "Parapet", tower.transform, at, new Vector3(1.2f, 1.4f, 1.2f), darkStone).transform.rotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
-            }
+            Prim(PrimitiveType.Cylinder, "Duel Floor", tower.transform, new Vector3(TowerCenter.x, topY + 0.05f, TowerCenter.z), new Vector3(17.4f, 0.1f, 17.4f), stone);
             var duelSpot = Empty("Duel Spot", tower.transform, new Vector3(TowerCenter.x, topY + 0.2f, TowerCenter.z - 5f), 0f).transform;
             var examineeSpot = Empty("Examinee Spot", tower.transform, new Vector3(TowerCenter.x, topY + 0.2f, TowerCenter.z + 5f), 180f).transform;
             var examinee = BuildRivalFighter("Examinee", tower.transform, examineeSpot.position + Vector3.up * 1f, 180f, m);
@@ -207,27 +221,43 @@ namespace HunterAwakening.EditorTools
 
             var course = new GameObject("Exam Course").AddComponent<ExamCourse>();
             course.Configure(checkpoints.ToArray(), beasts.ToArray(), duelSpot, examineeSpot, examinee);
+
+            // The other candidates crowd the plaza facing the examiner at the tunnel mouth; they run the Marathon too.
+            var crowdRoot = new GameObject("Candidates");
+            var candidates = new List<Transform>();
+            var crowdRng = new System.Random(287);
+            string[] builds = { "SM_Candidate", "SM_CandidateSlim", "SM_CandidateBig", "SM_Candidate" };
+            for (int i = 0; candidates.Count < 26 && i < 400; i++)
+            {
+                var at = new Vector3((float)crowdRng.NextDouble() * 30f - 15f, 0f, (float)crowdRng.NextDouble() * 22f - 13f);
+                if (new Vector2(at.x, at.z - 4f).magnitude < 2.6f) continue; // the player's spot
+                if (candidates.Exists(c => Vector3.Distance(c.position, at) < 1.6f)) continue;
+                var person = Person(builds[candidates.Count % builds.Length], $"Candidate {candidates.Count + 1}", crowdRoot.transform, at,
+                    (float)crowdRng.NextDouble() * 50f - 25f, candidates.Count, true);
+                if (person != null) candidates.Add(person.transform);
+            }
+            var suit = new Dictionary<string, Material>
+            {
+                { "Clothes", Mat("ExaminerSuit", new Color(0.32f, 0.22f, 0.45f)) }, { "Pants", Mat("ExaminerTrousers", new Color(0.18f, 0.14f, 0.24f)) },
+                { "Hair", Mat("Hair3", new Color(0.5f, 0.5f, 0.52f)) },
+            };
+            var examiner = Prop("SM_Examiner", null, new Vector3(0f, 0f, 12f), 180f, 1f, PropCollider.None, suit);
+            examiner.name = "Examiner";
+            foreach (var t in examiner.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+            examiner.AddComponent<FigureAnimator>();
+            var gather = Empty("Crowd Gather", tower.transform, TowerCenter + new Vector3(0f, 0f, -22f), 0f).transform;
+            var watchWilds = Empty("Examiner (Wilds)", swamp.transform, clearing + new Vector3(0f, 0f, -17f), 0f).transform;
+            var watchDuel = Empty("Examiner (Duel)", tower.transform, new Vector3(TowerCenter.x + 7.2f, topY + 0.1f, TowerCenter.z), -90f).transform;
+            new GameObject("Exam Crowd").AddComponent<ExamCrowd>().Configure(candidates.ToArray(), examiner.transform, gather, watchWilds, watchDuel);
+            foreach (var corner in new[] { new Vector3(-17f, 0f, -14f), new Vector3(17f, 0f, -14f), new Vector3(-9f, 0f, 13f), new Vector3(9f, 0f, 13f) })
+                Prop("SM_LampPost", plaza.transform, corner, corner.x < 0 ? 90f : -90f, 1.1f, PropCollider.Trunk);
+
+            SwampAir(new Vector3(0f, SwampY, swampStart + 110f), new Vector2(200f, 200f));
+            Ambience(AmbientSynth.Profile.ExamSite, 0.5f);
             SaveAreaScene(Areas.Exam);
         }
 
         static Vector3 BeastClearing(float swampStart) => new Vector3(0f, SwampY, swampStart + 110f);
 
-        /// <summary>A leafless swamp tree: a leaning trunk and a few crooked branches.</summary>
-        static void DeadTree(Transform parent, Vector3 at, float size, Material wood, System.Random rng)
-        {
-            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
-            var tree = Empty("Dead Tree", parent, at, R(0f, 360f));
-            var lean = Quaternion.Euler(R(-8f, 8f), 0f, R(-8f, 8f));
-            var trunk = Prim(PrimitiveType.Cylinder, "Trunk", tree.transform, Vector3.zero, new Vector3(0.45f, 3.5f, 0.45f) * size, wood);
-            trunk.transform.localPosition = lean * Vector3.up * 3.5f * size;
-            trunk.transform.localRotation = lean;
-            for (int k = 0; k < 4; k++)
-            {
-                float h = R(3.2f, 6.2f) * size;
-                var branch = Prim(PrimitiveType.Cylinder, "Branch", tree.transform, Vector3.zero, new Vector3(0.16f, 1.2f, 0.16f) * size, wood, false);
-                branch.transform.localRotation = Quaternion.Euler(R(35f, 70f), k * 90f + R(-30f, 30f), 0f);
-                branch.transform.localPosition = lean * Vector3.up * h + branch.transform.localRotation * Vector3.up * 1.1f * size;
-            }
-        }
     }
 }

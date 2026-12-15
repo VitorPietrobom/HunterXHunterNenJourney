@@ -28,6 +28,9 @@ namespace HunterAwakening
         public static HunterExam Instance { get; private set; }
         public Stage Current { get; private set; }
         public bool Running => Current != Stage.None;
+        /// <summary>True while the current trial's clock is running (after its briefing).</summary>
+        public bool Timing => timerRunning;
+        public float TimeLeft => timeLeft;
 
         GameSession session;
         PlayerContext player;
