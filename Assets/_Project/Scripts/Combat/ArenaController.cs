@@ -42,7 +42,9 @@ namespace HunterAwakening
             float best = Progression.BestSparringTime(tier.id);
             string record = best > 0f ? $" · best {best:0.0}s" : "";
             return $"[E] Spar vs {tier.displayName} (HP {tier.maxHealth:0}, hits {tier.attackDamage:0}{record})   [ / ] change opponent\n" +
-                   "<size=11>Fights train Durability, Coordination and Endurance; reading wind-ups with Gyo trains Perception.</size>";
+                   (Quests.NenKnown(Progression) // nothing about Nen before the player has seen it
+                       ? "<size=11>Fights train Durability, Coordination and Endurance; reading wind-ups with Gyo trains Perception.</size>"
+                       : "<size=11>Fights train Durability, Coordination and Endurance.</size>");
         }
 
         public override void Adjust(int delta)

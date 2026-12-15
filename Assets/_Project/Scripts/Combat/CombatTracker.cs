@@ -143,7 +143,7 @@ namespace HunterAwakening
                 r.weaknesses.Add($"Ren broke under pressure {renBreaks}× — your output outpaces your control. Train Control Precision at the Aura Mat.");
             if (p.IsAuraAwakened && renHits == 0 && hitsLanded >= 5)
                 r.weaknesses.Add("You never struck with Ren. Hold R as you hit an opening: Ren hits break guard, stagger and knock back.");
-            if (!p.IsAuraAwakened && !won && p.TrainingSessions >= 3)
+            if (!p.IsAuraAwakened && Quests.NenKnown(p) && !won && p.TrainingSessions >= 3)
                 r.weaknesses.Add("Your aura is still dormant. Meditate at the Meditation Stone to awaken it.");
             if (won && r.weaknesses.Count == 0)
                 r.weaknesses.Add($"A clean win. Try a stronger opponent at the arena post ([ / ]) — the {tier.displayName} will not get stronger.");

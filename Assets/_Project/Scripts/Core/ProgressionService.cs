@@ -313,6 +313,9 @@ namespace HunterAwakening
         /// <summary>Story beats already told (Kite's conversations, the ending). Quiet: no history entry.</summary>
         public bool HasHeardStory(string id) => state.knowledge.Contains("story:" + id);
 
+        /// <summary>Takes a story mark back (cheats, for re-testing a story beat such as the Hunter Exam).</summary>
+        public void ForgetStory(string id) => state.knowledge.Remove("story:" + id);
+
         public void MarkStory(string id)
         {
             if (!HasHeardStory(id)) state.knowledge.Add("story:" + id);

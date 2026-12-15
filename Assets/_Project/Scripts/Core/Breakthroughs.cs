@@ -36,7 +36,7 @@ namespace HunterAwakening
         public static readonly Definition[] All =
         {
             new Definition(PerfectForm, "Perfect Form", "Complete a Lift Rack set at ≥88% of your 1RM with ≥90% form.", "Lift form window 20% wider.", false),
-            new Definition(IronBody, "Iron Body", "Defeat the Veteran Hunter or the Elite Nen User.", "+10% max health.", false),
+            new Definition(IronBody, "Iron Body", "Defeat the Veteran Hunter or the Elite.", "+10% max health.", false),
             new Definition(TenInMotion, "Ten in Motion", "Keep Ten up while sprinting for 8 s without stopping.", "Sprinting costs 20% less stamina.", true),
             new Definition(UnbrokenRen, "Unbroken Ren", "In a match, hold Ren for 10 s and absorb 2 hits without it breaking.", "Ren is 30% less likely to break.", true),
             new Definition(ReadAndAnswer, "Read and Answer", "In one match, parry or perfectly dodge 3 attacks with Gyo active.", "Gyo's parry and dodge bonuses +50%.", true),

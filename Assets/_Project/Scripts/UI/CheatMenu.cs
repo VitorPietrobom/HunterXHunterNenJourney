@@ -169,7 +169,19 @@ namespace HunterAwakening
             if (Button(P.HasHeardStory(Quests.AntsArc) ? "Ants (done)" : "Wake the ants", 3)) { P.MarkStory(Quests.AntsArc); P.MarkStory("hunt"); Changed(); }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            if (Button(P.HasHeardStory(Quests.Licensed) ? "Licensed (done)" : "Hunter License", 2)) { P.MarkStory(Quests.Licensed); Changed(); }
+            if (P.HasHeardStory(Quests.Licensed))
+            {
+                // Back to an unlicensed applicant, so the exam can be taken again.
+                if (Button("Remove License", 2))
+                {
+                    P.ForgetStory(Quests.Licensed);
+                    var hunter = Quests.Entry(P, "hunter");
+                    if (hunter != null && hunter.done) { hunter.done = false; hunter.step = Mathf.Max(0, hunter.step - 1); }
+                    Changed();
+                    session.PushNotice("Hunter License removed — apply at the exam booth to take the exam again.", 3f);
+                }
+            }
+            else if (Button("Hunter License", 2)) { P.MarkStory(Quests.Licensed); Changed(); }
             if (Button("+1000 Jenny", 2)) { P.State.jenny += 1000; Changed(); }
             GUILayout.EndHorizontal();
         }
