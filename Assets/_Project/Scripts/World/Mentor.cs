@@ -34,7 +34,7 @@ namespace HunterAwakening
                 "You saw it, didn't you? That fighter was wrapped in something, and every blow landed harder than it should have.",
                 "It's called Nen. Everyone leaks a little life energy — aura — all the time. A few people learn to hold it, push it, shape it. The rest never notice.",
                 "I'm Kite. Hunter. And you're Gon — Ging's kid. I found your father once, back when I was about your age.",
-                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then sit at the Meditation Stone and feel what's leaking out of you. I'll show you how."),
+                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then go to the clearing west of the gym — the Nen grounds — sit at the Meditation Stone and feel what's leaking out of you. I'll show you how."),
             new Beat("awakened", p => p.IsAuraAwakened,
                 "You felt it, didn't you? That warmth, like steam coming off your skin. That's your aura. Most people never notice it.",
                 "Keep it close with Ten — press T. Shut it off completely with Zetsu, Z, and you'll vanish to anyone sensing for you. Push it out with Ren, hold R, and every punch carries it.",
@@ -74,7 +74,7 @@ namespace HunterAwakening
                 "You saw it, didn't you? That fighter was wrapped in something, and every blow landed harder than it should have.",
                 "It's called Nen. Everyone leaks a little life energy — aura — all the time. A few people learn to hold it, push it, shape it. The rest never notice.",
                 "I'm Kite. Hunter. You must be {name} — I've seen you training.",
-                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then sit at the Meditation Stone and feel what's leaking out of you. I'll show you how.",
+                "If you want to learn it: condition your body first — the lift, the sprints, the pads. Then go to the clearing west of the gym — the Nen grounds — sit at the Meditation Stone and feel what's leaking out of you. I'll show you how.",
             },
             ["enhancer"] = new[]
             {

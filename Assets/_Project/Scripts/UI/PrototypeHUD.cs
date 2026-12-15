@@ -302,9 +302,9 @@ namespace HunterAwakening
             if (!p.IsAuraAwakened)
                 return p.TrainingSessions < 3
                     ? $"Condition your body: complete training sessions ({p.TrainingSessions}/3) at the Lift Rack, Sprint Course or Precision Pads."
-                    : "Meditate at the Meditation Stone to awaken your aura.";
+                    : "Meditate at the Meditation Stone in the Nen grounds, west of the gym, to awaken your aura." + Opening.NenGroundsBearing;
             if (!p.KnowsInsight(WaterDivination.EnhancerInsight))
-                return "Learn your Nen type: Water Divination, the glass beside the Meditation Stone. Press E, then hold Ren (R).";
+                return "Learn your Nen type: Water Divination, the glass beside the Meditation Stone in the Nen grounds. Press E, then hold Ren (R)." + Opening.NenGroundsBearing;
             if (p.BestSparringTime("rival") <= 0f)
                 return "Beat the Sparring Rival: dodge or parry the red wind-up, then punish the yellow opening.";
             bool ken = p.KnowsInsight(AuraController.KenInsight);

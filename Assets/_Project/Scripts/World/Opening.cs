@@ -42,6 +42,14 @@ namespace HunterAwakening
             : cachedLift != null ? cachedLift : cachedLift = Object.FindAnyObjectByType<LiftDrill>();
         static LiftDrill cachedLift;
 
+        /// <summary>The Meditation Stone at the Nen grounds, for directions (null outside the hometown).</summary>
+        public static AwakeningStone NenGrounds => Areas.Current != Areas.Hometown ? null
+            : cachedStone != null ? cachedStone : cachedStone = Object.FindAnyObjectByType<AwakeningStone>(FindObjectsInactive.Include);
+        static AwakeningStone cachedStone;
+
+        /// <summary>" (85 m W)" to the Nen grounds, or "".</summary>
+        public static string NenGroundsBearing => NenGrounds != null ? Bearing(NenGrounds.transform.position, 12f) : "";
+
         /// <summary>"  (120 m N)" from the player to a point, or "" when there's no player or it's close.</summary>
         public static string Bearing(Vector3 target, float hideWithin = 6f)
         {

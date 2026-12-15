@@ -74,6 +74,7 @@ namespace HunterAwakening
 
             new Chapter("Nen Basics", NenSeen,
                 new Entry("Aura stations",
+                    "They stand in the <b>Nen grounds</b>, the clearing west of the gym. " +
                     "<b>Aura Mat</b> — aura control (Ten). <b>Ren Circle</b> — aura output (Ren). <b>Gyo Stones</b> — Perception. " +
                     "<b>[ / ]</b> changes the difficulty, like the gyms."),
                 new Entry("Aura awakening",

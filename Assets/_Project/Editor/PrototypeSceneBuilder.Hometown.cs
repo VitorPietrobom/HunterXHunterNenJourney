@@ -20,6 +20,9 @@ namespace HunterAwakening.EditorTools
         const float VillageRadius = 32f;
         static readonly Vector3 YardCenter = new Vector3(10f, 7f, -30f);
         const float YardRadius = 52f;
+        /// <summary>The Nen grounds: a clearing west of the gym where the Nen stations stand, apart from physical training.</summary>
+        static readonly Vector3 NenGroundsCenter = new Vector3(-82f, 14f, -30f);
+        const float NenGroundsRadius = 17f;
         /// <summary>The dirt road from the plaza up to the yard.</summary>
         static readonly Vector2[] Road = { new Vector2(0f, -122f), new Vector2(-5f, -105f), new Vector2(3f, -92f), new Vector2(8f, -80f) };
         /// <summary>Where the pier leaves the beach (the harbour shore is cut below the plaza).</summary>
@@ -38,6 +41,7 @@ namespace HunterAwakening.EditorTools
 
             // The yard's layout is centred on (4, 0, -8) in its own space (the old map's play centre).
             BuildTrainingYard(d, m, player, YardCenter - new Vector3(4f, 0f, -8f), 0f);
+            MoveNenStations(NenGroundsCenter);
             BuildVillage(m);
             BuildPier(m, PierStart, 0f, 1.1f, PierLength, new[] { new Ferry.Route { area = Areas.Woods, fare = 500 } });
             ScatterIsland(terrain);
@@ -52,6 +56,29 @@ namespace HunterAwakening.EditorTools
             IslandBounds();
             IslandData(terrain);
             SaveAreaScene(Areas.Hometown);
+        }
+
+        /// <summary>
+        /// The gym is physical training only: the Nen stations (built with the yard) move out to their own clearing,
+        /// the Nen grounds, still hidden until the player has seen Nen.
+        /// </summary>
+        static void MoveNenStations(Vector3 center)
+        {
+            var yard = GameObject.Find("Training Yard");
+            var stations = yard != null ? yard.transform.Find("Nen Stations") : null;
+            if (stations == null)
+            {
+                Debug.LogError("[Hunter Awakening] No Nen Stations under the Training Yard to move.");
+                return;
+            }
+            Vector3 middle = Vector3.zero;
+            int n = 0;
+            foreach (Transform c in stations) { middle += c.position; n++; }
+            middle /= Mathf.Max(1, n);
+            var grounds = new GameObject("Nen Grounds").transform;
+            grounds.position = new Vector3(center.x, center.y, center.z);
+            stations.SetParent(grounds, true);
+            stations.position += new Vector3(center.x - middle.x, center.y - yard.transform.position.y, center.z - middle.z);
         }
 
         // ------------------------------------------------------------------ Terrain
@@ -79,6 +106,7 @@ namespace HunterAwakening.EditorTools
             float y = IslandShape(x, z);
             y = Carve(y, x, z, VillageCenter, VillageRadius, 22f);
             y = Carve(y, x, z, YardCenter, YardRadius, 26f);
+            y = Carve(y, x, z, NenGroundsCenter, NenGroundsRadius, 18f);
             // The harbour: below the plaza the shore drops to a beach and into the cove.
             float harbour = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(75f, 50f, Mathf.Abs(x)));
             float beach = Mathf.Lerp(2.4f, -3.5f, Mathf.InverseLerp(-178f, -200f, z));
@@ -401,6 +429,7 @@ namespace HunterAwakening.EditorTools
             {
                 if (new Vector2(p.x - VillageCenter.x, p.z - VillageCenter.z).magnitude < VillageRadius + margin) return false;
                 if (new Vector2(p.x - YardCenter.x, p.z - YardCenter.z).magnitude < YardRadius + margin) return false;
+                if (new Vector2(p.x - NenGroundsCenter.x, p.z - NenGroundsCenter.z).magnitude < NenGroundsRadius + margin) return false;
                 if (DistanceToRoad(p.x, p.z) < 6f + margin * 0.3f) return false;
                 return p.z > PierStart.z + 6f || Mathf.Abs(p.x) > 20f;
             }
