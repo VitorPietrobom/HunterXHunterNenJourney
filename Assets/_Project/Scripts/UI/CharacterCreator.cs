@@ -43,9 +43,11 @@ namespace HunterAwakening
             session ??= GetComponent<GameSession>(); // may be opened before its own Awake ran
             onDone = done;
             nenMode = false;
-            profile = new HunterProfile { custom = true, name = "", body = "Gon", hatsuName = "", hatsuSource = "", generatedSource = "" };
+            profile = new HunterProfile { custom = true, name = "", body = DefaultBody, hatsuName = "", hatsuSource = "", generatedSource = "" };
             picks.Clear();
-            bodyIndex = 0;
+            var names = Bodies != null ? Bodies.Names : null;
+            bodyIndex = names != null ? Mathf.Max(0, System.Array.IndexOf(names, DefaultBody)) : 0;
+            if (names != null && names.Length > 0) profile.body = names[bodyIndex];
             autoColor = true;
             page = Page.Choice;
         }
@@ -69,6 +71,9 @@ namespace HunterAwakening
 
         /// <summary>Where "Back" leads from the interview pages.</summary>
         Page Start => nenMode ? Page.NenIntro : Page.Customize;
+
+        /// <summary>A created Hunter starts on the game's own original body (Art/Characters/Rivals/Hunter).</summary>
+        const string DefaultBody = "Hunter";
 
         PlayerBodies Bodies => session.Player != null ? session.Player.GetComponent<PlayerBodies>() : null;
 

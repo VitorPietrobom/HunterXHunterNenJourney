@@ -61,6 +61,12 @@ namespace HunterAwakening.EditorTools
                 toon.SetTextureOffset("_BaseMap", source.GetTextureOffset("_BaseMap"));
             }
             toon.SetColor("_BaseColor", source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : source.color);
+            // A painted face decal (eyes, brows, mouth on a transparent sheet over the head): cut out, no outline.
+            if (source.name == "Face")
+            {
+                toon.SetFloat("_Cutoff", 0.5f);
+                toon.SetFloat("_OutlineWidth", 0f);
+            }
             EditorUtility.SetDirty(toon);
             return toon;
         }

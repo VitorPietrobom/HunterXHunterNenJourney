@@ -653,7 +653,7 @@ namespace HunterAwakening.EditorTools
         }
 
         /// <summary>The bodies a created Hunter can choose: the player's own model plus the other rigged characters.</summary>
-        static readonly (string name, float height)[] PlayerBodyOptions = { ("Killua", 2f), ("Kurapika", 2.2f), ("Kite", 2.3f) };
+        static readonly (string name, float height)[] PlayerBodyOptions = { ("Hunter", 2f), ("Killua", 2f), ("Kurapika", 2.2f), ("Kite", 2.3f) };
 
         static void AttachPlayerBodies(GameObject player, CharacterController controller, GameObject main, string mainName)
         {
