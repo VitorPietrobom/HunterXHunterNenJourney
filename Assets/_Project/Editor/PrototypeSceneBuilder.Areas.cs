@@ -134,8 +134,11 @@ namespace HunterAwakening.EditorTools
             }
             var hill = SceneLook.Mat("Hill", new Color(0.24f, 0.34f, 0.22f), 0.05f);
             var sphere = SceneLook.BuiltinMesh(PrimitiveType.Sphere);
-            for (float z = TunnelStart + 10f; z < TunnelStart + TunnelLength - 22f; z += 34f) // stop short of the stairs' daylight
-                SceneLook.Part(tunnel.transform, "Hill", sphere, hill, new Vector3(0f, TunnelHeight - 6f + (z - TunnelStart) * 0.04f, z), new Vector3(80f, 34f, 48f), Quaternion.identity, shadows: false);
+            // The mounds rest on the tunnel roof (cutting into the passage, they showed as a green wall inside it).
+            // The first mound sits behind the plaza's cliffs (its near face ~6 m past the tunnel mouth): further forward it
+            // swallowed half the plaza and the gate. Stop short of the stairs' daylight.
+            for (float z = TunnelStart + 30f; z < TunnelStart + TunnelLength - 22f; z += 34f)
+                SceneLook.Part(tunnel.transform, "Hill", sphere, hill, new Vector3(0f, TunnelHeight + 9.5f + (z - TunnelStart) * 0.04f, z), new Vector3(80f, 16f, 48f), Quaternion.identity, shadows: false);
             for (float z = TunnelStart + 40f; z <= TunnelStart + TunnelLength; z += 40f) Checkpoint(new Vector3(0f, 0f, z));
 
             // The stairs up to the swamp, inside a walled climb.
@@ -256,6 +259,7 @@ namespace HunterAwakening.EditorTools
             foreach (var corner in new[] { new Vector3(-17f, 0f, -14f), new Vector3(17f, 0f, -14f), new Vector3(-9f, 0f, 13f), new Vector3(9f, 0f, 13f) })
                 Prop("SM_LampPost", plaza.transform, corner, corner.x < 0 ? 90f : -90f, 1.1f, PropCollider.Trunk);
 
+            DressExamSite(plaza.transform, tunnel.transform, swamp.transform, swampStart);
             SwampAir(new Vector3(0f, SwampY, swampStart + 110f), new Vector2(200f, 200f));
             Ambience(AmbientSynth.Profile.ExamSite, 0.5f);
             SaveAreaScene(Areas.Exam);
