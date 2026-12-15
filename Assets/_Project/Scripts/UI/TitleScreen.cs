@@ -156,7 +156,7 @@ namespace HunterAwakening
             HudGui.ShadowLabel(new Rect(cx - 500, top + 82 * k, 1000, 90 * k), "<b>AWAKENING</b>", bigGold);
             float lineY = top + 186 * k;
             HudGui.Fill(new Rect(cx - 60, lineY, 120, 2), HudGui.Gold);
-            HudGui.ShadowLabel(new Rect(cx - 300, lineY + 12, 600, 24), "Train your body. Awaken your aura. Earn your strength.", HudGui.Center);
+            HudGui.ShadowLabel(new Rect(cx - 300, lineY + 12, 600, 24), "Train your body. Pass the Hunter Exam. Earn your strength.", HudGui.Center);
 
             const float w = 300f;
             float y = Screen.height * 0.58f;
@@ -250,7 +250,10 @@ namespace HunterAwakening
         static string Describe(PlayerState s)
         {
             var h = s.hunter;
-            string name = h != null && h.custom ? $"{h.name} <color=#9aa4b2>({(h.NenRevealed ? h.nenType.ToString() : "Nen unknown")})</color>" : "Gon <color=#9aa4b2>(Enhancer)</color>";
+                        // The Nen type is only shown once it's been revealed in play.
+            string name = h != null && h.custom
+                ? (h.NenRevealed ? $"{h.name} <color=#9aa4b2>({h.nenType})</color>" : h.name)
+                : s.aura != null && s.aura.awakened ? "Gon <color=#9aa4b2>(Enhancer)</color>" : "Gon";
             string when = System.DateTime.TryParse(s.lastSavedUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t)
                 ? t.ToLocalTime().ToString("d MMM, HH:mm") : "—";
             return $"{name}\n<size=12><color=#9aa4b2>Hunter Level {StatEffects.HunterLevel(s.hunterXp)} · {s.trainingSessions} sessions · {s.clearedEncounters.Count} camps cleared · saved {when}</color></size>";

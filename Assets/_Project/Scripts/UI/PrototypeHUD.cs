@@ -60,7 +60,7 @@ namespace HunterAwakening
                 DrawPrompt();
                 DrawNotices(session);
             }
-            if (session.ShowHelp) DrawHelp();
+            if (session.ShowHelp) DrawHelp(session.Progression);
             if (GameSettings.ShowFps) DrawFrameRate();
 
             if (session.Paused)
@@ -97,7 +97,9 @@ namespace HunterAwakening
             if (left > 0)
             {
                 goal = $"Clear the chimera ant camps  <color=#ffc552>{total - left}/{total}</color>";
-                detail = !session.Progression.IsAuraAwakened
+                detail = !Quests.NenKnown(session.Progression)
+                    ? "They lurk in the woods — too strong for an untrained body. Keep training."
+                    : !session.Progression.IsAuraAwakened
                     ? "They lurk in the woods — too strong for an untrained body. Train and awaken your aura first."
                     : left == total ? "They lurk in the woods. Pull them one at a time; Zetsu lets you sneak up for an ambush."
                     : "They lurk in the woods. Each camp is tougher than the last — train between hunts.";
@@ -237,6 +239,10 @@ namespace HunterAwakening
 
         public static string NextGoal(ProgressionService p)
         {
+            if (!Quests.NenKnown(p))
+                return p.TrainingSessions < 3
+                    ? $"Condition your body: complete training sessions ({p.TrainingSessions}/3) at the Lift Rack, Sprint Course or Precision Pads."
+                    : "Keep training your body, and test yourself at the arena post.";
             if (!p.IsAuraAwakened)
                 return p.TrainingSessions < 3
                     ? $"Condition your body: complete training sessions ({p.TrainingSessions}/3) at the Lift Rack, Sprint Course or Precision Pads."
@@ -399,15 +405,17 @@ namespace HunterAwakening
             GUI.color = old;
         }
 
-        void DrawHelp()
+        void DrawHelp(ProgressionService p)
         {
-            const string text =
+            string text =
                 "<b>Controls</b>\n" +
                 "WASD move · Mouse look · Shift sprint · Space jump · Ctrl dodge\n" +
                 "LMB light · RMB heavy · Q block (tap just before a hit to parry)\n" +
                 "E interact · [ / ] drill intensity · Space/LMB drill action\n" +
-                "T Ten · hold R Ren · Z Zetsu · hold G Gyo · Ten+Ren Ken\n" +
-                "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n" +
+                (p != null && p.IsAuraAwakened
+                    ? "T Ten · hold R Ren · Z Zetsu · hold G Gyo · Ten+Ren Ken\n" +
+                      "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n"
+                    : "") +
                 "Middle mouse / X lock on · light, light, heavy combo\n" +
                 "Tab dashboard and Hunter's Guide · Esc pause/settings · F5 save · F9 reload · , + . cheats · F1 hide";
             const float w = 460f;

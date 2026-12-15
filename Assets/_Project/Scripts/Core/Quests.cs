@@ -91,7 +91,7 @@ namespace HunterAwakening
                     new Step(p => "Beat the Rookie at the arena post.", p => p.BestSparringTime("rookie") > 0f, jenny: 300, xp: 10f),
                     new Step(p => "Beat the Sparring Rival (choose it at the post with ] ).", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
                     new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
-                    new Step(p => "Beat the Elite Nen User.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
+                    new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
                 }),
 
             new Quest("nen", "A Power You Don't Understand", true,
@@ -169,6 +169,12 @@ namespace HunterAwakening
 
         /// <summary>The ant camps and the castle only exist once the rumour has been followed (or for old saves that fought them).</summary>
         public static bool AntsAwake(ProgressionService p) => p.HasHeardStory(AntsArc) || AnyCampCleared();
+
+        /// <summary>
+        /// Whether the player knows Nen exists: they've seen it used, met Kite, hold a license or already use it.
+        /// Until then the game shows no Nen at all (no stations, guide chapters, aura stats or controls).
+        /// </summary>
+        public static bool NenKnown(ProgressionService p) => KitePresent(p);
 
         /// <summary>Kite is around once you've seen Nen (or already use it).</summary>
         public static bool KitePresent(ProgressionService p) => p.HasHeardStory(SawNen) || p.HasHeardStory(KiteTaught)

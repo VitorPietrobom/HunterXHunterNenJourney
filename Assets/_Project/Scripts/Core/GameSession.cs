@@ -123,13 +123,36 @@ namespace HunterAwakening
             if (leavingScene || player == null) return;
             var s = Progression.State;
             string spawnId = Areas.TakePendingSpawn();
-            if (spawnId == null && s.hasPosition && Areas.Current == s.area)
+            if (spawnId == null && s.hasPosition && Areas.Current == s.area && OnSolidGround(s.position))
             {
                 player.Motor.Teleport(s.position, s.yaw);
                 return;
             }
             var spawn = AreaSpawn.Find(spawnId ?? AreaSpawn.Start);
             if (spawn != null) player.Motor.Teleport(spawn.transform.position + Vector3.up * 1.05f, spawn.transform.eulerAngles.y);
+        }
+
+        /// <summary>
+        /// Whether a saved position is standing on something rather than buried in a hill or hanging over nothing
+        /// (saves from before the areas split, or a bad teleport). Otherwise the player starts at the area's spawn.
+        /// </summary>
+        static bool OnSolidGround(Vector3 position)
+        {
+            var terrain = Terrain.activeTerrain;
+            if (terrain != null && terrain.terrainData != null
+                && terrain.SampleHeight(position) + terrain.transform.position.y > position.y + 1.5f)
+                return false; // under the hillside
+            return Physics.Raycast(position + Vector3.up * 1.5f, Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>Fell out of the world (through the ground, off an edge): back to the area's start.</summary>
+        void RescueFromVoid()
+        {
+            if (player == null || player.transform.position.y > -30f) return;
+            var spawn = AreaSpawn.Find(AreaSpawn.Start);
+            if (spawn == null) return;
+            player.Motor.Teleport(spawn.transform.position + Vector3.up * 1.05f, spawn.transform.eulerAngles.y);
+            PushNotice("You found your way back.", 2.5f);
         }
 
         /// <summary>Saves and loads another area (see <see cref="Areas.Travel"/>). The exam site isn't saved as your area.</summary>
@@ -155,6 +178,7 @@ namespace HunterAwakening
         void Update()
         {
             float dt = Time.deltaTime;
+            RescueFromVoid();
             Progression.TickActiveTime(dt, IsResting);
             notices.RemoveAll(n => Time.unscaledTime > n.expires);
 

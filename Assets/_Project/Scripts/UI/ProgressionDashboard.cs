@@ -102,6 +102,7 @@ namespace HunterAwakening
         {
             HudGui.SectionHeader("Body");
             foreach (var id in AttributeInfo.Physical) AttributeRow(p, id);
+            if (!Quests.NenKnown(p)) return; // nothing about aura before Nen has been seen
             HudGui.SectionHeader("Aura");
             if (!p.IsAuraAwakened)
             {
@@ -158,7 +159,7 @@ namespace HunterAwakening
                 GUILayout.Label($"<b>{b.title}</b>{(progress.Length > 0 ? $"  <size=11>({progress})</size>" : "")}", HudGui.Label);
                 GUILayout.Label($"{b.challenge} Reward: {b.reward}", HudGui.Small);
             }
-            if (!p.IsAuraAwakened) GUILayout.Label("More breakthroughs appear once your aura is awakened.", HudGui.Small);
+            if (!p.IsAuraAwakened && Quests.NenKnown(p)) GUILayout.Label("More breakthroughs appear once your aura is awakened.", HudGui.Small);
         }
 
         static void DrawMastery(ProgressionService p)

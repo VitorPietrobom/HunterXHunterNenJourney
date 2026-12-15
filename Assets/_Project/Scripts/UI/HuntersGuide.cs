@@ -32,15 +32,24 @@ namespace HunterAwakening
         {
             public readonly string name;
             public readonly Entry[] entries;
+            /// <summary>Whether the chapter is listed at all (Nen chapters stay hidden until Nen has been seen).</summary>
+            public readonly Func<ProgressionService, bool> visible;
 
-            public Chapter(string name, params Entry[] entries)
+            public Chapter(string name, params Entry[] entries) : this(name, null, entries) { }
+
+            public Chapter(string name, Func<ProgressionService, bool> visible, params Entry[] entries)
             {
                 this.name = name;
                 this.entries = entries;
+                this.visible = visible;
             }
+
+            public bool Visible(ProgressionService p) => visible == null || visible(p);
         }
 
         static bool Aura(ProgressionService p) => p.IsAuraAwakened;
+        static bool NenSeen(ProgressionService p) => Quests.NenKnown(p);
+        static bool AntsKnown(ProgressionService p) => Quests.AntsAwake(p);
         static bool Enhancer(ProgressionService p) => p.KnowsInsight(WaterDivination.EnhancerInsight);
         static bool Jajanken(ProgressionService p) => p.KnowsInsight(AuraController.JajankenInsight);
 
@@ -48,14 +57,13 @@ namespace HunterAwakening
         {
             new Chapter("The Path",
                 new Entry("Your goal",
-                    "Become strong enough to stop the Chimera Ants. Train your body, awaken your aura and learn Nen, then clear the ant " +
-                    "camps in the woods. When every camp has fallen, the King's seal on the castle to the north breaks and Meruem waits inside.\n" +
+                    "Become a Hunter. Train your body at the gyms, test yourself at the arena post, and apply for the Hunter Exam at the " +
+                    "booth in town once you're strong enough. The world opens up as you earn it.\n" +
                     "The panels under your health always show the next step."),
                 new Entry("Training stations",
                     "<b>Lift Rack</b> — Strength. Press when the needle is in the green.\n" +
                     "<b>Sprint Course</b> — Speed and Endurance. Hold Shift through the posts.\n" +
                     "<b>Precision Pads</b> — Coordination and Mobility. Reach each glowing pad in time; jump for raised ones.\n" +
-                    "<b>Aura Mat</b> — aura control (Ten). <b>Ren Circle</b> — aura output (Ren). <b>Gyo Stones</b> — Perception.\n" +
                     "<b>[ / ]</b> changes the difficulty. A station that's too easy stops teaching you: raise it."),
                 new Entry("Fatigue and rest",
                     "Every session tires you. Tired training teaches less, and pushing an overloaded body builds strain that can lock a " +
@@ -64,7 +72,10 @@ namespace HunterAwakening
                     "Beating opponents gives Hunter XP: chimera ants, the King and arena wins. Each level adds +3% max health and +2% damage, " +
                     "and a level-up refills your health and stamina. Training makes you strong; hunting makes you seasoned.")),
 
-            new Chapter("Nen Basics",
+            new Chapter("Nen Basics", NenSeen,
+                new Entry("Aura stations",
+                    "<b>Aura Mat</b> — aura control (Ten). <b>Ren Circle</b> — aura output (Ren). <b>Gyo Stones</b> — Perception. " +
+                    "<b>[ / ]</b> changes the difficulty, like the gyms."),
                 new Entry("Aura awakening",
                     "Aura is the life energy leaking from every body. After 3 training sessions, meditate at the <b>Meditation Stone</b> (E) " +
                     "to sense it and hold it. Every Nen technique starts here.",
@@ -91,7 +102,7 @@ namespace HunterAwakening
                     "Your own ability: Nen shaped by your type and your will. Gon's is Jajanken (see its chapter).",
                     Jajanken, "Learn Ko, then raise Ren mastery to 50.")),
 
-            new Chapter("Advanced Nen",
+            new Chapter("Advanced Nen", NenSeen,
                 new Entry("Gyo — hold G",
                     "Focus aura into the eyes. You see hidden aura (the Gyo Stones drill), and in a fight Gyo reads an opponent's timing: " +
                     "the exact moment a wind-up lands, and when the next one can start.",
@@ -105,7 +116,7 @@ namespace HunterAwakening
                     p => p.KnowsInsight(AuraController.KoInsight),
                     $"Ren mastery {MasteryMilestones.KoUnlockRenMastery:0} and Max Output {MasteryMilestones.KoUnlockMaxOutput:0} (the Ren Circle).")),
 
-            new Chapter("Water Divination",
+            new Chapter("Water Divination", NenSeen,
                 new Entry("The test",
                     "A glass filled to the brim, a leaf floating on top. Cup your hands around it and use Ren: what happens to the water " +
                     "tells you your Nen type. The glass stands beside the Meditation Stone (E, then hold R)."),
@@ -123,7 +134,7 @@ namespace HunterAwakening
                     "<b>Manipulator</b> — the leaf moves. Controls things and living beings.\n" +
                     "<b>Specialist</b> — anything else. Abilities that fit no other type.")),
 
-            new Chapter("Your Hatsu",
+            new Chapter("Your Hatsu", NenSeen,
                 new Entry("The ability", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Gon's Hatsu is Jajanken (next chapter). A created Hunter's is written by Kite's interview at their first Water Divination.",
                     p => $"<b>{p.Hunter.hatsuName}</b> ({p.Hunter.nenType}). {p.Hunter.hatsuDescription}\n" +
                          "Learned with Ko and Ren mastery 50; then <b>V</b> uses it, <b>1 2 3</b> its techniques, and its passives react on their own. " +
@@ -138,7 +149,7 @@ namespace HunterAwakening
                     p => "On the Hatsu page, <b>Copy the interview prompt</b> and paste it into any AI assistant: it becomes Kite, interviews you " +
                          "and writes a script. Paste the reply back (or drop a .lua file in the Hatsu folder), <b>Check</b>, <b>Save & use</b>, " +
                          "then <b>Practice</b>. If something breaks, <b>Copy output for my AI</b> asks it for a fix.")),
-            new Chapter("Jajanken",
+            new Chapter("Jajanken", NenSeen,
                 new Entry("The chant — hold V",
                     "\"Saisho wa guu… Jan… Ken…\" The longer you chant, the stronger the hand; finish the chant for a bonus. You're rooted " +
                     "and take extra damage while chanting, and a hit scatters part of the charge — find an opening first. " +
@@ -160,7 +171,7 @@ namespace HunterAwakening
                 new Entry("Reading a fight",
                     "<color=#ff5544>Red</color> glow and \"!! ATTACK !!\" — a wind-up: dodge or parry before it lands.\n" +
                     "<color=#ffdd55>Yellow</color> \"OPEN\" — recovering or staggered: punish now.\n" +
-                    "<color=#66aaff>Blue</color> \"GUARD\" — blocking: light hits barely land, heavies and Ren break it.\n" +
+                    "<color=#66aaff>Blue</color> \"GUARD\" — blocking: light hits barely land, heavies break it.\n" +
                     "Opponents remember: repeat the same attack and they'll start guarding it."),
                 new Entry("Attacks and combos",
                     "<b>LMB</b> light, <b>RMB</b> heavy. A light that connects chains into a second light, then a light or heavy finisher — " +
@@ -172,7 +183,7 @@ namespace HunterAwakening
                     "Spar at the arena post (E): Rookie, Sparring Rival, Veteran Hunter, Killua (Godspeed). Choose with [ / ]. Every match is " +
                     "training, and the dashboard (Tab) breaks down what went wrong.")),
 
-            new Chapter("The Hunt",
+            new Chapter("The Hunt", AntsKnown,
                 new Entry("Chimera ant camps",
                     "Four camps in the woods, each a soldier and two grunts, each tougher than the last. An ant notices you within about 8 m — " +
                     "pull them one at a time. Run far enough and it gives up; fall and you wake at the rest bench. Beaten ants return after " +
@@ -195,8 +206,10 @@ namespace HunterAwakening
 
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(sidebar), GUILayout.ExpandHeight(true));
             HudGui.SectionHeader("Chapters");
+            if (!Chapters[chapter].Visible(p)) chapter = 0;
             for (int i = 0; i < Chapters.Length; i++)
             {
+                if (!Chapters[i].Visible(p)) continue;
                 int known = 0;
                 foreach (var e in Chapters[i].entries)
                     if (e.known == null || e.known(p)) known++;

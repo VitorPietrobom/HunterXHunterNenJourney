@@ -137,10 +137,10 @@ namespace HunterAwakening
             HudGui.Panel(gon);
             HudGui.Panel(mine);
             GUI.Label(new Rect(gon.x + 14, gon.y + 10, gon.width - 28, 24), "<b>Play as Gon</b>", HudGui.Header);
-            GUI.Label(new Rect(gon.x + 14, gon.y + 36, gon.width - 28, 70), "Ging's son, an Enhancer. His story, his Hatsu: Jajanken.", HudGui.Wrap);
+            GUI.Label(new Rect(gon.x + 14, gon.y + 36, gon.width - 28, 70), "Ging's son, from Whale Island. He wants to become a Hunter like his father.", HudGui.Wrap);
             GUI.Label(new Rect(mine.x + 14, mine.y + 10, mine.width - 28, 24), "<b>Create your Hunter</b>", HudGui.Header);
             GUI.Label(new Rect(mine.x + 14, mine.y + 36, mine.width - 28, 70),
-                "Your name, your look — and nothing else yet. When you first learn Nen, an interview reveals your type and writes your own Hatsu.", HudGui.Wrap);
+                "Your name and your look. Everything else, you earn.", HudGui.Wrap);
             if (GUI.Button(new Rect(gon.x + 14, gon.yMax - 44, gon.width - 28, 32), "Play as Gon", HudGui.PrimaryButton))
             {
                 var bodies = Bodies;
@@ -198,24 +198,9 @@ namespace HunterAwakening
             }
             y += 34f;
 
-            GUI.Label(new Rect(x, y, fw, 18), "AURA COLOUR", HudGui.Section);
-            y += 22f;
-            autoColor = GUI.Toggle(new Rect(x, y, fw, 22), autoColor, "Decided by my Nen type (revealed later)");
-            y += 28f;
-            GUI.enabled = !autoColor;
-            float sw = (fw - 7 * 6f) / 8f;
-            for (int i = 0; i < Swatches.Length; i++)
-            {
-                var cell = new Rect(x + i * (sw + 6f), y, sw, sw);
-                if (GUI.Button(cell, GUIContent.none)) profile.auraColor = Swatches[i];
-                HudGui.Fill(new Rect(cell.x + 3, cell.y + 3, cell.width - 6, cell.height - 6), Swatches[i]);
-                if (!autoColor && profile.auraColor == Swatches[i]) HudGui.Fill(new Rect(cell.x, cell.yMax + 2, cell.width, 2), HudGui.Gold);
-            }
-            GUI.enabled = true;
-            y += sw + 22f;
-
-            GUI.Label(new Rect(x, y, fw, 56), "<size=12><color=#9aa4b2>You start as nobody in particular: no Nen, no Hatsu. Those come later — " +
-                "when you learn Nen and first test it at the Water Divination glass.</color></size>", HudGui.Wrap);
+            // No aura colour here: a new Hunter knows nothing of Nen. The colour follows the Nen type, found much later.
+            autoColor = true;
+            GUI.Label(new Rect(x, y, fw, 40), "<size=12><color=#9aa4b2>You start as nobody in particular. Everything else comes later.</color></size>", HudGui.Wrap);
 
             bool named = !string.IsNullOrWhiteSpace(profile.name);
             if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.Choice;

@@ -263,7 +263,7 @@ namespace HunterAwakening
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            if (Button("Training grounds", 2)) Teleport(new Vector3(0f, 1f, 0f), 0f);
+            if (Button("Training grounds", 2)) GoTo(Areas.Hometown, AreaSpawn.Start);
             foreach (var e in Encounter.All)
                 if (e.IsBoss && Button("The King's castle", 2))
                     Teleport(e.transform.position + new Vector3(0f, 1f, -26f), 0f);
@@ -275,6 +275,19 @@ namespace HunterAwakening
             // Just outside the ants' notice range, facing the camp.
             Vector3 at = camp.position + camp.forward * 14f + Vector3.up;
             Teleport(at, Quaternion.LookRotation(-camp.forward).eulerAngles.y);
+        }
+
+        /// <summary>A spawn point in an area: here if we're already in it, otherwise by travelling there (no fare).</summary>
+        void GoTo(string area, string spawnId)
+        {
+            if (Areas.Current == area)
+            {
+                var spawn = AreaSpawn.Find(spawnId);
+                if (spawn != null) Teleport(spawn.transform.position + Vector3.up * 1.05f, spawn.transform.eulerAngles.y);
+                return;
+            }
+            Toggle();
+            Areas.Travel(area, spawnId);
         }
 
         void Teleport(Vector3 position, float yaw)
