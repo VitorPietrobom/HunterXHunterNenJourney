@@ -20,6 +20,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT_BLEND = args[0] if len(args) > 0 else "//hunter.blend"
@@ -110,6 +111,12 @@ def srgb(h):
 
 # ---------------------------------------------------------------- the body
 
+# Head along Z from chin to crown: (height above chin, half-width, half-depth, forward offset of the centre).
+# A big rounded cranium (with a real back to it) narrowing to a small pointed chin: the anime "V" jaw.
+HEAD = [(0.0, 0.01, 0.01, 0.056), (0.012, 0.03, 0.026, 0.052), (0.03, 0.053, 0.047, 0.041), (0.055, 0.071, 0.07, 0.027),
+        (0.085, 0.085, 0.092, 0.01), (0.115, 0.094, 0.106, -0.001), (0.15, 0.099, 0.115, -0.008), (0.185, 0.097, 0.113, -0.012),
+        (0.215, 0.085, 0.097, -0.013), (0.238, 0.06, 0.066, -0.011), (0.25, 0.03, 0.032, -0.009), (0.256, 0.006, 0.006, -0.008)]
+
 # Joints (character faces -Y, its left is +X). Everything below is measured off these.
 J = {
     "Hips": V(0, 0.0, 0.90),
@@ -136,18 +143,20 @@ for side, sx in (("Left", 1), ("Right", -1)):
 def build_body():
     parts = []
     # Torso along Z: (z, half-width, half-depth, forward offset). Slim, athletic, a narrow waist.
-    torso = [(0.78, 0.09, 0.07, 0.0), (0.84, 0.13, 0.088, 0.006), (0.90, 0.138, 0.09, 0.004), (0.97, 0.118, 0.078, -0.004),
-             (1.03, 0.108, 0.074, -0.008), (1.10, 0.118, 0.082, -0.014), (1.17, 0.13, 0.09, -0.018),
-             (1.24, 0.134, 0.086, -0.012), (1.29, 0.125, 0.074, -0.002), (1.33, 0.09, 0.06, 0.004), (1.355, 0.05, 0.045, 0.006)]
+    torso = [(0.78, 0.09, 0.075, -0.004), (0.84, 0.136, 0.097, -0.013), (0.90, 0.142, 0.096, -0.01), (0.97, 0.121, 0.083, -0.002),
+             (1.03, 0.111, 0.079, 0.004), (1.10, 0.121, 0.088, 0.011), (1.17, 0.133, 0.096, 0.015),
+             (1.24, 0.137, 0.092, 0.01), (1.29, 0.128, 0.08, 0.004), (1.33, 0.092, 0.063, 0.004), (1.355, 0.052, 0.047, 0.006)]
     parts.append(loft("Torso", [(V(0, -f, z), w, d) for z, w, d, f in torso], (1, 0, 0), (0, 1, 0)))
-    parts.append(loft("Neck", [(V(0, 0.01, z), r, r * 1.05) for z, r in ((1.30, 0.048), (1.36, 0.043), (1.42, 0.041), (1.47, 0.04))],
+    parts.append(loft("Neck", [(V(0, 0.01, z), r, r * 1.05) for z, r in ((1.30, 0.052), (1.36, 0.046), (1.42, 0.044), (1.47, 0.043))],
                       (1, 0, 0), (0, 1, 0)))
     # Head along Z from chin to crown: (height above chin, half-width, half-depth, forward offset of the centre).
     # A rounded cranium narrowing to a small pointed chin: the anime "V" jaw.
-    head = [(0.0, 0.01, 0.01, 0.056), (0.012, 0.03, 0.026, 0.052), (0.03, 0.053, 0.046, 0.042), (0.055, 0.071, 0.068, 0.03),
-            (0.085, 0.084, 0.088, 0.016), (0.115, 0.093, 0.1, 0.006), (0.15, 0.098, 0.107, 0.0), (0.185, 0.096, 0.105, -0.004),
-            (0.215, 0.083, 0.09, -0.006), (0.238, 0.058, 0.062, -0.005), (0.25, 0.028, 0.03, -0.004), (0.255, 0.006, 0.006, -0.004)]
+    head = HEAD
     parts.append(loft("Head", [(V(0, -f, CHIN + z), w, d) for z, w, d, f in head], (1, 0, 0), (0, 1, 0), sides=32))
+    # Nose: barely there, a small soft wedge (anime noses are a hint of shadow).
+    parts.append(loft("Nose", [(V(0, -0.088 + dy, CHIN + z), w, d) for z, w, d, dy in
+                               ((0.058, 0.004, 0.004, 0.0), (0.064, 0.007, 0.008, -0.006), (0.072, 0.005, 0.006, -0.004), (0.086, 0.003, 0.003, 0.0))],
+                      (1, 0, 0), (0, 1, 0), sides=12))
     # The skull alone (no ears), for laying the hair on.
     skull = loft("Skull", [(V(0, -f, CHIN + z), w, d) for z, w, d, f in head], (1, 0, 0), (0, 1, 0), sides=32)
     for side, sx in (("L", 1), ("R", -1)):
@@ -159,20 +168,14 @@ def build_body():
                (0.41, 0.031, 0.031, 1.29), (0.47, 0.035, 0.033, 1.29), (0.56, 0.029, 0.026, 1.288), (0.65, 0.024, 0.018, 1.286),
                (0.665, 0.024, 0.017, 1.286)]
         parts.append(loft("Arm" + side, [(V(x * sx, 0.005, z), d * ARM, h * ARM) for x, d, h, z in arm], (0, 1, 0), (0, 0, 1), sides=16))
-        # Hand, palm down: a mitten with a thumb.
-        hand = [(0.645, 0.025, 0.016), (0.69, 0.04, 0.019), (0.74, 0.044, 0.016), (0.79, 0.04, 0.011), (0.815, 0.03, 0.007)]
-        parts.append(loft("Hand" + side, [(V(x * sx, 0.0, 1.283), w * 1.1, t * 1.15) for x, w, t in hand], (0, 1, 0), (0, 0, 1), sides=16))
-        thumb = [(V(0.675 * sx, -0.028, 1.282), 0.012), (V(0.705 * sx, -0.05, 1.278), 0.011), (V(0.73 * sx, -0.062, 1.276), 0.008),
-                 (V(0.745 * sx, -0.066, 1.275), 0.004)]
-        parts.append(loft("Thumb" + side, [(c, r, r) for c, r in thumb], (0, 0, 1), (1, 0, 0), sides=10))
         # Leg along Z: (z, half-width, half-depth, x, back offset). Long legs, a calf bulging behind.
-        leg = [(0.86, 0.078, 0.08, 0.082, 0.0), (0.76, 0.076, 0.078, 0.087, 0.0), (0.62, 0.062, 0.064, 0.091, -0.002),
+        leg = [(0.86, 0.066, 0.075, 0.078, 0.0), (0.76, 0.071, 0.074, 0.085, 0.0), (0.62, 0.062, 0.064, 0.091, -0.002),
                (0.49, 0.048, 0.05, 0.092, -0.004), (0.43, 0.047, 0.048, 0.092, -0.002), (0.34, 0.05, 0.056, 0.093, 0.01),
                (0.24, 0.042, 0.045, 0.094, 0.006), (0.14, 0.033, 0.036, 0.094, 0.004), (0.09, 0.031, 0.034, 0.094, 0.008)]
         parts.append(loft("Leg" + side, [(V(x * sx, b, z), w * LEG, d * LEG) for z, w, d, x, b in leg], (1, 0, 0), (0, 1, 0), sides=20))
         # Foot along -Y (heel to toe): (y, half-width, half-height, z of the centre).
-        foot = [(0.05, 0.026, 0.03, 0.05), (0.03, 0.036, 0.045, 0.055), (-0.02, 0.042, 0.04, 0.045), (-0.08, 0.045, 0.03, 0.033),
-                (-0.13, 0.038, 0.022, 0.025), (-0.155, 0.02, 0.014, 0.02)]
+        foot = [(0.055, 0.028, 0.032, 0.048), (0.035, 0.037, 0.046, 0.052), (-0.01, 0.041, 0.043, 0.047), (-0.06, 0.045, 0.034, 0.036),
+                (-0.11, 0.043, 0.026, 0.028), (-0.145, 0.034, 0.02, 0.024), (-0.162, 0.016, 0.012, 0.021)]
         parts.append(loft("Foot" + side, [(V(0.095 * sx, y, z), w, h) for y, w, h, z in foot], (1, 0, 0), (0, 0, 1), sides=16))
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -240,6 +243,165 @@ def dress(body, mats):
         body.data.materials.append(mats[name])
     for p in body.data.polygons:
         p.use_smooth = True
+
+# ---------------------------------------------------------------- hands and clothing details
+
+def build_hands():
+    """Real hands (not remeshed, so the fingers stay apart): a palm, four slightly curled fingers and a thumb."""
+    objs = []
+    for sx in (1, -1):
+        palm = [(0.646, 0.026, 0.017), (0.668, 0.036, 0.019), (0.698, 0.041, 0.019), (0.724, 0.042, 0.016), (0.736, 0.037, 0.012)]
+        objs.append(loft("Palm", [(V(x * sx, 0.0, 1.283), w, t) for x, w, t in palm], (0, 1, 0), (0, 0, 1), sides=14, per=3))
+        for y, length, r in ((-0.028, 0.062, 0.0088), (-0.0095, 0.068, 0.0092), (0.0095, 0.064, 0.0088), (0.027, 0.05, 0.0076)):
+            pts, pos, angle = [], Vector((0.722, y, 1.284)), 0.0
+            for k, (seg, bend) in enumerate(((0.42, 8), (0.33, 14), (0.25, 16))):
+                pts.append(pos.copy())
+                angle += math.radians(bend)
+                pos = pos + Vector((math.cos(angle), 0, -math.sin(angle))) * length * seg
+            pts.append(pos)
+            radii = (r, r * 0.95, r * 0.86, r * 0.72)
+            secs = [(V(c.x * sx, c.y, c.z), rr, rr * 0.85) for c, rr in zip(pts, radii)]
+            tip = pts[-1] + Vector((math.cos(angle), 0, -math.sin(angle))) * r * 0.6
+            secs.append((V(tip.x * sx, tip.y, tip.z), r * 0.3, r * 0.25))
+            objs.append(loft("Finger", secs, (0, 1, 0), (0, 0, 1), sides=10, per=3))
+        thumb = [(0.662, -0.018, 1.28, 0.0135), (0.68, -0.036, 1.277, 0.0125), (0.697, -0.049, 1.273, 0.011),
+                 (0.712, -0.056, 1.27, 0.0098), (0.722, -0.059, 1.269, 0.0085), (0.727, -0.06, 1.269, 0.005)]
+        objs.append(loft("Thumb", [(V(x * sx, y, z), r, r * 0.85) for x, y, z, r in thumb], (0, 0, 1), (1, 0, 0), sides=10, per=3))
+    return objs
+
+
+def band(tree, centre, axis, height, offset, thick, sides=48):
+    """A closed band hugging the body around an axis: rays cast outward from inside find the surface all round."""
+    a = Vector(axis).normalized()
+    e1 = a.cross(Vector((0, 0, 1)) if abs(a.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    e2 = a.cross(e1).normalized()
+    bm = bmesh.new()
+    rings = []
+    for h in (-height / 2, height / 2):
+        o = centre + a * h
+        outer, inner = [], []
+        for k in range(sides):
+            t = 2 * math.pi * k / sides
+            d = e1 * math.cos(t) + e2 * math.sin(t)
+            hit, _, _, dist = tree.ray_cast(o, d, 0.2)
+            r = dist if hit is not None else None
+            outer.append(r)
+        known = [r for r in outer if r is not None]
+        fallback = sorted(known)[len(known) // 2] if known else 0.03
+        radii, outer = [r if r is not None else fallback for r in outer], []
+        for k in range(sides):
+            t = 2 * math.pi * k / sides
+            d = e1 * math.cos(t) + e2 * math.sin(t)
+            r = radii[k]
+            outer.append(bm.verts.new(o + d * (r + offset + thick)))
+            inner.append(bm.verts.new(o + d * max(r - 0.004, 0.001)))
+        rings.append((outer, inner))
+    (o0, i0), (o1, i1) = rings
+    n = sides
+    for k in range(n):
+        k2 = (k + 1) % n
+        bm.faces.new((o0[k], o0[k2], o1[k2], o1[k]))
+        bm.faces.new((i0[k2], i0[k], i1[k], i1[k2]))
+        bm.faces.new((o0[k2], o0[k], i0[k], i0[k2]))
+        bm.faces.new((o1[k], o1[k2], i1[k2], i1[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("Band")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Band", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def box(centre, size, name="Box"):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + centre
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    bev = ob.modifiers.new("Bevel", "BEVEL")
+    bev.width = min(size) * 0.25
+    bev.segments = 2
+    return ob
+
+
+def add_details(body, mats):
+    """Hands, then the clothes' edges as real geometry: collar, sleeve cuffs, a belt with a buckle, wristbands,
+    boot rims and soles. Everything joins the body mesh, so one heat-weighted skin carries it all."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(body, deps)
+    order = list(mats)
+    pieces = []
+
+    def put(ob, slot):
+        ob.data.materials.clear()
+        for m in mats.values():
+            ob.data.materials.append(m)
+        for p in ob.data.polygons:
+            p.material_index = order.index(slot)
+        pieces.append(ob)
+
+    for ob in build_hands():
+        put(ob, "Skin")
+    hands, pieces = pieces, []
+    put(band(tree, Vector((0, 0.008, 1.352)), (0, 0, 1), 0.014, 0.002, 0.006), "Top")           # collar
+    put(band(tree, Vector((0, 0.0, 0.94)), (0, 0, 1), 0.03, 0.003, 0.006), "Accent")            # belt
+    hit, normal, _, _ = tree.ray_cast(Vector((0.0, -0.4, 0.94)), Vector((0, 1, 0)), 1.0)
+    if hit is not None:
+        put(box(hit + Vector((0, -0.011, 0)), (0.036, 0.008, 0.026), "Buckle"), "Metal")
+    for sx in (1, -1):
+        put(band(tree, Vector((0.30 * sx, 0.005, 1.292)), (1, 0, 0), 0.016, 0.001, 0.006), "Top")     # sleeve cuff
+        put(band(tree, Vector((0.615 * sx, 0.004, 1.287)), (1, 0, 0), 0.03, 0.002, 0.007), "Accent")  # wristband
+        put(band(tree, Vector((0.094 * sx, 0.004, 0.30)), (0, 0, 1), 0.032, 0.002, 0.008), "Shoes")   # boot rim
+        sole = [(0.06, 0.03), (0.035, 0.04), (-0.01, 0.045), (-0.06, 0.049), (-0.11, 0.047), (-0.145, 0.038), (-0.166, 0.018)]
+        put(loft("Sole", [(V(0.095 * sx, y, 0.009), w, 0.009) for y, w in sole], (1, 0, 0), (0, 0, 1), sides=16, per=3), "Sole")
+
+    for ob in pieces:
+        bpy.context.view_layer.objects.active = ob
+        for mod in list(ob.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    join_into(body, hands)
+    # The trims are loose rings, which heat weighting can't reach: they are skinned after the body (see skin_trims).
+    return pieces
+
+
+def join_into(body, pieces):
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in pieces:
+        ob.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    for p in body.data.polygons:
+        p.use_smooth = True
+
+
+def skin_trims(body, trims):
+    """Each trim vertex takes the blended weights of the nearest skin vertices, so it moves with the cloth under it."""
+    kd = KDTree(len(body.data.vertices))
+    for v in body.data.vertices:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    names = {g.index: g.name for g in body.vertex_groups}
+    for ob in trims:
+        groups = {}
+        for v in ob.data.vertices:
+            acc, total = {}, 0.0
+            for co, i, d in kd.find_n(v.co, 6):
+                w = 1.0 / max(d, 1e-4)
+                total += w
+                for g in body.data.vertices[i].groups:
+                    acc[g.group] = acc.get(g.group, 0.0) + g.weight * w
+            for gi, val in acc.items():
+                name = names[gi]
+                g = groups.get(name) or ob.vertex_groups.new(name=name)
+                groups[name] = g
+                g.add([v.index], val / total, "REPLACE")
+    join_into(body, trims)
 
 # ---------------------------------------------------------------- the face
 
@@ -413,11 +575,8 @@ def build_hair(skull, mat, style="shonen"):
         return Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
 
     # Cap: the scalp under the clumps, down to a hairline that sits high on the forehead and low at the nape.
-    cap = loft("HairCap", [(V(0, -f, CHIN + z), w + 0.006, d + 0.006) for z, w, d, f in
-                           ((0.035, 0.06, 0.054, 0.035), (0.06, 0.077, 0.074, 0.024), (0.09, 0.09, 0.094, 0.012),
-                            (0.12, 0.099, 0.106, 0.005), (0.15, 0.104, 0.113, 0.0),
-                            (0.185, 0.102, 0.111, -0.004), (0.215, 0.089, 0.096, -0.006), (0.238, 0.064, 0.068, -0.005),
-                            (0.252, 0.034, 0.036, -0.004), (0.26, 0.006, 0.006, -0.004))], (1, 0, 0), (0, 1, 0), sides=32)
+    cap = loft("HairCap", [(V(0, -f, CHIN + z + 0.004 * (z > 0.2)), w + 0.007, d + 0.007) for z, w, d, f in HEAD if z >= 0.035],
+               (1, 0, 0), (0, 1, 0), sides=32)
     cbm = bmesh.new()
     cbm.from_mesh(cap.data)
     # One clean cut for the hairline: high on the forehead, lower over the ears; the back runs down to the nape.
@@ -592,16 +751,21 @@ def main():
         "Top": material("Top", srgb("#2f6f5e")),
         "Bottom": material("Bottom", srgb("#33384a")),
         "Shoes": material("Shoes", srgb("#7a4a2c")),
+        "Accent": material("Accent", srgb("#2c2a2e")),
+        "Sole": material("Sole", srgb("#221c19")),
+        "Metal": material("Metal", srgb("#cdb57a")),
     }
     hair_mat = material("Hair", srgb("#2a2421"))
     face_mat = material("Face", (1, 1, 1), paint_face())
     body, skull = build_body()
     dress(body, mats)
     face = build_face(body, face_mat)
+    trims = add_details(body, mats)
     hair = build_hair(skull, hair_mat)
     bpy.data.objects.remove(skull, do_unlink=True)
     arm = build_armature()
     missing = bind(arm, body, [face, hair])
+    skin_trims(body, trims)
     tris = sum(len(p.vertices) - 2 for o in (body, face, hair) for p in o.data.polygons)
     print(f"HUNTER tris {tris} (body {len(body.data.polygons)} faces) unweighted-fixed {missing}")
 
@@ -614,6 +778,7 @@ def main():
     shoot(cam, "hunter_34", 35, mid, 5.2)
     shoot(cam, "hunter_face", 15, Vector((0, 0, CHIN + 0.12)), 1.3)
     shoot(cam, "hunter_headside", 75, Vector((0, 0, CHIN + 0.12)), 1.3)
+    shoot(cam, "hunter_hand", 20, Vector((0.7, 0, 1.28)), 0.45, 0.2)
     shoot(cam, "hunter_back", 180, Vector((0, 0, CHIN + 0.1)), 1.4)
     # Stress pose: arms down at the sides, elbows and knees bent, head turned.
     pose(arm, {"LeftArm": (0, 0, -70), "RightArm": (0, 0, 70), "LeftForeArm": (0, -60, 0), "RightForeArm": (0, 60, 0),
