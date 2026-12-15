@@ -204,7 +204,8 @@ def dress(body, mats):
     bm = bmesh.new()
     bm.from_mesh(body.data)
     cuts = [((0, 0, 0.30), (0, 0, 1)), ((0, 0, 0.955), (0, 0, 1)), ((0, 0, 1.352), (0, 0, 1)),
-            ((0.30, 0, 0), (1, 0, 0)), ((-0.30, 0, 0), (1, 0, 0)), ((0, 0, 0.06), (0, 0, 1))]
+            ((0.30, 0, 0), (1, 0, 0)), ((-0.30, 0, 0), (1, 0, 0)), ((0, 0, 0.06), (0, 0, 1)),
+            ((0.075, 0, 0), (1, 0, 0)), ((-0.075, 0, 0), (1, 0, 0))]
     for co, no in cuts:
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
@@ -217,7 +218,7 @@ def dress(body, mats):
             f.material_index = slots["Shoes"]
         elif c.z < 0.955 and ax < 0.25:
             f.material_index = slots["Bottom"]
-        elif c.z < 1.352 and ax < 0.30 and c.z > 0.9:
+        elif ax < 0.30 and c.z > 0.9 and (c.z < 1.352 or (ax > 0.075 and c.z < 1.45)):  # shoulder tops too
             f.material_index = slots["Top"]
         else:
             f.material_index = slots["Skin"]
@@ -294,7 +295,8 @@ def paint_face(size=1024):
         over(arc(ex - 0.002 * sx, eye_z + 0.012, 0.02, 0.014, math.radians(55), math.radians(125), 0.0017), (0.2, 0.14, 0.11))
     # Nose: a small shadow tick; mouth: a short line with a faint lower lip shadow.
     over(arc(0.003, CHIN + 0.067, 0.004, 0.006, math.radians(200), math.radians(290), 0.0011), skin_shadow, 0.8)
-    over(arc(0.0, CHIN + 0.062, 0.011, 0.012, math.radians(245), math.radians(295), 0.0011), (0.45, 0.2, 0.18))
+    # Mouth: one clear, gently smiling stroke halfway between the nose and the chin.
+    over(arc(0.0, CHIN + 0.047, 0.012, 0.009, math.radians(228), math.radians(312), 0.0015), (0.36, 0.14, 0.13))
     image = bpy.data.images.new("HunterFace", size, size, alpha=True)
     image.pixels.foreach_set(img.ravel())
     # Saved beside the FBX (Textures/HunterFace.png): Unity finds it by name when it imports the model.

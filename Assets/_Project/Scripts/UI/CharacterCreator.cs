@@ -75,12 +75,55 @@ namespace HunterAwakening
         /// <summary>A created Hunter starts on the game's own original body (Art/Characters/Rivals/Hunter).</summary>
         const string DefaultBody = "Hunter";
 
+        /// <summary>Choices per colour slot; the first is the model's own colour (stored as clear).</summary>
+        static readonly (string slot, string label, string[] hex)[] Palettes =
+        {
+            ("Skin", "SKIN", new[] { "", "#fde3cf", "#e8b994", "#c98e64", "#a26a45", "#7a4b2f", "#553222" }),
+            ("Hair", "HAIR", new[] { "", "#111014", "#5a3a24", "#8a5a2b", "#d9b26a", "#e8e4dc", "#b8322f", "#2f4f8f" }),
+            ("Top", "TOP", new[] { "", "#2c3e66", "#8f2d2d", "#d8d4c8", "#e2a63b", "#4b3b6b", "#222326", "#c9662d" }),
+            ("Bottom", "BOTTOM", new[] { "", "#1f1f24", "#5b4632", "#6b7d8f", "#d8d4c8", "#2c4a35", "#7a2b2b" }),
+            ("Shoes", "SHOES", new[] { "", "#222326", "#d8d4c8", "#8f2d2d", "#3a4a6b", "#5b4632" }),
+        };
+
+        /// <summary>Colour swatches for each customization slot of the body on show.</summary>
+        float DrawColors(float x, float y, float fw)
+        {
+            var bodies = Bodies;
+            GUI.Label(new Rect(x, y, fw, 18), "COLOURS", HudGui.Section);
+            y += 22f;
+            const float size = 22f, gap = 6f, labelW = 70f;
+            foreach (var (slot, label, hex) in Palettes)
+            {
+                GUI.Label(new Rect(x, y + 3, labelW, 20), $"<size=11><color=#9aa4b2>{label}</color></size>");
+                var current = profile.GetSlotColor(slot);
+                for (int i = 0; i < hex.Length; i++)
+                {
+                    Color c = Color.clear;
+                    if (i > 0) ColorUtility.TryParseHtmlString(hex[i], out c);
+                    Color shown = i == 0 ? bodies.DefaultColor(slot) : c;
+                    bool selected = i == 0 ? current.a <= 0f : current.a > 0f && Close(current, c);
+                    var cell = new Rect(x + labelW + i * (size + gap), y, size, size);
+                    if (selected) HudGui.Fill(new Rect(cell.x - 3, cell.y - 3, size + 6, size + 6), HudGui.Gold);
+                    HudGui.Fill(cell, new Color(shown.r, shown.g, shown.b, 1f));
+                    if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
+                    {
+                        profile.SetSlotColor(slot, i == 0 ? Color.clear : c);
+                        Preview();
+                    }
+                }
+                y += size + 6f;
+            }
+            return y;
+        }
+
+        static bool Close(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.02f;
+
         PlayerBodies Bodies => session.Player != null ? session.Player.GetComponent<PlayerBodies>() : null;
 
         void Preview()
         {
             var bodies = Bodies;
-            if (bodies != null) bodies.Show(profile.body, profile.height);
+            if (bodies != null) bodies.Show(profile.body, profile.height, profile);
         }
 
         void Finish(HunterProfile chosen)
@@ -90,7 +133,7 @@ namespace HunterAwakening
             session.Progression.MarkStory("chosen");
             if (session.Player.TryGetComponent(out HatsuRuntime runtime)) runtime.Reload();
             var bodies = Bodies;
-            if (bodies != null) bodies.Show(chosen.body, chosen.height);
+            if (bodies != null) bodies.Show(chosen.body, chosen.height, chosen);
             session.Save();
             page = Page.Closed;
             session.NenInterviewOpen = false;
@@ -164,7 +207,8 @@ namespace HunterAwakening
         void DrawCustomize()
         {
             // Left side, so the orbiting camera shows the body in the middle of the screen.
-            float w = 380f, h = 520f;
+            bool tintable = Bodies != null && Bodies.Tintable;
+            float w = 380f, h = Mathf.Min(tintable ? 560f : 520f, Screen.height - 20f);
             var r = new Rect(30f, (Screen.height - h) / 2f, w, h);
             HudGui.Panel(r);
             GUI.Label(new Rect(r.x, r.y + 14, r.width, 18), "CREATE YOUR HUNTER", HudGui.Eyebrow);
@@ -203,9 +247,12 @@ namespace HunterAwakening
             }
             y += 34f;
 
+            if (tintable) y = DrawColors(x, y, fw) + 6f;
+
             // No aura colour here: a new Hunter knows nothing of Nen. The colour follows the Nen type, found much later.
             autoColor = true;
-            GUI.Label(new Rect(x, y, fw, 40), "<size=12><color=#9aa4b2>You start as nobody in particular. Everything else comes later.</color></size>", HudGui.Wrap);
+            if (!tintable)
+                GUI.Label(new Rect(x, y, fw, 40), "<size=12><color=#9aa4b2>You start as nobody in particular. Everything else comes later.</color></size>", HudGui.Wrap);
 
             bool named = !string.IsNullOrWhiteSpace(profile.name);
             if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.Choice;

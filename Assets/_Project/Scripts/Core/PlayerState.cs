@@ -56,6 +56,31 @@ namespace HunterAwakening
         public bool auraFromType = true;
 
         /// <summary>
+        /// Colours for the body's customization slots (materials named Skin, Hair, Top, Bottom, Shoes on the game's own
+        /// bodies). A clear colour (alpha 0, the default and what older saves load as) keeps the model's own colour.
+        /// </summary>
+        public Color skinColor, hairColor, topColor, bottomColor, shoesColor;
+
+        public static readonly string[] ColorSlots = { "Skin", "Hair", "Top", "Bottom", "Shoes" };
+
+        public Color GetSlotColor(string slot) => slot switch
+        {
+            "Skin" => skinColor, "Hair" => hairColor, "Top" => topColor, "Bottom" => bottomColor, "Shoes" => shoesColor, _ => Color.clear,
+        };
+
+        public void SetSlotColor(string slot, Color c)
+        {
+            switch (slot)
+            {
+                case "Skin": skinColor = c; break;
+                case "Hair": hairColor = c; break;
+                case "Top": topColor = c; break;
+                case "Bottom": bottomColor = c; break;
+                case "Shoes": shoesColor = c; break;
+            }
+        }
+
+        /// <summary>
         /// A created Hunter's Nen type and Hatsu are only defined at their first Water Divination (Kite's interview runs
         /// there); until then they're unknown. Gon's are fixed from the start, only revealed by the glass.
         /// </summary>
