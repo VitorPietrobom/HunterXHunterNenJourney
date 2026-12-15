@@ -19,7 +19,7 @@ namespace HunterAwakening
         ParticleSystem sparks;
         AudioSource[] sources;
         int nextSource;
-        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land;
+        AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land, blip, warn, counter;
 
         static readonly Color HitColor = new Color(1f, 0.9f, 0.6f);
         static readonly Color RenColor = new Color(1f, 0.55f, 0.15f);
@@ -100,6 +100,15 @@ namespace HunterAwakening
                 dust += (Noise(rng) - dust) * 0.1f;
                 return Sweep(t, 85f, 42f, 0.35f) * 0.8f * Mathf.Exp(-t * 13f) + dust * 2.2f * Mathf.Exp(-t * 16f);
             });
+            // A short vowel-ish blip: the "voice" of someone talking (pitched per speaker).
+            blip = Synth("Blip", 0.07f, t => (Mathf.Sin(2f * Mathf.PI * 420f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 840f * t) * 0.25f
+                                               + Mathf.Sin(2f * Mathf.PI * 1260f * t) * 0.12f) * Mathf.Clamp01(t / 0.008f) * Mathf.Exp(-t * 28f));
+            // A low, rising horn: the wind-up you can't block.
+            warn = Synth("Warn", 0.55f, t => (Mathf.Sign(Mathf.Sin(2f * Mathf.PI * (70f * t + 40f * t * t))) * 0.25f + Sweep(t, 140f, 200f, 0.55f) * 0.5f)
+                                             * Mathf.Clamp01(t / 0.05f) * Mathf.Clamp01((0.55f - t) / 0.15f));
+            // Counter: a bright crack with a ringing top.
+            counter = Synth("Counter", 0.6f, t => Noise(rng) * 0.6f * Mathf.Exp(-t * 35f) + Sweep(t, 180f, 70f, 0.6f) * 0.7f * Mathf.Exp(-t * 9f)
+                                                   + Mathf.Sin(2f * Mathf.PI * 1568f * t) * 0.3f * Mathf.Exp(-t * 6f));
             float low = 0f;
             whoosh = Synth("Whoosh", 0.3f, t =>
             {
@@ -247,6 +256,33 @@ namespace HunterAwakening
         {
             Burst(at, GoldColor, 30 + (int)(30f * quality), 1.3f);
             Play(i => i.fanfare, 0.6f, 1f, 0f);
+        }
+
+        /// <summary>One syllable of someone talking; <paramref name="pitch"/> sets the voice.</summary>
+        public static void Voice(float pitch) => Play(i => i.blip, 0.22f, pitch, 0.12f);
+
+        /// <summary>The wind-up of an attack that can't be blocked: a red flare and a low horn.</summary>
+        public static void PowerTell(Vector3 at)
+        {
+            Burst(at, HurtColor, 18, 1.1f);
+            Play(i => i.warn, 0.55f, 1f, 0.03f);
+        }
+
+        /// <summary>A counter-attack landing out of a parry or a perfect dodge.</summary>
+        public static void Counter(Vector3 at)
+        {
+            Burst(at, ParryColor, 30, 1.5f);
+            Play(i => i.counter, 0.9f, 1f, 0.04f);
+        }
+
+        /// <summary>A thrown stone leaving the hand.</summary>
+        public static void Throw() => Play(i => i.whoosh, 0.5f, 1.5f);
+
+        /// <summary>The last opponent of a fight goes down.</summary>
+        public static void Victory(Vector3 at)
+        {
+            Burst(at, GoldColor, 36, 1.2f);
+            Play(i => i.fanfare, 0.45f, 1.12f, 0f);
         }
 
         // ------------------------------------------------------------------ Internals

@@ -116,7 +116,8 @@ namespace HunterAwakening
         /// <summary>The opponent the camera and attacks are locked onto (middle mouse / X), if any.</summary>
         public EnemyController LockTarget { get; private set; }
 
-        // Light, light, heavy: follow-ups pressed during a connected light's recovery chain on.
+        // Up to four hits: lights chain on, a heavy ends it as a finisher that throws the opponent back.
+        // Follow-ups pressed during a connected light's recovery chain on.
         // A press made during the swing itself is buffered briefly, so mashing chains too.
         const float ComboBufferTime = 0.3f;
         int comboStep;
@@ -141,6 +142,13 @@ namespace HunterAwakening
         public event Action PerfectDodged;
         public event Action Ambushed;
         public bool IsBlocking { get; private set; }
+
+        // Counter: right after a parry or a perfect dodge, the next attack comes out fast and lands hard.
+        const float CounterWindow = 1.1f;
+        float counterUntil = float.NegativeInfinity;
+        bool currentIsCounter;
+        /// <summary>A counter-attack is ready (just parried or perfectly dodged).</summary>
+        public bool CounterReady => Time.time < counterUntil;
         public bool IsDefeated => health.IsDead;
         public CombatTracker Tracker { get; set; }
 
@@ -191,7 +199,7 @@ namespace HunterAwakening
                 bufferedHeavy = input.HeavyPressed;
             }
             if (IsChargingRock) TickChant(Time.deltaTime, blocked);
-            else if (!blocked && CurrentPhase == Phase.Recovery && current == lightAttack && lastConnected && comboStep < 2
+            else if (!blocked && CurrentPhase == Phase.Recovery && current == lightAttack && lastConnected && comboStep < 3
                      && Time.time - bufferedAt <= ComboBufferTime)
             {
                 // Cancel a connected light's recovery into the next hit of the chain.
@@ -360,6 +368,8 @@ namespace HunterAwakening
                 bufferedAt = float.NegativeInfinity;
             }
             lastConnected = false;
+            currentIsCounter = CounterReady && !ko && !rock;
+            if (currentIsCounter) counterUntil = float.NegativeInfinity;
 
             current = spec;
             currentIsKo = ko;
@@ -367,7 +377,8 @@ namespace HunterAwakening
             CurrentPhase = Phase.Startup;
             float performance = P.Fatigue.PerformanceMultiplier * aura.AttackSpeedMultiplier;
             // Gathering everything into the fist takes Ko a moment; Rock gathered it during the chant.
-            StartupDuration = spec.startup / performance * (ko ? 1.3f : 1f) * (chained ? 0.75f : 1f); // follow-ups come out faster
+            StartupDuration = spec.startup / performance * (ko ? 1.3f : 1f) * (chained ? 0.75f : 1f) // follow-ups come out faster
+                              * (currentIsCounter ? 0.45f : 1f);
             // Mastery shortens recovery; fatigue lengthens it.
             float masteryCut = Mathf.Lerp(1f, 0.6f, Mathf.Clamp01(P.GetMastery(spec.technique) / 100f));
             recoveryDuration = spec.recovery * masteryCut / performance;
@@ -433,6 +444,7 @@ namespace HunterAwakening
                            * (currentIsRock ? StatEffects.JajankenDamageMultiplier(rockCharge, maxOutput, P.GetMastery(TechniqueId.Jajanken))
                                               * (scissors ? StatEffects.JajankenScissorsFactor : 1f) : 1f)
                            * StatEffects.ComboDamageMultiplier(comboStep, comboFinisher)
+                           * (currentIsCounter ? 1.6f : 1f)
                            * StatEffects.HunterLevelDamageFactor(P.HunterLevel)
                            * (aura.RenActive || currentIsKo || currentIsRock ? EnhancerFactor : 1f)
                            * (hatsu != null ? hatsu.DamageMultiplier : 1f);
@@ -460,7 +472,16 @@ namespace HunterAwakening
                 hit.renStagger = Mathf.Max(hit.renStagger, StatEffects.KoStagger * (0.6f + 0.5f * rockCharge) * (scissors ? 0.7f : 1f));
                 hit.knockback *= scissors ? 1f + 0.5f * rockCharge : 1f + 1.5f * rockCharge;
             }
-            if (comboFinisher) hit.renStagger = Mathf.Max(hit.renStagger * 1.4f, 0.5f);
+            if (comboFinisher)
+            {
+                hit.renStagger = Mathf.Max(hit.renStagger * 1.4f, 0.5f + 0.15f * comboStep);
+                hit.knockback = Mathf.Max(hit.knockback, 3f + 1.5f * comboStep); // the last blow of a chain sends them flying
+            }
+            if (currentIsCounter)
+            {
+                hit.renStagger = Mathf.Max(hit.renStagger, 0.8f);
+                hit.knockback = Mathf.Max(hit.knockback, 4f);
+            }
             var result = target.ReceiveHit(hit, out float dealt);
             if (result == HitResult.Guarded) quality *= 0.3f;
             lastConnected = result != HitResult.Guarded;
@@ -502,6 +523,15 @@ namespace HunterAwakening
                 ImpactEffects.Ko(impactPoint);
                 return;
             }
+            if (currentIsCounter && result != HitResult.Guarded)
+            {
+                DamageNumbers.Callout(target.transform.position + Vector3.up * 2.6f, "COUNTER!");
+                HitFeedback.Impact(0.12f, 0.5f);
+                HitFeedback.SlowMotion(0.25f, 0.3f);
+                ImpactEffects.Counter(impactPoint);
+                P.ApplyMastery(TechniqueId.Block, 0.3f);
+                return;
+            }
             switch (result)
             {
                 case HitResult.GuardBroken:
@@ -520,7 +550,7 @@ namespace HunterAwakening
         }
 
         /// <summary>Called by an enemy whose attack connects this frame.</summary>
-        public void ReceiveHit(float damage, EnemyController attacker)
+        public void ReceiveHit(float damage, EnemyController attacker, bool unblockable = false)
         {
             if (IsDefeated || CheatMenu.GodMode) return;
             var tracker = Tracker;
@@ -533,6 +563,7 @@ namespace HunterAwakening
                 DamageNumbers.Callout(transform.position + Vector3.up * 1.8f, "DODGE");
                 HitFeedback.SlowMotion(0.3f, 0.45f);
                 ImpactEffects.PerfectDodge(transform.position + Vector3.up * 0.3f);
+                counterUntil = Time.time + CounterWindow;
                 PerfectDodged?.Invoke();
                 return;
             }
@@ -542,7 +573,15 @@ namespace HunterAwakening
             bool facing = Vector3.Angle(transform.forward, toAttacker) < 75f;
             bool blocked = false;
 
-            if (IsBlocking && facing)
+            if (IsBlocking && facing && unblockable)
+            {
+                // A power strike goes through the guard: it barely softens the blow and leaves you winded.
+                vitals.Drain(blockStaminaPerHit * 2f);
+                damage *= 0.85f;
+                DamageNumbers.Callout(transform.position + Vector3.up * 1.8f, "GUARD CRUSHED");
+                ImpactEffects.GuardBreak(transform.position + transform.forward * 0.4f + Vector3.up * 0.8f);
+            }
+            else if (IsBlocking && facing)
             {
                 float window = parryWindow + (P.HasMastery(TechniqueId.Block, MasteryMilestones.BlockWideParry) ? 0.1f : 0f) + aura.ParryWindowBonus;
                 if (Time.time - blockPressedTime <= window)
@@ -555,6 +594,7 @@ namespace HunterAwakening
                     HitFeedback.Impact(0.12f, 0.3f);
                     HitFeedback.SlowMotion(0.4f, 0.4f);
                     ImpactEffects.Parry(transform.position + transform.forward * 0.5f + Vector3.up * 0.5f);
+                    counterUntil = Time.time + CounterWindow;
                     Parried?.Invoke();
                     return;
                 }
@@ -711,18 +751,77 @@ namespace HunterAwakening
             splash.Clear();
         }
 
+        /// <summary>
+        /// Lock-on picks whoever is closest to where the camera looks. Pressing again moves the lock to the next
+        /// opponent to the right, and past the last one releases it. When the locked opponent falls, the lock jumps
+        /// to the next one still fighting.
+        /// </summary>
         void TickLockOn(bool blocked)
         {
             if (LockTarget != null && (!LockTarget.IsTargetable || FlatDistance(LockTarget.transform.position) > lockOnRange * 1.4f))
+            {
+                bool fell = LockTarget.IsDefeated;
                 LockTarget = null;
+                if (fell) LockTarget = BestLockCandidate(true);
+            }
             if (blocked || !input.LockOnPressed) return;
             if (LockTarget != null)
             {
-                LockTarget = null;
+                LockTarget = NextLockCandidate(LockTarget);
                 return;
             }
-            LockTarget = NearestEnemy(lockOnRange);
+            LockTarget = BestLockCandidate(false);
             if (LockTarget == null) GameSession.Instance.PushNotice("No opponent close enough to lock on.", 1.5f);
+        }
+
+        /// <summary>Signed angle (degrees) of an opponent from the camera's forward; negative is to the left.</summary>
+        float ViewAngle(EnemyController e)
+        {
+            var cam = Camera.main;
+            Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+            Vector3 origin = cam != null ? cam.transform.position : transform.position;
+            forward.y = 0f;
+            Vector3 to = e.transform.position - origin;
+            to.y = 0f;
+            return Vector3.SignedAngle(forward, to, Vector3.up);
+        }
+
+        EnemyController BestLockCandidate(bool fightingOnly)
+        {
+            EnemyController best = null;
+            float bestScore = float.MaxValue;
+            foreach (var e in EnemyController.All)
+            {
+                if (!e.IsTargetable || (fightingOnly && !e.IsActive)) continue;
+                float d = FlatDistance(e.transform.position);
+                if (d > lockOnRange) continue;
+                // Mostly where you're looking, a little how near.
+                float score = Mathf.Abs(ViewAngle(e)) + d * 2.5f;
+                if (score < bestScore)
+                {
+                    best = e;
+                    bestScore = score;
+                }
+            }
+            return best;
+        }
+
+        EnemyController NextLockCandidate(EnemyController current)
+        {
+            float from = ViewAngle(current);
+            EnemyController best = null;
+            float bestAngle = float.MaxValue;
+            foreach (var e in EnemyController.All)
+            {
+                if (e == current || !e.IsTargetable || FlatDistance(e.transform.position) > lockOnRange) continue;
+                float a = ViewAngle(e);
+                if (a > from && a < bestAngle)
+                {
+                    best = e;
+                    bestAngle = a;
+                }
+            }
+            return best; // none further right: release
         }
 
         /// <summary>Who an attack turns to face: the locked target, else the nearest opponent in range.</summary>

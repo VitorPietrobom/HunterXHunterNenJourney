@@ -60,11 +60,93 @@ namespace HunterAwakening
             to.y = 0f;
             if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(to, Vector3.up);
             player.Motor.FaceTowards(transform.position);
+            bark = null;
             DialogueBox.Play(displayName, Lines(Progression), () =>
             {
                 talking = false;
                 if (wanderer != null) wanderer.enabled = true;
-            });
+            }, VoicePitch);
+        }
+
+        /// <summary>How their voice sounds when they talk.</summary>
+        float VoicePitch => role switch
+        {
+            Role.Kid => 1.75f,
+            Role.Elder => 0.72f,
+            Role.Dockworker => 0.66f,
+            Role.Fisherman => 0.82f,
+            Role.Captain => 0.78f,
+            Role.Baker => 1.25f,
+            _ => 0.85f + (seed % 7) * 0.07f,
+        };
+
+        // ------------------------------------------------------------------ Barks: a word in passing
+
+        static float nextAnyBark;
+        float nextBark;
+        string bark;
+        float barkUntil;
+
+        void Update()
+        {
+            var session = GameSession.Instance;
+            if (session == null || session.Player == null || session.TitleOpen) return;
+            if (bark != null && Time.time > barkUntil) bark = null;
+            if (talking || DialogueBox.IsOpen || session.InputBlocked) return;
+            if (nextBark == 0f) nextBark = Time.time + 4f + (seed % 9);
+            if (Time.time < nextBark || Time.time < nextAnyBark) return;
+            float d = Vector3.Distance(session.Player.transform.position, transform.position);
+            if (d > 9f || d < 1.2f) return;
+            // One voice at a time across the village; each person speaks up only now and then.
+            string[] pool = Barks();
+            bark = pool[Random.Range(0, pool.Length)];
+            barkUntil = Time.time + 3.4f;
+            nextBark = Time.time + 18f + Random.Range(0f, 16f);
+            nextAnyBark = Time.time + 5f;
+            for (int i = 0; i < 3; i++) Invoke(nameof(BarkBlip), 0.08f * i + Random.Range(0f, 0.04f));
+        }
+
+        void BarkBlip() => ImpactEffects.Voice(VoicePitch * Random.Range(0.92f, 1.08f));
+
+        string[] Barks()
+        {
+            bool night = DayNight.Active && DayNight.Daylight < 0.25f;
+            switch (role)
+            {
+                case Role.Fisherman: return night ? new[] { "Night fishing's the best fishing.", "Shh. They bite after dark." }
+                                                  : new[] { "Bites are slow today.", "Smell that? Rain later.", "Hana's bread… I could murder a loaf." };
+                case Role.Captain: return new[] { "Ferry runs when the sea allows.", "Mind your step on the boards.", "Plenty of hopefuls this season." };
+                case Role.Baker: return night ? new[] { "Ovens are cooling…", "Early start tomorrow." }
+                                              : new[] { "Bread's still warm!", "Hungry? Try the kitchen stall.", "Flour everywhere, as usual." };
+                case Role.Dockworker: return new[] { "Hup! These crates won't lift themselves.", "Think you're strong, kid?", "Heh. Skinny arms." };
+                case Role.Kid: return night ? new[] { "Mom says I gotta go home…", "Is that a ghost?!" }
+                                            : new[] { "Wanna race?!", "I'm gonna be a Hunter too!", "Hiyaa! Did you see that kick?" };
+                case Role.Elder: return new[] { "Hmm. Good posture, at least.", "Slow down, youngster.", "Rest is training too." };
+                default: return night ? new[] { "Evening.", "Getting late…", "Lamps are lit — off home soon." }
+                                      : new[] { "Lovely day for it.", "Morning!", "Mind the gulls, they steal.", "Training again?", "Fresh air does wonders." };
+            }
+        }
+
+        void OnGUI()
+        {
+            if (bark == null) return;
+            var session = GameSession.Instance;
+            if (session == null || session.TitleOpen || session.Paused || session.DashboardOpen || DialogueBox.IsOpen) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 head = transform.position + Vector3.up * (2.35f * transform.lossyScale.y);
+            Vector3 sp = cam.WorldToScreenPoint(head);
+            if (sp.z <= 0f || sp.z > 24f) return;
+            HudGui.Use();
+            var style = new GUIStyle(HudGui.Small) { alignment = TextAnchor.MiddleCenter, fontSize = 13, wordWrap = false };
+            var size = style.CalcSize(new GUIContent(bark));
+            float fade = Mathf.Clamp01((barkUntil - Time.time) / 0.4f);
+            var rect = new Rect(sp.x - size.x / 2f - 10f, Screen.height - sp.y - size.y - 12f, size.x + 20f, size.y + 10f);
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, fade);
+            HudGui.Panel(rect);
+            GUI.Label(rect, bark, style);
+            GUI.color = old;
         }
 
         string[] Lines(ProgressionService p)

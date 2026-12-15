@@ -62,6 +62,18 @@ namespace HunterAwakening
             GUI.color = old;
         }
 
+        /// <summary>Right after a parry or a perfect dodge: strike now.</summary>
+        void DrawCounterPrompt()
+        {
+            if (!player.Combat.CounterReady || player.Combat.IsAttacking) return;
+            float pulse = 0.7f + 0.3f * Mathf.Sin(Time.unscaledTime * 18f);
+            var style = new GUIStyle(HudGui.Header) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
+            var old = GUI.color;
+            GUI.color = new Color(0.75f, 0.95f, 1f, pulse);
+            GUI.Label(new Rect(Screen.width / 2f - 200f, Screen.height * 0.62f, 400f, 34f), "<b>COUNTER — STRIKE NOW</b>", style);
+            GUI.color = old;
+        }
+
         static Texture2D MakeVignette()
         {
             const int size = 128;
@@ -93,6 +105,7 @@ namespace HunterAwakening
             }
 
             DrawHurtVignette();
+            DrawCounterPrompt();
             DrawWorldLabels();
             DrawVitals(session);
             DrawObjective(session);
@@ -469,7 +482,7 @@ namespace HunterAwakening
                     ? "T Ten · hold R Ren · Z Zetsu · hold G Gyo · Ten+Ren Ken\n" +
                       "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n"
                     : "") +
-                "Middle mouse / X lock on · light, light, heavy combo\n" +
+                "Middle mouse / X lock on (again to switch) · up to 4-hit combos · parry or perfect dodge, then strike to COUNTER\n" +
                 "Tab dashboard and Hunter's Guide · Esc pause/settings · F5 save · F9 reload · , + . cheats · F1 hide";
             const float w = 460f;
             // Sized to the text, so a new line of controls never spills out of the panel.

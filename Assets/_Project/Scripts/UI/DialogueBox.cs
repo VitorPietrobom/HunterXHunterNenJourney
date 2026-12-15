@@ -18,6 +18,8 @@ namespace HunterAwakening
         int index;
         float shown;
         Action onDone;
+        float voice;
+        int voiced;
 
         public static bool IsOpen => instance != null && instance.lines != null;
         /// <summary>When the last conversation closed (so the key that closed it doesn't open the next one).</summary>
@@ -30,7 +32,8 @@ namespace HunterAwakening
             if (instance == this) instance = null;
         }
 
-        public static void Play(string speaker, string[] lines, Action onDone = null)
+        /// <param name="voice">Pitch of the speaker's talking blips (0: picked from the name).</param>
+        public static void Play(string speaker, string[] lines, Action onDone = null, float voice = 0f)
         {
             if (instance == null || lines == null || lines.Length == 0) return;
             instance.speaker = speaker;
@@ -38,11 +41,22 @@ namespace HunterAwakening
             instance.index = 0;
             instance.shown = 0f;
             instance.onDone = onDone;
+            instance.voice = voice > 0f ? voice : 0.8f + (Mathf.Abs((speaker ?? "").GetHashCode()) % 50) / 100f;
+            instance.voiced = 0;
         }
 
         void Update()
         {
-            if (lines != null) shown += Time.unscaledDeltaTime * CharactersPerSecond;
+            if (lines == null) return;
+            shown += Time.unscaledDeltaTime * CharactersPerSecond;
+            // A blip every few letters while the line types out: the speaker "talks".
+            int count = Mathf.Min(lines[index].Length, Mathf.FloorToInt(shown));
+            if (count >= voiced + 3)
+            {
+                char c = lines[index][count - 1];
+                voiced = count;
+                if (char.IsLetter(c)) ImpactEffects.Voice(voice * (0.92f + 0.16f * Mathf.PerlinNoise(count * 0.37f, voice)));
+            }
         }
 
         void Advance()
@@ -54,6 +68,7 @@ namespace HunterAwakening
             }
             index++;
             shown = 0f;
+            voiced = 0;
             if (index < lines.Length) return;
             lines = null;
             ClosedAt = Time.unscaledTime;

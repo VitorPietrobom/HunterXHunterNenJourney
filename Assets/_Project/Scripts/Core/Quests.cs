@@ -99,6 +99,8 @@ namespace HunterAwakening
                         p => p.BestSparringTime("brawler") > 0f, jenny: 400, xp: 10f),
                     new Step(p => "Beat the Street Scrapper. Fast and slippery: watch for the glint and punish the miss.",
                         p => p.BestSparringTime("scrapper") > 0f, jenny: 400, xp: 10f),
+                    new Step(p => "Beat the Harbour Lookout. He keeps away and throws stones: sidestep, close in, and corner him.",
+                        p => p.BestSparringTime("thrower") > 0f, jenny: 450, xp: 12f),
                     new Step(p => "Beat the Sparring Rival.", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
                     new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),

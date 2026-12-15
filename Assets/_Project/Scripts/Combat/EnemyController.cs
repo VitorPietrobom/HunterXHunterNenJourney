@@ -30,6 +30,14 @@ namespace HunterAwakening
         [Tooltip("Ren output (aura/s) this opponent can face without hesitating.")]
         [SerializeField] float presence = 16f;
         [SerializeField] float ambushStagger = 1.2f;
+        [Header("Attack patterns")]
+        [Tooltip("Strikes per flurry (follow-ups wind up much faster).")]
+        [SerializeField] int chain = 1;
+        [Tooltip("Chance an attack is an unblockable power strike.")]
+        [SerializeField, Range(0f, 1f)] float powerChance;
+        [Tooltip("Keeps its distance and throws stones.")]
+        [SerializeField] bool ranged;
+        [SerializeField] float preferredRange = 7f;
 
         [Header("Guard & adaptation")]
         [SerializeField] float baseGuardChance = 0.2f;
@@ -67,6 +75,10 @@ namespace HunterAwakening
         Vector3 knockback;
         Vector3 spawnPosition;
         Quaternion spawnRotation;
+        // The wind-up in progress: its length, whether it's a power strike, a flurry follow-up, and strikes still to come.
+        float telegraphLength;
+        bool power, followUp;
+        int chainLeft;
 
         public string DisplayName => displayName;
         public Health Health => health;
@@ -80,8 +92,12 @@ namespace HunterAwakening
         public bool IsStaggered => state == State.Stagger;
         public bool IsRecovering => state == State.Recovery;
         public bool IsDefeated => state == State.Defeated;
-        public float TelegraphProgress => state == State.Telegraph ? 1f - stateTimer / telegraphTime : 0f;
-        public float TelegraphTime => telegraphTime;
+        public float TelegraphProgress => state == State.Telegraph ? 1f - stateTimer / Mathf.Max(0.01f, telegraphLength) : 0f;
+        /// <summary>Length of the wind-up in progress (or of a normal one, between attacks).</summary>
+        public float TelegraphTime => state == State.Telegraph ? telegraphLength : telegraphTime;
+        /// <summary>The wind-up in progress can't be blocked: dodge it.</summary>
+        public bool IsPowerStrike => state == State.Telegraph && power;
+        public bool IsRanged => ranged;
         public float RecoveryTime => recoveryTime;
         /// <summary>Length of the current stagger, for timing the hit reaction.</summary>
         public float StaggerDuration { get; private set; }
@@ -201,6 +217,9 @@ namespace HunterAwakening
             damageReduction = tier.damageReduction;
             presence = tier.presence;
             attackRange = tier.attackRange;
+            chain = Mathf.Max(1, tier.chain);
+            powerChance = tier.powerChance;
+            ranged = tier.ranged;
             if (TryGetComponent(out RivalModels models)) models.Show(tier.id);
             if (TryGetComponent(out RivalAura aura)) aura.SetTier(tier);
             health.SetMax(maxHealth, false);
@@ -324,12 +343,14 @@ namespace HunterAwakening
                 Enter(State.Stagger, 0.35f); // heavies interrupt movement; the telegraph has armour (only a Ren heavy breaks it)
             }
 
-            if (hit.ren && result != HitResult.Guarded)
+            // Ren hits, combo finishers and counters throw the opponent back.
+            if ((hit.ren || hit.knockback > 0f) && result != HitResult.Guarded)
             {
                 Vector3 away = transform.position - player.transform.position;
                 away.y = 0f;
                 knockback = away.normalized * hit.knockback;
-                bool armoured = state == State.Telegraph && !hit.heavy;
+                // A wind-up has armour: only a Ren heavy breaks through it.
+                bool armoured = state == State.Telegraph && (!hit.heavy || !hit.ren);
                 if (!armoured && state != State.Stagger) Enter(State.Stagger, hit.renStagger);
             }
 
@@ -411,17 +432,44 @@ namespace HunterAwakening
             cooldown -= dt * (Intimidated ? 0.4f : 1f) * (player.IsChargingRock ? 1.8f : 1f);
 
             FaceTowards(player.transform.position, 540f * dt);
-            Vector3 move = distance > attackRange * 0.85f && !IsRooted ? to.normalized * moveSpeed : Vector3.zero;
+            Vector3 move = Vector3.zero;
+            if (IsRooted) { }
+            else if (ranged)
+            {
+                // Keep a throwing distance: close in from afar, back off when rushed (slower than you run), drift sideways between.
+                Vector3 dir = distance > 0.01f ? to / distance : transform.forward;
+                if (distance > preferredRange + 1.5f) move = dir * moveSpeed;
+                else if (distance < preferredRange * 0.6f && distance > attackRange * 0.9f) move = -dir * moveSpeed * 0.7f;
+                else move = Vector3.Cross(Vector3.up, dir) * (Mathf.Sin(Time.time * 0.7f + spawnPosition.x) > 0f ? 1f : -1f) * moveSpeed * 0.35f;
+            }
+            else if (distance > attackRange * 0.85f) move = to.normalized * moveSpeed;
             move += Separation() * moveSpeed;
             if (move.sqrMagnitude > 0.0001f) controller.Move(move * dt);
             // In a group, one wind-up at a time: the others circle and wait their turn.
-            if (distance <= attackRange && cooldown <= 0f && !player.IsDefeated && !OtherIsWindingUp())
+            float reach = ranged ? preferredRange + 4f : attackRange;
+            if (distance <= reach && cooldown <= 0f && !player.IsDefeated && !OtherIsWindingUp())
             {
-                Enter(State.Telegraph, telegraphTime);
-                TelegraphStarted?.Invoke();
-                // The tell: a sharp glint and a ring on the fist that's about to come at you.
-                ImpactEffects.Tell(transform.position + Vector3.up * 1.3f + transform.forward * 0.4f, attackDamage >= 30f);
+                power = UnityEngine.Random.value < powerChance && !(ranged && distance > attackRange);
+                followUp = false;
+                chainLeft = power ? 0 : chain - 1;
+                BeginTelegraph(telegraphTime * (power ? 1.35f : 1f));
             }
+        }
+
+        void BeginTelegraph(float length)
+        {
+            telegraphLength = length;
+            Enter(State.Telegraph, length);
+            TelegraphStarted?.Invoke();
+            Vector3 fist = transform.position + Vector3.up * 1.3f + transform.forward * 0.4f;
+            if (power)
+            {
+                // Red flare, a horn and a warning: this one goes through a guard.
+                ImpactEffects.PowerTell(fist);
+                DamageNumbers.Callout(transform.position + Vector3.up * 2.5f, "UNBLOCKABLE");
+            }
+            // The tell: a sharp glint and a ring on the fist that's about to come at you.
+            else ImpactEffects.Tell(fist, attackDamage >= 30f && !followUp);
         }
 
         bool OtherIsWindingUp()
@@ -452,10 +500,25 @@ namespace HunterAwakening
             AttackLaunched?.Invoke();
             Vector3 to = player.transform.position - transform.position;
             to.y = 0f;
-            if (to.magnitude <= attackRange + 0.4f && Vector3.Angle(transform.forward, to) < 70f)
-                player.ReceiveHit(attackDamage * WeakenFactor, this);
+            float damage = attackDamage * WeakenFactor * (power ? 1.6f : 1f) * (followUp ? 0.7f : 1f);
+            if (ranged && to.magnitude > attackRange + 0.4f)
+            {
+                ThrownStone.Throw(this, player, transform.position + Vector3.up * 1.5f + transform.forward * 0.5f, damage);
+                ImpactEffects.Throw();
+            }
+            else if (to.magnitude <= attackRange + 0.4f && Vector3.Angle(transform.forward, to) < 70f)
+                player.ReceiveHit(damage, this, power);
             cooldown = attackCooldown;
-            if (state == State.Telegraph) Enter(State.Recovery, recoveryTime); // a parry may already have staggered us
+            if (state != State.Telegraph) return; // a parry may already have staggered us
+            if (chainLeft > 0 && !player.IsDefeated)
+            {
+                // Flurry: the next strike comes almost at once.
+                chainLeft--;
+                followUp = true;
+                BeginTelegraph(telegraphTime * 0.45f);
+                return;
+            }
+            Enter(State.Recovery, recoveryTime * (power ? 1.4f : 1f)); // a big swing leaves a big opening
         }
 
         void Enter(State next, float duration)

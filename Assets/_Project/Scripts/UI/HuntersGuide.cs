@@ -174,11 +174,14 @@ namespace HunterAwakening
                     "<color=#66aaff>Blue</color> \"GUARD\" — blocking: light hits barely land, heavies break it.\n" +
                     "Opponents remember: repeat the same attack and they'll start guarding it."),
                 new Entry("Attacks and combos",
-                    "<b>LMB</b> light, <b>RMB</b> heavy. A light that connects chains into a second light, then a light or heavy finisher — " +
-                    "press again during the swing. <b>Middle mouse / X</b> locks on: the camera tracks the target and you strafe."),
+                    "<b>LMB</b> light, <b>RMB</b> heavy. A light that connects chains on — up to four hits; end with <b>RMB</b> for a finisher " +
+                    "that sends them flying. Press again during the swing. <b>Middle mouse / X</b> locks on to whoever you're looking at; " +
+                    "press again to switch to the next one, past the last to let go."),
                 new Entry("Defence",
                     "<b>Q</b> blocks (stamina per hit). Tap Q just before a hit lands to <b>parry</b>: the attacker is stunned open. " +
-                    "<b>Ctrl</b> dodges; dodging right as a hit lands is a <b>perfect dodge</b>."),
+                    "<b>Ctrl</b> dodges; dodging right as a hit lands is a <b>perfect dodge</b>. After either, attack at once for a " +
+                    "<b>COUNTER</b>: fast and hard-hitting. A red wind-up marked <color=#ff5040>UNBLOCKABLE</color> crushes any guard — dodge it. " +
+                    "Some opponents strike in quick flurries; others keep away and throw stones: close in."),
                 new Entry("The arena",
                     "Spar at the arena post (E): Rookie, Sparring Rival, Veteran Hunter, Killua (Godspeed). Choose with [ / ]. Every match is " +
                     "training, and the dashboard (Tab) breaks down what went wrong.")),

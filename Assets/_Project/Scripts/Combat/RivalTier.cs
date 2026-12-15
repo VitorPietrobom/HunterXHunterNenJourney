@@ -25,6 +25,12 @@ namespace HunterAwakening
         public float attackRange = 2.1f;
         [Tooltip("Hunter XP for beating this opponent.")]
         public float xp = 20f;
+        [Tooltip("Strikes in one flurry: after the first, quicker follow-ups come before it recovers.")]
+        public int chain = 1;
+        [Tooltip("Chance an attack is a power strike: a longer, red wind-up that crushes a guard. Dodge it.")]
+        [Range(0f, 1f)] public float powerChance;
+        [Tooltip("Keeps its distance and throws stones (still swings when you get close).")]
+        public bool ranged;
 
         /// <summary>A copy made tougher: more health and damage, and more XP for the trouble.</summary>
         public RivalTier Scaled(float health, float damage, float xpFactor)
@@ -43,16 +49,19 @@ namespace HunterAwakening
                 telegraphTime = 1f, recoveryTime = 1.2f, attackCooldown = 1.5f, baseGuardChance = 0.1f, damageReduction = 0f, presence = 10f, xp = 10f },
             // A big, slow street brawler: long wind-ups that hit like a truck. Teaches dodging.
             new RivalTier { id = "brawler", displayName = "Dock Brawler", maxHealth = 260f, moveSpeed = 2.6f, attackDamage = 30f,
-                telegraphTime = 1.15f, recoveryTime = 1.4f, attackCooldown = 1.8f, baseGuardChance = 0.05f, damageReduction = 0.15f, presence = 9f, attackRange = 2.4f, xp = 15f },
+                telegraphTime = 1.15f, recoveryTime = 1.4f, attackCooldown = 1.8f, baseGuardChance = 0.05f, damageReduction = 0.15f, presence = 9f, attackRange = 2.4f, xp = 15f, powerChance = 0.4f },
             // A quick street kid: barely any wind-up, light hits, folds when caught. Teaches reading and punishing.
             new RivalTier { id = "scrapper", displayName = "Street Scrapper", maxHealth = 150f, moveSpeed = 4.2f, attackDamage = 12f,
-                telegraphTime = 0.55f, recoveryTime = 0.7f, attackCooldown = 0.8f, baseGuardChance = 0.3f, damageReduction = 0f, presence = 9f, xp = 15f },
+                telegraphTime = 0.55f, recoveryTime = 0.7f, attackCooldown = 0.8f, baseGuardChance = 0.3f, damageReduction = 0f, presence = 9f, xp = 15f, chain = 3 },
+            // A lookout who'd rather not get close: keeps away and throws stones. Teaches closing the distance.
+            new RivalTier { id = "thrower", displayName = "Harbour Lookout", maxHealth = 170f, moveSpeed = 3.3f, attackDamage = 13f,
+                telegraphTime = 0.75f, recoveryTime = 0.9f, attackCooldown = 1.3f, baseGuardChance = 0.15f, damageReduction = 0f, presence = 10f, xp = 18f, ranged = true },
             new RivalTier { id = "rival", displayName = "Sparring Rival", maxHealth = 240f, moveSpeed = 3.4f, attackDamage = 24f,
-                telegraphTime = 0.8f, recoveryTime = 1f, attackCooldown = 1.1f, baseGuardChance = 0.2f, damageReduction = 0.1f, presence = 16f, xp = 20f },
+                telegraphTime = 0.8f, recoveryTime = 1f, attackCooldown = 1.1f, baseGuardChance = 0.2f, damageReduction = 0.1f, presence = 16f, xp = 20f, chain = 2 },
             new RivalTier { id = "veteran", displayName = "Veteran Hunter", maxHealth = 380f, moveSpeed = 3.9f, attackDamage = 34f,
-                telegraphTime = 0.62f, recoveryTime = 0.8f, attackCooldown = 0.9f, baseGuardChance = 0.3f, damageReduction = 0.2f, presence = 25f, xp = 40f },
+                telegraphTime = 0.62f, recoveryTime = 0.8f, attackCooldown = 0.9f, baseGuardChance = 0.3f, damageReduction = 0.2f, presence = 25f, xp = 40f, chain = 2, powerChance = 0.2f },
             new RivalTier { id = "elite", displayName = "Killua (Godspeed)", maxHealth = 600f, moveSpeed = 4.4f, attackDamage = 48f,
-                telegraphTime = 0.5f, recoveryTime = 0.65f, attackCooldown = 0.7f, baseGuardChance = 0.35f, damageReduction = 0.3f, presence = 40f, xp = 70f },
+                telegraphTime = 0.5f, recoveryTime = 0.65f, attackCooldown = 0.7f, baseGuardChance = 0.35f, damageReduction = 0.3f, presence = 40f, xp = 70f, chain = 3, powerChance = 0.15f },
         };
 
         /// <summary>Chimera ant soldier (Bloster): big claws, slow wind-up, hits hard. <paramref name="m"/> scales a deeper squad.</summary>
@@ -60,7 +69,7 @@ namespace HunterAwakening
         {
             id = "ant_soldier", displayName = "Chimera Ant Soldier", maxHealth = 200f * m, moveSpeed = 3.1f, attackDamage = 20f * m,
             telegraphTime = 0.95f, recoveryTime = 1.1f, attackCooldown = 1.7f, baseGuardChance = 0.15f, damageReduction = 0.1f,
-            presence = 12f * m, attackRange = 2.7f, xp = 30f * m,
+            presence = 12f * m, attackRange = 2.7f, xp = 30f * m, powerChance = 0.3f,
         };
 
         /// <summary>Chimera ant grunt (the Koala): quick and fragile.</summary>
@@ -76,7 +85,7 @@ namespace HunterAwakening
         {
             id = "king", displayName = "Meruem, the Chimera Ant King", maxHealth = 1000f, moveSpeed = 4.6f, attackDamage = 44f,
             telegraphTime = 0.55f, recoveryTime = 0.65f, attackCooldown = 0.8f, baseGuardChance = 0.3f, damageReduction = 0.25f,
-            presence = 55f, attackRange = 2.4f, xp = 600f,
+            presence = 55f, attackRange = 2.4f, xp = 600f, chain = 2, powerChance = 0.25f,
         };
     }
 }

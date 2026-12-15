@@ -151,7 +151,7 @@ namespace HunterAwakening
         public const float PaperBurstRadius = 2.5f;
 
         // Combos: each follow-up in a light-light-heavy chain hits harder; the heavy finisher hits hardest.
-        public static float ComboDamageMultiplier(int step, bool finisher) => finisher ? 1.35f : 1f + 0.15f * Mathf.Clamp(step, 0, 2);
+        public static float ComboDamageMultiplier(int step, bool finisher) => finisher ? 1.35f + 0.1f * Mathf.Clamp(step - 1, 0, 2) : 1f + 0.15f * Mathf.Clamp(step, 0, 3);
 
         public static float JajankenDamageMultiplier(float charge, double maxOutput, float mastery)
         {
