@@ -1,7 +1,8 @@
 # Hunter: Awakening
 
-A *Hunter x Hunter* fan game prototype built in Unity. You play Gon. You train your body, awaken your aura, learn
-Nen from Kite, and take on the Chimera Ants, ending in a fight with Meruem, the King, in his castle.
+A *Hunter x Hunter* fan game prototype built in Unity. You play Gon, or a Hunter you create. You start as a nobody on
+Whale Cove island, train your body, apply for the Hunter Exam, discover Nen and learn it from Kite, and take on the
+Chimera Ants, ending in a fight with Meruem, the King, in his castle.
 
 There are no XP grinds for stats. **You get stronger by training**: every drill raises real attributes, and those
 attributes change how fast you run, how hard you hit and how much aura you hold. Fights teach you too, and the game
@@ -13,8 +14,22 @@ tells you *why* you lost and what to train next.
 
 ## What's in the game
 
+**The world**
+- Three areas, each its own scene, joined by the **ferry**: **Whale Cove** (the hometown island: a fishing village and
+  harbour, the gym yard, forest and mountain), **the Woods** (the ant camps and the castle) and **the Hunter Exam
+  site**.
+- A **living village**: named villagers with lines that follow your progress, market stalls that sell food buffs and
+  gear, side quests, and a **day/night cycle** with lamp posts and a clock.
+- **The Woods** have deer and rabbits (walk up slowly to reach a deer), moon-herbs to forage, Hermit Jin and his side
+  quests, a hidden glade, and wolf packs that hunt at night.
+- **Quests** start from what happens to you and lead to the next person or place (quest log on Tab → Quests or
+  **J**). Arcs begin as rumours.
+- **The Hunter Exam**: apply at the booth in town once you're strong enough, then run the Marathon, survive the
+  swamp beasts of the Wilds and win the Final Duel. Fail, and you can retake it at once. Passing grants the
+  **Hunter License**.
+
 **Training**
-- Physical drills: **Lift Rack** (Strength), **Sprint Course** (Speed, Endurance) and **Precision Pads**
+- The gym is physical only. Drills: **Lift Rack** (Strength), **Sprint Course** (Speed, Endurance) and **Precision Pads**
   (Coordination, Mobility). Each has an adjustable difficulty, and a drill that's too easy stops teaching you.
 - **Fatigue and strain**: training tires you, and overtraining has a cost. Rest at the bench to recover.
 - **Recovery is training too**: resting properly after a hard session trains **Recovery Rate**, and drawing your aura
@@ -23,6 +38,8 @@ tells you *why* you lost and what to train next.
   breakdown of your last session and last fight.
 
 **Nen**
+- **Nen is discovered, not given**: nothing about it shows until someone uses it against you. Then Kite explains it,
+  and the Nen stations appear in the **Nen grounds**, a clearing west of the gym.
 - **Aura awakening** at the Meditation Stone, once your body is conditioned.
 - **Ten, Zetsu, Ren and Gyo**, then **Ken** and **Ko**. Aura drills: the Aura Mat, the Ren Circle and the Gyo Stones.
 - **Water Divination**: the classic glass-and-leaf test reveals that you're an **Enhancer**, with bonuses to match.
@@ -30,20 +47,28 @@ tells you *why* you lost and what to train next.
   blade that sweeps through a crowd).
 - **Aura is a daily budget**: a large pool with no passive regeneration. It refills at the rest bench, or trickles
   back while you stand still in Zetsu.
+- **Aura output**: the mouse wheel sets how much aura you put out (10–100%). Cost, protection, strength and the
+  aura's size all follow it. The aura itself grows with your Nen power, and is drawn as one soft shape around your
+  silhouette.
 
 **Combat**
-- Light and heavy attacks, **combos**, **lock-on**, blocking, **parries** and **perfect dodges**. Opponents
-  telegraph their attacks (red wind-up, yellow opening, blue guard) and start guarding attacks you repeat.
-- **Arena**: four sparring tiers, from Rookie up to Killua (Godspeed).
+- Light and heavy attacks, **combos** of up to four hits, **lock-on**, blocking, **parries**, **perfect dodges**, and
+  **counters** right after a parry or dodge. Opponents telegraph their attacks (red wind-up, yellow opening, blue
+  guard), throw flurries and unblockable power strikes, and start guarding attacks you repeat.
+- **Arena**: street fights before Nen (Dock Brawler, Street Scrapper, Harbour Lookout), then sparring tiers from
+  Rookie up to Killua (Godspeed).
 - **The hunt**: four **Chimera Ant camps** in the woods, each tougher than the last. Pull ants one at a time,
   ambush them from Zetsu, and earn **Hunter XP** and levels. Clearing every camp opens **the King's castle**.
 - **The King returns**: after the ending, call Meruem back at the castle gate for a rematch. He comes back stronger
   (and worth more XP) every time you beat him.
 
 **Create your own Hunter**
-- Start as **Gon**, or **create a Hunter**: pick a name, a body, a height and an aura colour, then answer
-  **Kite's interview**. Your answers decide your **Nen type** and write you an **original Hatsu**: a real Lua script
-  with its own name, style and vow.
+- Start as **Gon**, or **create a Hunter**: pick a name, a body and a height, and choose colours for the skin, hair,
+  top, trousers and shoes. The default body is an **original anime-style Hunter**, built from code in Blender
+  (`Blender/build_hunter.py`) with real hands, clothing trims and a face lit the anime way.
+- Your **Nen type** and **Hatsu** are decided later, at your first **Water Divination**: **Kite interviews you** at
+  the glass, and your answers decide your type and write you an **original Hatsu**: a real Lua script with its own
+  name, style and vow.
 - Or take the interview with **your own AI**: the game gives you a prompt to paste into any AI assistant (Claude,
   ChatGPT, …). It interviews you with open questions as Kite and writes your Hatsu script; paste the reply back, or save
   the `.lua` file into the game's Hatsu folder, and the game checks and loads it.
@@ -70,15 +95,17 @@ tells you *why* you lost and what to train next.
 | Action | Key |
 |---|---|
 | Move / look / sprint / jump / dodge | WASD · mouse · Shift · Space · Ctrl |
+| Walk (sneak) | hold Left Alt |
 | Light / heavy attack | LMB / RMB |
 | Block (tap just before a hit to parry) | Q |
 | Lock on | Middle mouse or X |
 | Interact · drill difficulty | E · [ / ] |
 | Ten · Ren · Zetsu · Gyo | T · hold R · Z · hold G |
+| Aura output (10–100%) | mouse wheel |
 | Ko (with Ren up) | F |
 | Jajanken: chant, then Rock / Paper / Scissors | hold V, then release / RMB / LMB |
 | A created Hunter's Hatsu · its techniques | V · 1 2 3 |
-| Dashboard and Hunter's Guide · pause · controls | Tab · Esc · F1 |
+| Dashboard and Hunter's Guide · quest log · pause · controls | Tab · J · Esc · F1 |
 | Save · reload | F5 · F9 |
 | Cheat menu (stats, unlocks, XP, god mode, teleports) | `,` + `.` together |
 
@@ -131,11 +158,23 @@ Assets/_Project/
     World/          Interactables: rest bench, castle gate, Kite, guide board
     UI/             HUD, dashboard, Hunter's Guide, dialogue, title, pause and ending screens
   Editor/         Scene builder, model and material import, toon materials
-  Art/            Characters (rigged models, Blender prep scripts), shaders, textures
+  Art/            Characters (rigged models, Blender prep scripts), props, shaders, textures
   Audio/          The soundtrack split script
   Data/           Exercise definitions and progression config
   Tests/EditMode/ Unit tests for progression and combat math
+Blender/          Scripts that build original models from code: the Hunter body, props, the gym, the swamp beast
 ```
+
+The original models are generated by headless Blender scripts and exported as FBX into `Assets/_Project/Art`:
+
+```bash
+blender -b --factory-startup --python Blender/build_hunter.py -- <out.blend> <Hunter.fbx> <preview folder>
+```
+
+`build_hunter.py` writes `Art/Characters/Rivals/Hunter/Hunter.fbx` (a Mixamo-named Humanoid rig) and its face texture.
+`build_props.py`, `build_gym.py` and `build_beast.py` take only the `.blend` path and build the scene; their objects
+are exported to FBX in `Art/Props` by hand. After a re-export, run **Hunter Awakening → Build All Areas** to pick the
+changes up.
 
 Characters are rigged in Blender by the scripts in `Assets/_Project/Art/Characters/` (`prepare_characters`,
 `autorig`, `prepare_kite`, `prepare_ants`), then imported as Unity Humanoids so they all share one set of animations.
@@ -149,7 +188,8 @@ What's done, what needs playtesting and what's next: see [ROADMAP.md](ROADMAP.md
 
 ## Credits
 - *Hunter x Hunter*: created by Yoshihiro Togashi. The 2011 anime is by Madhouse, with music by Yoshihisa Hirano.
-- Character models: community creators on Sketchfab and VRChat, adapted for this project.
+- Character models: community creators on Sketchfab and VRChat, adapted for this project. The created Hunter's
+  body, the props and the swamp beast are original, built from code in Blender.
 - Animations: Mixamo.
 - Lua scripting: [MoonSharp](https://www.moonsharp.org/) (BSD 3-Clause).
 - Built with Unity.
