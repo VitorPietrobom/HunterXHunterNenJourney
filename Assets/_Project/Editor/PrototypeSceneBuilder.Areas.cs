@@ -226,6 +226,15 @@ namespace HunterAwakening.EditorTools
 
             var course = new GameObject("Exam Course").AddComponent<ExamCourse>();
             course.Configure(checkpoints.ToArray(), beasts.ToArray(), duelSpot, examineeSpot, examinee);
+            // The swamp beast's model (Blender/build_beast.py), kept switched off: the exam copies it for each beast.
+            var beastModel = Prop("SM_SwampBeast", course.transform, clearing, 0f, 1f, PropCollider.None);
+            if (beastModel != null)
+            {
+                foreach (var t in beastModel.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = false;
+                beastModel.name = "Beast Model";
+                beastModel.SetActive(false);
+                course.SetBeastModel(beastModel);
+            }
 
             // The other candidates crowd the plaza facing the examiner at the tunnel mouth; they run the Marathon too.
             var crowdRoot = new GameObject("Candidates");

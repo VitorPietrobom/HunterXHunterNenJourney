@@ -30,6 +30,11 @@ namespace HunterAwakening.EditorTools
             { "Straw", new Color(0.78f, 0.66f, 0.38f) }, { "Rope", new Color(0.55f, 0.45f, 0.3f) },
             { "Sign", new Color(0.82f, 0.74f, 0.55f) }, { "Iron", new Color(0.15f, 0.15f, 0.16f) },
             { "Paint", new Color(0.75f, 0.22f, 0.16f) },
+            // The exam's swamp beast.
+            { "Hide", new Color(0.27f, 0.22f, 0.16f) }, { "HideDark", new Color(0.13f, 0.11f, 0.09f) },
+            { "Belly", new Color(0.42f, 0.35f, 0.25f) }, { "Bone", new Color(0.86f, 0.8f, 0.66f) },
+            { "BeastEye", new Color(1f, 0.55f, 0.15f) }, { "Moss", new Color(0.24f, 0.34f, 0.15f) },
+            { "Claw", new Color(0.1f, 0.09f, 0.08f) }, { "Mouth", new Color(0.36f, 0.08f, 0.07f) },
         };
 
         static Material PropMaterial(string slot)
@@ -37,7 +42,7 @@ namespace HunterAwakening.EditorTools
             var color = PropPalette.TryGetValue(slot, out var c) ? c : Color.gray;
             var mat = Mat("Prop" + slot, color);
             if (slot == "Glass") mat.SetFloat("_Smoothness", 0.9f);
-            if (slot == "Lamp")
+            if (slot == "Lamp" || slot == "BeastEye")
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", color * 2.5f);

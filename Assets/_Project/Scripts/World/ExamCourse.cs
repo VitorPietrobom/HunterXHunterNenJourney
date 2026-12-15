@@ -11,12 +11,15 @@ namespace HunterAwakening
         [SerializeField] Transform duelSpot;
         [SerializeField] Transform examineeSpot;
         [SerializeField] EnemyController examinee;
+        [Tooltip("The modelled swamp beast (switched off): each Wilds beast is a copy of it.")]
+        [SerializeField] GameObject beastModel;
 
         public Transform[] Checkpoints => checkpoints;
         public Transform[] BeastSpawns => beastSpawns;
         public Transform DuelSpot => duelSpot;
         public Transform ExamineeSpot => examineeSpot;
         public EnemyController Examinee => examinee;
+        public GameObject BeastModel => beastModel;
 
 #if UNITY_EDITOR
         public void Configure(Transform[] checkpoints, Transform[] beastSpawns, Transform duelSpot, Transform examineeSpot, EnemyController examinee)
@@ -27,6 +30,8 @@ namespace HunterAwakening
             this.examineeSpot = examineeSpot;
             this.examinee = examinee;
         }
+
+        public void SetBeastModel(GameObject model) => beastModel = model;
 
         void OnDrawGizmos()
         {

@@ -227,15 +227,27 @@ namespace HunterAwakening
             return enemy;
         }
 
-        /// <summary>A four-legged beast of the exam grounds: hunched body, horned head, glowing eyes.</summary>
-        static GameObject Beast()
+        /// <summary>
+        /// A swamp beast: a copy of the site's modelled beast (SM_SwampBeast, animated by <see cref="BeastAnimator"/>),
+        /// or, if the model is missing, a figure built from primitives.
+        /// </summary>
+        GameObject Beast()
         {
             var host = new GameObject("Exam Beast");
             var cc = host.AddComponent<CharacterController>();
-            cc.height = 1.4f;
-            cc.radius = 0.6f;
-            cc.center = Vector3.up * (0.7f + cc.skinWidth);
+            cc.height = 1.5f;
+            cc.radius = 0.65f;
+            cc.center = Vector3.up * (0.75f + cc.skinWidth);
             host.AddComponent<Health>();
+            if (course != null && course.BeastModel != null)
+            {
+                var model = Instantiate(course.BeastModel, host.transform, false);
+                model.name = "Model";
+                model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                model.SetActive(true);
+                host.AddComponent<BeastAnimator>().SetModel(model.transform);
+                return host;
+            }
             var hide = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.32f, 0.22f, 0.15f) };
             var dark = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.12f, 0.09f, 0.07f) };
             var bone = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.85f, 0.8f, 0.68f) };
