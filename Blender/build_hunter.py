@@ -699,6 +699,32 @@ def _seg(p, a, b):
     t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.dot(ab), 1e-9)))
     return (a + ab * t - p).length
 
+def face_normals(obs):
+    """Anime faces are lit as one smooth surface: on the front of the head the normals bend toward 'forward', so
+    cel shading moves across the whole face at once instead of cutting a hard terminator down the nose and cheek."""
+    fwd = Vector((0, -1, 0.25)).normalized()
+
+    def smooth(a, b, x):
+        t = max(0.0, min(1.0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    for ob in obs:
+        me = ob.data
+        current = [Vector(n.vector) for n in me.corner_normals]
+        out = []
+        for li, loop in enumerate(me.loops):
+            co = me.vertices[loop.vertex_index].co
+            n = current[li]
+            region = smooth(CHIN + 0.0, CHIN + 0.025, co.z) * (1 - smooth(CHIN + 0.17, CHIN + 0.2, co.z)) \
+                     * (1 - smooth(0.0, 0.03, co.y)) * (1 - smooth(0.09, 0.11, abs(co.x)))
+            m = region * smooth(-0.25, 0.2, -n.y)
+            if m <= 0:
+                out.append(n)
+                continue
+            target = Vector((0.0, fwd.y, n.z * 0.05 + fwd.z)).normalized()
+            out.append(n.lerp(target, m * 0.97).normalized())
+        me.normals_split_custom_set(out)
+
 # ---------------------------------------------------------------- previews
 
 def setup_render():
@@ -766,6 +792,7 @@ def main():
     arm = build_armature()
     missing = bind(arm, body, [face, hair])
     skin_trims(body, trims)
+    face_normals([body, face])
     tris = sum(len(p.vertices) - 2 for o in (body, face, hair) for p in o.data.polygons)
     print(f"HUNTER tris {tris} (body {len(body.data.polygons)} faces) unweighted-fixed {missing}")
 

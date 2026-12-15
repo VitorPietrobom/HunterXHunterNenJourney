@@ -665,6 +665,9 @@ namespace HunterAwakening.EditorTools
                 var model = AttachModel(player, controller, RivalModelSetup.ModelPath(name), avatar, height, "Body " + name);
                 if (model == null) continue;
                 ToonMaterials.Apply(model, name);
+                // Anime faces stay clean: the Hunter's hair doesn't throw its shadow across the face.
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                    if (r.name == "Hair") r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 model.SetActive(false);
                 entries.Add(new PlayerBodies.Entry { name = name, model = model.GetComponent<Animator>() });
             }

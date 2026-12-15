@@ -88,7 +88,10 @@ Shader "HunterAwakening/Toon"
                 float3 n = normalize(i.normalWS);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
 
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                // Shadows are looked up a little off the surface, toward the light and out along the normal: a body
+                // never shades itself by acne, and faces lit by smoothed anime normals keep clean cheeks.
+                float3 toLight = GetMainLight().direction;
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS + toLight * 0.03 + n * 0.015));
                 half ndl = dot(n, sun.direction);
                 // One hard step: lit or in shadow. Cast shadows push a surface into the shadow tone too.
                 half lit = smoothstep(_ShadowThreshold - _ShadowSoftness, _ShadowThreshold + _ShadowSoftness, ndl)
