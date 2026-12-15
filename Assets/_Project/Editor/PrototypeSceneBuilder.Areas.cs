@@ -24,7 +24,7 @@ namespace HunterAwakening.EditorTools
             var lake = Prim(PrimitiveType.Cylinder, "Lake", null, new Vector3(4f, 0.02f, -30f), new Vector3(34f, 0.02f, 22f), WaterMat(), false);
             lake.isStatic = true;
             lake.GetComponent<Renderer>().sharedMaterial = RipplingSea();
-            lake.AddComponent<TextureScroll>().Configure(new Vector2(0.002f, 0.0015f), new Vector2(-0.002f, 0.003f), 0f);
+            lake.AddComponent<TextureScroll>().Configure(new Vector2(0.02f, 0.012f), new Vector2(-0.015f, 0.025f), 0f);
             Ambience(AmbientSynth.Profile.Woods, 0.45f);
             BuildPier(m, new Vector3(4f, 0f, -16f), 0f, 0.2f, 22f, new[] { new Ferry.Route { area = Areas.Hometown, fare = 0 } });
 
@@ -234,7 +234,9 @@ namespace HunterAwakening.EditorTools
                 if (candidates.Exists(c => Vector3.Distance(c.position, at) < 1.6f)) continue;
                 var person = Person(builds[candidates.Count % builds.Length], $"Candidate {candidates.Count + 1}", crowdRoot.transform, at,
                     (float)crowdRng.NextDouble() * 50f - 25f, candidates.Count, true);
-                if (person != null) candidates.Add(person.transform);
+                if (person == null) continue;
+                person.AddComponent<Wanderer>().Configure(2.5f, 1.1f, new Vector2(3f, 10f), 0.5f); // shuffling about
+                candidates.Add(person.transform);
             }
             var suit = new Dictionary<string, Material>
             {

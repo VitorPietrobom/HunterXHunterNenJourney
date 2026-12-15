@@ -70,6 +70,8 @@ namespace HunterAwakening
         void Begin(HunterExam exam)
         {
             started = true;
+            // The milling about stops: everyone lines up and runs.
+            foreach (var w in FindObjectsByType<Wanderer>()) w.enabled = false;
             var course = FindAnyObjectByType<ExamCourse>();
             if (course == null || examiner == null) return;
             path.Clear();

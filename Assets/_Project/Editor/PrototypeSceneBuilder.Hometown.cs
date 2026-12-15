@@ -264,10 +264,14 @@ namespace HunterAwakening.EditorTools
 
         static void BuildSea(Materials m, float size)
         {
-            var sea = Prim(PrimitiveType.Plane, "Sea", null, Vector3.zero, new Vector3(size / 10f, 1f, size / 10f), WaterMat(), false);
+            // The far sea is flat and sits just under the wave troughs; the rolling waves near the camera lie over it.
+            var sea = Prim(PrimitiveType.Plane, "Sea", null, new Vector3(0f, -0.45f, 0f), new Vector3(size / 10f, 1f, size / 10f), WaterMat(), false);
             sea.isStatic = true;
             sea.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             AnimateSea(sea);
+            var waves = new GameObject("Sea Waves", typeof(MeshFilter), typeof(MeshRenderer));
+            waves.GetComponent<MeshRenderer>().sharedMaterial = sea.GetComponent<Renderer>().sharedMaterial;
+            waves.AddComponent<SeaWaves>().Configure(sea.GetComponent<Renderer>(), size);
         }
 
         /// <summary>Invisible walls a little way out to sea, so nobody wades off the edge of the world.</summary>
@@ -357,9 +361,9 @@ namespace HunterAwakening.EditorTools
 
             // A fishing boat moored alongside, and the ferry boat at the end.
             // Hulls sit on their waterlines: the fishing boat's is 0.45 m below its deck edge, the ferry's 0.7 m.
-            Prop("SM_FishingBoat", root.transform, new Vector3(-4.6f, 0.45f, -12f), 180f, 1f, PropCollider.Box, local: true);
-            Prop("SM_Rowboat", root.transform, new Vector3(3.4f, 0.25f, -7f), 10f, 1f, PropCollider.Box, local: true);
-            Prop("SM_Ferry", root.transform, new Vector3(0f, 0.7f, -PierLength - 5f), 90f, 1f, PropCollider.Box, local: true);
+            Afloat(Prop("SM_FishingBoat", root.transform, new Vector3(-4.6f, 0.45f, -12f), 180f, 1f, PropCollider.Box, local: true), 0.9f, 1f);
+            Afloat(Prop("SM_Rowboat", root.transform, new Vector3(3.4f, 0.25f, -7f), 10f, 1f, PropCollider.Box, local: true), 1f, 1.3f);
+            Afloat(Prop("SM_Ferry", root.transform, new Vector3(0f, 0.7f, -PierLength - 5f), 90f, 1f, PropCollider.Box, local: true), 0.55f, 0.5f);
             for (float z = 8f; z < PierLength; z += 12f)
                 Prop("SM_LampPost", root.transform, new Vector3(-1.45f, deckY + 0.12f, -z), 90f, 0.9f, PropCollider.None, local: true);
             Prop("SM_Barrel", root.transform, new Vector3(1.2f, deckY + 0.12f, -PierLength + 3.5f), 0f, 1f, PropCollider.Box, local: true);

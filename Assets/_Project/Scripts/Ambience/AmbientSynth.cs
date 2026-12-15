@@ -20,6 +20,9 @@ namespace HunterAwakening
         volatile float surf, wind, cave, swamp;
         float surfT, windT, caveT, swampT;
 
+        /// <summary>Overall level: background sound, roughly -30 dB.</summary>
+        const float MasterGain = 0.22f;
+
         int rate;
         double time;
         uint seed = 22222u;
@@ -103,7 +106,7 @@ namespace HunterAwakening
 
                 // Surf: brown noise swelling and breaking every ~8 s, two overlapping wave trains.
                 float swell = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(tt * 0.79f), 3f) + 0.6f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(tt * 0.53f + 2f), 4f);
-                float surfS = brown * 3.2f * (0.2f + swell);
+                float surfS = brown * 2.2f * (0.15f + swell);
 
                 // Wind: band-limited noise with slow gusts.
                 float gust = 0.45f + 0.35f * Mathf.Sin(tt * 0.31f) * Mathf.Sin(tt * 0.11f + 1f) + 0.2f * Mathf.Sin(tt * 1.7f);
@@ -137,7 +140,9 @@ namespace HunterAwakening
                 float swampS = brown * 0.9f + croakS;
 
                 float sample = surfS * sSurf + windS * sWind + caveS * sCave + swampS * sSwamp;
-                sample = Mathf.Clamp(sample, -1f, 1f);
+                // Ambience sits well under the game's other sounds; a soft knee instead of a hard clip.
+                sample *= MasterGain;
+                sample = sample / (1f + Mathf.Abs(sample));
                 for (int ch = 0; ch < channels; ch++) data[i + ch] = sample;
                 time += dt;
             }

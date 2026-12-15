@@ -114,7 +114,7 @@ namespace HunterAwakening.EditorTools
         static void AnimateSea(GameObject sea)
         {
             sea.GetComponent<Renderer>().sharedMaterial = RipplingSea();
-            sea.AddComponent<TextureScroll>().Configure(new Vector2(0.004f, 0.0025f), new Vector2(-0.003f, 0.005f), 0f);
+            sea.AddComponent<TextureScroll>().Configure(new Vector2(0.03f, 0.018f), new Vector2(-0.022f, 0.035f), 0f);
         }
 
         /// <summary>
@@ -306,12 +306,30 @@ namespace HunterAwakening.EditorTools
                     float a = i / (float)size * Mathf.PI * 2f + offset.x;
                     var at = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (size == 1 ? 0f : 0.9f);
                     float yaw = size == 1 ? 160f : Mathf.Atan2(centre.x - at.x, centre.z - at.z) * Mathf.Rad2Deg;
-                    Person(models[n % models.Length], $"Villager {n + 1}", root.transform, at, yaw, n + 2, false);
+                    var person = Person(models[n % models.Length], $"Villager {n + 1}", root.transform, at, yaw, n + 2, false);
+                    // People chatting mostly stay put; someone on their own strolls about the plaza.
+                    if (person != null)
+                        person.AddComponent<Wanderer>().Configure(size == 1 ? 14f : 9f, 1.3f, new Vector2(4f, 12f), size == 1 ? 0.15f : 0.7f);
                     n++;
                 }
             }
+            // A few more out for a walk.
+            foreach (var offset in new[] { new Vector3(14f, 0f, -10f), new Vector3(-3f, 0f, 14f), new Vector3(-16f, 0f, -12f) })
+            {
+                var person = Person(models[n % models.Length], $"Villager {n + 1}", root.transform, VillageCenter + offset, offset.x * 10f, n + 2, false);
+                if (person != null) person.AddComponent<Wanderer>().Configure(16f, 1.4f, new Vector2(2f, 7f), 0f);
+                n++;
+            }
             var pierEnd = PierStart + new Vector3(-1.1f, 1.22f, -PierLength + 6f);
             Person("SM_CandidateBig", "Fisherman", root.transform, pierEnd, -90f, 7, false);
+        }
+
+        /// <summary>A boat that rides the waves: it has to move, so it can't be static.</summary>
+        static void Afloat(GameObject boat, float response, float tilt)
+        {
+            if (boat == null) return;
+            foreach (var t in boat.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+            boat.AddComponent<Floating>().Configure(response, tilt);
         }
 
         // ------------------------------------------------------------------ Mist and fireflies
