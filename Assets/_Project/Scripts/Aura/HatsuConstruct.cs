@@ -1034,7 +1034,7 @@ namespace HunterAwakening
         }
 
         /// <summary>Ear-clipping triangulation of a simple polygon (either winding). Null if it can't be cut.</summary>
-        static List<int> Triangulate(IList<Vector2> pts)
+        internal static List<int> Triangulate(IList<Vector2> pts)
         {
             int n = pts.Count;
             var idx = new List<int>();

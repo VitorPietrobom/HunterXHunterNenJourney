@@ -283,18 +283,70 @@ namespace HunterAwakening
         }
 
         /// <summary>
+        /// A weapon of the script's own design, on a real hilt: its own blade drawn as a silhouette, and/or extra pieces
+        /// (fins, teeth, spikes, eyes, gems) placed along it. Measured in metres from where the head sits (the top of the
+        /// guard): along = out toward the point, across = toward the cutting edge (negative: the spine), side = out of the
+        /// flat of the blade.
+        /// </summary>
+        public class Design
+        {
+            /// <summary>The blade's silhouette, { along, across } points; replaces the hilt's own head.</summary>
+            public List<Vector2> outline;
+            public float thickness = 0.02f;
+            public readonly List<Piece> pieces = new List<Piece>();
+        }
+
+        public class Piece
+        {
+            /// <summary>cone (a tooth or spike, standing on its base), cylinder (a rod), sphere, cube, or null for an outline.</summary>
+            public string shape;
+            public List<Vector2> outline;
+            /// <summary>Where it sits: (side, across, along).</summary>
+            public Vector3 at;
+            /// <summary>Which way a cone or cylinder points, in the same (side, across, along) frame.</summary>
+            public Vector3 dir = Vector3.up;
+            /// <summary>Its extent: along its own length (or along the weapon), across it, and through the flat.</summary>
+            public float length = 0.05f, width = 0.05f, depth = 0.05f;
+            /// <summary>A copy on the other face of the blade too (eyes, side fins).</summary>
+            public bool mirror;
+            /// <summary>Painted like the blade, guard, handle, or as a glowing edge; color overrides the colour.</summary>
+            public string paint;
+            public Color? color;
+        }
+
+        public static readonly string[] PieceShapes = { "cone", "cylinder", "sphere", "cube" };
+
+        /// <summary>
         /// Builds <paramref name="kind"/> onto a construct (made with no body of its own) at <paramref name="scale"/>.
         /// Returns how far it reaches from the grip, in metres, or a negative number for an unknown kind.
         /// </summary>
         public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard) =>
             Build(c, kind, scale, t, blade, handle, guard, default);
 
-        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard, Look look)
+        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard, Look look) =>
+            Build(c, kind, scale, t, blade, handle, guard, look, null);
+
+        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard, Look look,
+            Design design)
         {
             if (!Split(kind, out string head, out string hilt)) return -1f;
             var b = new Builder(c, scale, blade, handle, guard, look);
+            if (design != null && design.outline != null) head = hilt; // its own blade replaces the head
             float m = Handle(b, hilt, head, t);
             if (m < -10f) return -1f;
+            if (design != null && (design.outline != null || design.pieces.Count > 0))
+            {
+                // Its own blade (or the hilt's own head) with its pieces, at both ends of a twin blade.
+                float far = 0f;
+                for (int end = 0; end < (hilt == "twinblade" ? 2 : 1); end++)
+                {
+                    b.flip = end == 1;
+                    far = design.outline != null ? b.Silhouette(design.outline, m, design.thickness) : Head(b, head, m, t);
+                    foreach (var piece in design.pieces) far = Mathf.Max(far, b.Piece(piece, m));
+                }
+                b.flip = false;
+                return far;
+            }
             // A head that reaches back past where it sits (an axe's beard, a mace's ball) on a short grip gets a neck.
             if (head != hilt && ShortGrips.Contains(hilt) && Rear(head, t) > 0f)
             {
@@ -670,10 +722,79 @@ namespace HunterAwakening
                 Add("ring", null, new Vector3(0f, 0f, z) * s, new Vector3(diameter * 0.5f, 1f, diameter * 0.5f) * s,
                     new Vector3(0f, 0f, 90f), paint);
 
+            /// <summary>
+            /// The script's own blade: a flat silhouette of { along, across } points from <paramref name="m"/>, with the
+            /// glowing line all round it. Returns how far it reaches.
+            /// </summary>
+            public float Silhouette(List<Vector2> points, float m, float thickness)
+            {
+                var shifted = new Vector2[points.Count];
+                float reach = m;
+                for (int i = 0; i < points.Count; i++)
+                {
+                    shifted[i] = new Vector2(points[i].x + m, points[i].y);
+                    reach = Mathf.Max(reach, shifted[i].x);
+                }
+                Outline(shifted, thickness, blade);
+                var loop = new Vector2[shifted.Length + 1];
+                shifted.CopyTo(loop, 0);
+                loop[shifted.Length] = shifted[0];
+                Edge(loop, Mathf.Clamp(thickness * 0.3f, 0.0025f, 0.007f));
+                return reach;
+            }
+
+            /// <summary>One of the script's own pieces (and its mirror image); returns how far out along the weapon it reaches.</summary>
+            public float Piece(Piece p, float m)
+            {
+                var paint = p.paint switch { "guard" => guard, "handle" => handle, "edge" => edge, "glow" => edge, _ => blade };
+                if (p.color.HasValue) paint = new Paint(p.color.Value, paint.look);
+                float reach = 0f;
+                for (int k = 0; k < (p.mirror ? 2 : 1); k++)
+                {
+                    Vector3 at = p.at + new Vector3(0f, 0f, m), dir = p.dir.sqrMagnitude > 1e-6f ? p.dir.normalized : Vector3.up;
+                    if (k == 1)
+                    {
+                        at.x = -at.x;
+                        dir.x = -dir.x;
+                    }
+                    var turn = Quaternion.FromToRotation(Vector3.up, dir).eulerAngles;
+                    switch (p.shape)
+                    {
+                        case "cone":
+                            Add("cone", null, at * s, new Vector3(p.width, p.length, p.width) * s, turn, paint);
+                            reach = Mathf.Max(reach, at.z + Mathf.Max(0f, dir.z) * p.length);
+                            break;
+                        case "cylinder":
+                            Add("cylinder", null, (at + dir * p.length * 0.5f) * s, new Vector3(p.width, p.length, p.width) * s, turn, paint);
+                            reach = Mathf.Max(reach, at.z + Mathf.Max(0f, dir.z) * p.length);
+                            break;
+                        case "sphere":
+                        case "cube":
+                            Add(p.shape, null, at * s, new Vector3(p.depth, p.width, p.length) * s, Vector3.zero, paint);
+                            reach = Mathf.Max(reach, at.z + p.length * 0.5f);
+                            break;
+                        default:
+                        {
+                            if (p.outline == null) break;
+                            var pts = new Vector2[p.outline.Count];
+                            for (int i = 0; i < pts.Length; i++)
+                            {
+                                pts[i] = new Vector2(p.outline[i].x + at.z, p.outline[i].y + at.y);
+                                reach = Mathf.Max(reach, pts[i].x);
+                            }
+                            var mesh = SlabMesh(pts, Mathf.Max(0.005f, p.depth));
+                            if (mesh != null) Add(null, mesh, new Vector3(at.x, 0f, 0f) * s, Vector3.one * s, new Vector3(0f, -90f, 0f), paint);
+                            break;
+                        }
+                    }
+                }
+                return reach;
+            }
+
             /// <summary>A flat shape drawn with x along the weapon (Z) and y across it (Y), thickened along X.</summary>
             public void Outline(Vector2[] points, float depth, Paint paint)
             {
-                var mesh = HatsuConstruct.Extrude(points, depth);
+                var mesh = SlabMesh(points, depth);
                 if (mesh != null) Add(null, mesh, Vector3.zero, Vector3.one * s, new Vector3(0f, -90f, 0f), paint);
             }
 
@@ -736,6 +857,51 @@ namespace HunterAwakening
             }
             pts.Add(new Vector3(0f, curve * length, length));
             return pts;
+        }
+
+        /// <summary>
+        /// A flat shape thickened to <paramref name="depth"/> (along Z), flat-shaded: its faces and sides each get their own
+        /// corners, so both faces light properly (a shared corner averages the faces' normals away and turns them black).
+        /// </summary>
+        public static Mesh SlabMesh(IList<Vector2> outline, float depth)
+        {
+            int n = outline.Count;
+            if (n < 3) return null;
+            var cut = HatsuConstruct.Triangulate(outline);
+            if (cut == null) return null;
+            float h = Mathf.Max(0.005f, depth) * 0.5f;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            // Both windings, each with its own corners: whichever side the shader culls, the outside shows lit.
+            void Tri(Vector3 a, Vector3 b, Vector3 c)
+            {
+                int k = verts.Count;
+                verts.Add(a);
+                verts.Add(b);
+                verts.Add(c);
+                verts.Add(a);
+                verts.Add(c);
+                verts.Add(b);
+                for (int i = 0; i < 6; i++) tris.Add(k + i);
+            }
+            Vector3 P(int i, float z) => new Vector3(outline[i].x, outline[i].y, z);
+            for (int i = 0; i < cut.Count; i += 3)
+            {
+                Tri(P(cut[i], h), P(cut[i + 1], h), P(cut[i + 2], h));
+                Tri(P(cut[i], -h), P(cut[i + 1], -h), P(cut[i + 2], -h));
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                Tri(P(i, -h), P(j, -h), P(j, h));
+                Tri(P(i, -h), P(j, h), P(i, h));
+            }
+            var mesh = new Mesh { name = "Hatsu slab" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         /// <summary>A thin four-sided tube along a line (a glowing edge), its ends closed.</summary>

@@ -574,7 +574,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
-- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff, twinblade, trident, mace, claws; or mix one weapon's head onto another's handle with weapon = {{ blade = 'katana', handle = 'spear' }}): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
+- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff, twinblade, trident, mace, claws; or mix one weapon's head onto another's handle with weapon = {{ blade = 'katana', handle = 'spear' }}): it is built from proper parts and gripped in the fist. When the person calls for a weapon nobody else would have (a shark-shaped sword, a feather blade, a bell hammer), design it: keep a real handle and draw its own blade with weapon = {{ handle = 'sword', outline = {{ {{along, across}}, ... }}, parts = {{ ... }} }} (fins, teeth, horns, eyes, gems; see OWN DESIGN in the API). Sketch it in metres and keep it weapon-sized (a sword's blade is about 0.9 long and 0.1 wide). Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
 - Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
 - If the Hatsu tracks anything (charges, stacks, heat, a vow's condition), show it with nen.hud so the player can see it.
 - The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
@@ -726,6 +726,24 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                 hammer, scythe, staff) bring the other hand onto the grip; a spear or scythe is held up the shaft.
                 Heavier weapons swing slower and hit harder. Its touch runs for each foe a swing cuts; hatsu.on_attack's
                 info gets weapon and move ('diagonal cut', 'thrust'...).
+          OWN DESIGN: a weapon nobody has seen (a shark sword, a feather blade, a key-shaped hammer) keeps a real hilt
+                and draws the rest: weapon = { handle = 'sword', outline = { {along, across}, ... }, thickness = 0.02,
+                parts = { ... } }. Measured in metres from the top of the guard: along runs out toward the point (up to
+                about 1.2 for a sword, more on a spear's shaft), across runs toward the cutting edge (negative: the spine).
+                outline (up to 64 points, going once round the shape) is the blade's silhouette and replaces the handle's
+                own head; leave it out to keep the head and just add parts. The handle sets how it's held and swung.
+                parts (up to 24) add pieces along it, each at along / across / side (side: out of the flat of the blade):
+                  { shape = 'cone', point = 'edge' | 'spine' | 'tip' | 'back' | 'side' | {along, across, side},
+                    length = how far it sticks out, width = its base } — a tooth, a spike, a horn;
+                  { shape = 'cylinder', point = .., length, width } — a rod; { shape = 'sphere' | 'cube', size or
+                    length / width / depth } — an eye, a gem, a block;
+                  { outline = { {along, across}, ... }, depth = 0.012 } — a flat piece in the blade's plane (a fin, a
+                    wing, a hook), its points relative to its along / across.
+                Each part: mirror = true copies it onto the other face (eyes), paint = 'blade' | 'guard' | 'handle',
+                glow = true makes it glow like the edge, color overrides its colour. Sketch the silhouette first (the
+                spine from the guard to the point, then back along the edge), then dress it with parts. For example a
+                shark: the body as the outline with the snout at the point, a dorsal fin outline on the spine, cone teeth
+                along the edge pointing 'edge', a tail outline at along 0 for the guard, mirrored sphere eyes near the snout.
           HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a lantern, a crown on
                 the 'head'. A weapon held in a hand is gripped in the fist instead, pointing out past the thumb with its
                 edge forward. grip = metres to slide it along; pitch / yaw / roll turn it.

@@ -323,6 +323,8 @@ namespace HunterAwakening
                 string head = (OptValue(w, "blade").CastToString() ?? OptValue(w, "head").CastToString())?.Trim().ToLowerInvariant();
                 string hilt = OptValue(w, "handle").CastToString()?.Trim().ToLowerInvariant();
                 if (head != null || hilt != null) return head == null ? hilt : hilt == null || hilt == head ? head : head + "+" + hilt;
+                // A design of its own with nothing named: it goes on a sword's hilt.
+                if (!OptValue(w, "outline").IsNil() || OptValue(w, "blade").Type == DataType.Table || !OptValue(w, "parts").IsNil()) return "sword";
             }
             if (kind == null)
             {
@@ -373,14 +375,123 @@ namespace HunterAwakening
             var edge = Either("edge");
             if (edge.Type == DataType.Boolean) look.noEdge = !edge.Boolean;
             if (!Either("edge_color").IsNil()) look.edgeColor = ParseColor(Either("edge_color"));
+            var design = WeaponDesign(w, out error);
+            if (error != null) return null;
+            if (design?.outline != null && HatsuWeapons.Split(kind, out _, out string ownHilt)) kind = ownHilt; // its blade is its own
             var c = HatsuConstruct.CreateCustom(null, at, Vector3.one, color, seconds);
-            float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard, look);
+            float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard, look, design);
             if (!OptValue(opts, "instant").CastToBool()) c.Assemble(0.32f); // forges itself from the grip out, and shatters at the end
             c.Reach = Mathf.Max(0.3f, reach * scale * 0.8f);
             c.WeaponKind = kind;
             c.WeaponScale = scale;
             c.WeaponReach = reach;
             return c;
+        }
+
+        /// <summary>
+        /// A weapon's own design: outline = { {along, across}, ... } (or blade = that list) draws its blade, and
+        /// parts = { ... } adds pieces along it. Null when it has neither.
+        /// </summary>
+        HatsuWeapons.Design WeaponDesign(DynValue w, out string error)
+        {
+            error = null;
+            if (w.Type != DataType.Table) return null;
+            var outline = OptValue(w, "outline");
+            if (outline.IsNil() && OptValue(w, "blade").Type == DataType.Table) outline = OptValue(w, "blade");
+            var parts = OptValue(w, "parts");
+            if (outline.IsNil() && parts.IsNil()) return null;
+            var design = new HatsuWeapons.Design { thickness = Mathf.Clamp(Opt(w, "thickness", 0.02f), 0.005f, 0.2f) };
+            if (!outline.IsNil())
+            {
+                design.outline = Points(outline, 64, out error);
+                if (design.outline == null) { error = "weapon outline: " + error; return null; }
+                if (design.outline.Count < 3) { error = "a weapon's outline needs at least 3 points { along, across }"; return null; }
+                for (int i = 0; i < design.outline.Count; i++)
+                    design.outline[i] = new Vector2(Mathf.Clamp(design.outline[i].x, -0.5f, 3f), Mathf.Clamp(design.outline[i].y, -1f, 1f));
+                if (HatsuConstruct.Extrude(design.outline, 0.02f) == null)
+                {
+                    error = "the weapon's outline mustn't cross itself (go round the shape once, in order)";
+                    return null;
+                }
+            }
+            if (parts.Type == DataType.Table)
+            {
+                int n = parts.Table.Length;
+                if (n > 24) { error = "a weapon can have at most 24 parts"; return null; }
+                for (int i = 1; i <= n; i++)
+                {
+                    var part = parts.Table.Get(i);
+                    if (part.Type != DataType.Table) continue;
+                    var piece = new HatsuWeapons.Piece();
+                    string shape = OptValue(part, "shape").CastToString()?.Trim().ToLowerInvariant();
+                    if (!OptValue(part, "outline").IsNil())
+                    {
+                        piece.outline = Points(OptValue(part, "outline"), 32, out error);
+                        if (piece.outline == null) { error = $"weapon part {i}: {error}"; return null; }
+                        if (HatsuConstruct.Extrude(piece.outline, 0.02f) == null)
+                        {
+                            error = $"weapon part {i}: its outline needs 3+ points and mustn't cross itself";
+                            return null;
+                        }
+                    }
+                    else if (shape == null || System.Array.IndexOf(HatsuWeapons.PieceShapes, shape) < 0)
+                    {
+                        error = $"weapon part {i}: shape is 'cone', 'cylinder', 'sphere' or 'cube' (or give it an outline)";
+                        return null;
+                    }
+                    else piece.shape = shape;
+                    var atList = OptValue(part, "at");
+                    float F(string key, int index, float fallback)
+                    {
+                        if (atList.Type == DataType.Table)
+                        {
+                            var v = atList.Table.Get(index);
+                            if (v.Type == DataType.Number) return (float)v.Number;
+                            return Opt(atList, key, fallback);
+                        }
+                        return Opt(part, key, fallback);
+                    }
+                    piece.at = new Vector3(Mathf.Clamp(F("side", 3, 0f), -1f, 1f), Mathf.Clamp(F("across", 2, 0f), -1f, 1f),
+                        Mathf.Clamp(F("along", 1, 0f), -0.6f, 3f));
+                    float size = Mathf.Clamp(Opt(part, "size", 0.05f), 0.005f, 1f);
+                    piece.length = Mathf.Clamp(Opt(part, "length", size), 0.005f, 2f);
+                    piece.width = Mathf.Clamp(Opt(part, "width", piece.shape == "cone" ? size * 0.5f : size), 0.005f, 1f);
+                    piece.depth = Mathf.Clamp(Opt(part, "depth", piece.outline != null ? 0.012f : piece.width), 0.005f, 1f);
+                    piece.dir = Direction(OptValue(part, "point"), piece.shape == "cylinder" ? Vector3.forward : Vector3.up);
+                    piece.mirror = OptValue(part, "mirror").CastToBool();
+                    piece.paint = OptValue(part, "paint").CastToString()?.Trim().ToLowerInvariant();
+                    if (OptValue(part, "glow").CastToBool()) piece.paint = "edge";
+                    if (!OptValue(part, "color").IsNil()) piece.color = ParseColor(OptValue(part, "color"));
+                    design.pieces.Add(piece);
+                }
+            }
+            return design;
+        }
+
+        /// <summary>Which way a weapon part points: 'edge', 'spine', 'tip', 'back', 'side', or { along, across, side }.</summary>
+        static Vector3 Direction(DynValue v, Vector3 fallback)
+        {
+            if (v.Type == DataType.String)
+                switch (v.String.Trim().ToLowerInvariant())
+                {
+                    case "edge": return Vector3.up;
+                    case "spine": return Vector3.down;
+                    case "tip": case "forward": return Vector3.forward;
+                    case "back": case "grip": return Vector3.back;
+                    case "side": return Vector3.right;
+                }
+            if (v.Type == DataType.Table)
+            {
+                var d = new Vector3(Opt(v, "side", NumAt(v, 3)), Opt(v, "across", NumAt(v, 2)), Opt(v, "along", NumAt(v, 1)));
+                if (d.sqrMagnitude > 1e-6f) return d.normalized;
+            }
+            return fallback;
+        }
+
+        static float NumAt(DynValue list, int index)
+        {
+            var v = list.Table.Get(index);
+            return v.Type == DataType.Number ? (float)v.Number : 0f;
         }
 
         /// <summary>A list of 2D points: { {x, y}, {x, y}, ... } or { {x = .., y = ..}, ... }.</summary>

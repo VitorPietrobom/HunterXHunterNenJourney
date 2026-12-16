@@ -337,6 +337,41 @@ namespace HunterAwakening.Tests
                 }
             Assert.IsTrue(HatsuWeapons.ProfileFor("claws").fist, "claws ride the fist");
 
+            // A weapon of the script's own design: its own blade outline and pieces, on a real hilt (twice on a twin blade).
+            var design = new HatsuWeapons.Design
+            {
+                outline = new System.Collections.Generic.List<Vector2>
+                {
+                    new Vector2(0f, -0.02f), new Vector2(0.45f, -0.065f), new Vector2(0.94f, 0f), new Vector2(0.72f, 0.045f),
+                    new Vector2(0.35f, 0.066f), new Vector2(0f, 0.02f),
+                },
+            };
+            design.pieces.Add(new HatsuWeapons.Piece { shape = "cone", at = new Vector3(0f, 0.06f, 0.4f), dir = Vector3.up });
+            design.pieces.Add(new HatsuWeapons.Piece { shape = "cylinder", at = new Vector3(0f, 0f, 0.9f), dir = Vector3.forward, length = 0.2f });
+            design.pieces.Add(new HatsuWeapons.Piece { shape = "sphere", at = new Vector3(0.015f, 0f, 0.8f), mirror = true, paint = "edge" });
+            design.pieces.Add(new HatsuWeapons.Piece { shape = "cube", at = new Vector3(0.015f, 0f, 0.6f), color = Color.black });
+            design.pieces.Add(new HatsuWeapons.Piece
+            {
+                outline = new System.Collections.Generic.List<Vector2> { new Vector2(-0.1f, 0f), new Vector2(0.06f, 0f), new Vector2(-0.1f, -0.12f) },
+                at = new Vector3(0f, -0.06f, 0.42f), depth = 0.014f,
+            });
+            int Built(string hilt, out float far)
+            {
+                var c = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
+                try
+                {
+                    far = HatsuWeapons.Build(c, hilt, 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white, default, design);
+                    foreach (var f in c.GetComponentsInChildren<MeshFilter>())
+                        foreach (var n in f.sharedMesh.normals)
+                            Assert.Greater(n.sqrMagnitude, 0.5f, $"every face of the {hilt} design is lit (no averaged-away normals)");
+                    return c.GetComponentsInChildren<MeshFilter>().Length;
+                }
+                finally { Object.DestroyImmediate(c.gameObject); }
+            }
+            int swordParts = Built("sword", out float swordReach);
+            Assert.AreEqual(0.13f + 1.1f, swordReach, 0.01f, "it reaches as far as its furthest piece (the rod past the snout)");
+            Assert.Greater(Built("twinblade", out _), swordParts, "a twin blade carries the design at both ends");
+
             // Every finish builds; a bladed weapon gets glowing edges unless they're turned off.
             foreach (HatsuWeapons.Finish finish in System.Enum.GetValues(typeof(HatsuWeapons.Finish)))
                 foreach (var kind in new[] { "sword", "axe", "scythe", "hammer" })
