@@ -305,6 +305,11 @@ namespace HunterAwakening.Tests
                 {
                     float reach = HatsuWeapons.Build(c, kind, 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white);
                     Assert.Greater(reach, 0.25f, kind + " reaches");
+                    var profile = HatsuWeapons.ProfileFor(kind);
+                    Assert.IsNotNull(profile, kind + " has a way to be held and swung");
+                    Assert.IsTrue(profile.lights.Length > 0 && profile.heavy != null, kind + " has light and heavy moves");
+                    Assert.Less(profile.mainHold, reach, kind + " is held inside its own length");
+                    for (int step = 0; step < 4; step++) Assert.IsNotNull(HatsuWeapons.MoveFor(profile, false, step));
                     var parts = c.GetComponentsInChildren<MeshFilter>();
                     Assert.GreaterOrEqual(parts.Length, 3, kind + " is built from parts");
                     foreach (var f in parts)

@@ -413,7 +413,7 @@ namespace HunterAwakening
             return m;
         }
 
-        static Material LineMaterial()
+        internal static Material LineMaterial()
         {
             if (lineMaterial == null)
             {

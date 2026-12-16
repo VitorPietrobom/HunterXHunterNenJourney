@@ -148,20 +148,6 @@ namespace HunterAwakening
             return t;
         }
 
-        /// <summary>A hand's knuckles, for holding a weapon in the fist: index, little and middle proximal bones.</summary>
-        bool TryFist(string hand, out Transform index, out Transform little, out Transform middle)
-        {
-            index = little = middle = null;
-            var anim = BodyAnimator;
-            if (anim == null || !anim.isHuman) return false;
-            bool right = hand == "right_hand";
-            if (!right && hand != "left_hand") return false;
-            index = anim.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
-            little = anim.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
-            middle = anim.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
-            return index != null && little != null;
-        }
-
         Transform AimFrom(string name)
         {
             name = (name ?? "").Trim().ToLowerInvariant();

@@ -574,7 +574,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
-- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'.
+- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it: use touch or on_attack (info.weapon, info.move) to add its special effect.
 - Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
 - If the Hatsu tracks anything (charges, stacks, heat, a vow's condition), show it with nen.hud so the player can see it.
 - The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
@@ -711,11 +711,19 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                 (or { kind = 'sword', length = x0.4-2.5, width = x0.4-3, curve = -0.3-0.3 }) builds a real weapon from parts:
                 grip, pommel, guard and a tapering, ridged blade. blade_color / handle_color / guard_color colour its parts
                 (they default to shades of color); size scales the whole thing.
+                Held in a hand it's a real weapon: the Hunter stands guard with it, and light / heavy attacks become its
+                own cuts and thrusts (diagonal cuts and an overhead for swords, axes and hammers; thrusts for daggers,
+                rapiers and spears; sweeps for scythes, spears and staffs) that hit everyone the blade passes through
+                and reach past the fist by most of the weapon's length. Two-handed weapons (greatsword, katana, spear,
+                hammer, scythe, staff) bring the other hand onto the grip; a spear or scythe is held up the shaft.
+                Heavier weapons swing slower and hit harder. Its touch runs for each foe a swing cuts; hatsu.on_attack's
+                info gets weapon and move ('diagonal cut', 'thrust'...).
           HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a lantern, a crown on
                 the 'head'. A weapon held in a hand is gripped in the fist instead, pointing out past the thumb with its
-                edge forward. grip = metres to slide it out; pitch / yaw / roll turn it.
-                Give it touch = function(foe, obj) and it's a real weapon: touch runs for each foe it reaches while you
-                punch (at most twice a second per foe); idle_touch = true makes it touch whenever it's near, swinging or not.
+                edge forward. grip = metres to slide it along; pitch / yaw / roll turn it.
+                Give anything held touch = function(foe, obj): it runs for each foe it reaches while you attack (at most
+                twice a second per foe; a weapon: each foe its swing cuts); idle_touch = true makes it touch whenever it's
+                near, swinging or not.
           shapes: sphere, cube, ring, pillar, blade (a plain slab: use weapon = 'sword' for a sword), disc, spear (points along its travel), spikes (erupt from the ground),
                   dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
           YOUR OWN SHAPES (instead of shape):

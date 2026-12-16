@@ -349,6 +349,9 @@ namespace HunterAwakening
             var c = HatsuConstruct.CreateCustom(null, at, Vector3.one, color, seconds);
             float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard);
             c.Reach = Mathf.Max(0.3f, reach * scale * 0.8f);
+            c.WeaponKind = kind;
+            c.WeaponScale = scale;
+            c.WeaponReach = reach;
             return c;
         }
 

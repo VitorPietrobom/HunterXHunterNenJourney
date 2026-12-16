@@ -153,6 +153,7 @@ namespace HunterAwakening
 
         void Start()
         {
+            if (GetComponent<WeaponSwing>() == null) gameObject.AddComponent<WeaponSwing>();
             Reload();
             if (player.Combat != null)
             {
@@ -606,6 +607,12 @@ namespace HunterAwakening
             var info = new Table(script);
             info["heavy"] = spec.heavy;
             info["name"] = spec.name ?? "";
+            var move = player.Combat.CurrentWeaponMove;
+            if (move != null)
+            {
+                info["weapon"] = player.Combat.CurrentWeapon.WeaponKind;
+                info["move"] = move.name;
+            }
             Hook("on_attack", DynValue.NewTable(info));
         }
 
@@ -834,6 +841,30 @@ namespace HunterAwakening
             return seconds * got / wanted;
         }
 
+        /// <summary>The weapon the Hunter is holding in a fist (the right hand's first), or null.</summary>
+        public HatsuConstruct HeldWeapon
+        {
+            get
+            {
+                HatsuConstruct best = null;
+                var anim = BodyAnimator;
+                var right = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                foreach (var c in constructs.Values)
+                {
+                    if (c == null || !c.Alive || c.WeaponKind == null || !c.InFist) continue;
+                    if (c.HeldBone == right) return c;
+                    if (best == null) best = c;
+                }
+                return best;
+            }
+        }
+
+        /// <summary>A swing of a held weapon cut <paramref name="foe"/>: its touch callback runs.</summary>
+        public void WeaponStruck(HatsuConstruct weapon, EnemyController foe)
+        {
+            if (weapon != null && weapon.Alive && foe != null) weapon.Touched?.Invoke(foe);
+        }
+
         HatsuConstruct Register(HatsuConstruct c)
         {
             c.Id = ++lastConstruct;
@@ -911,14 +942,21 @@ namespace HunterAwakening
                 // Held: a conjured sword in the hand, a crown on the head. It points along the limb.
                 string boneName = OptValue(opts, "follow").String.Trim().ToLowerInvariant();
                 var turn = new Vector3(Opt(opts, "pitch", 0f), Opt(opts, "yaw", 0f), Opt(opts, "roll", 0f));
-                if (WeaponKind(opts) != null && TryFist(boneName, out var index, out var little, out var middle))
-                    c.Attach(followAnchor, AimFrom(boneName), transform, Opt(opts, "grip", 0f), turn, index, little, middle);
+                if (c.WeaponKind != null && (boneName == "right_hand" || boneName == "left_hand")
+                    && HatsuWeapons.TryFist(BodyAnimator, boneName == "right_hand", out var fist))
+                {
+                    // Held where that weapon is held: a sword by its grip, a spear part-way up the shaft.
+                    var profile = HatsuWeapons.ProfileFor(c.WeaponKind);
+                    c.Attach(followAnchor, AimFrom(boneName), transform, Opt(opts, "grip", profile != null ? -profile.mainHold * c.WeaponScale : 0f),
+                        turn, fist);
+                }
                 else
                     c.Attach(followAnchor, AimFrom(boneName), transform,
                         Opt(opts, "grip", shape == HatsuConstruct.Shape.Blade ? dims.z * 0.5f : 0f), turn);
                 // A held weapon strikes when you swing it, not by standing next to someone (idle_touch = true: always).
+                // A weapon in the fist touches whoever its swings cut (PlayerCombat says who).
                 if (!OptValue(opts, "idle_touch").CastToBool())
-                    c.TouchGate = () => player != null && player.Combat != null && player.Combat.IsAttacking;
+                    c.TouchGate = c.InFist ? (Func<bool>)(() => false) : () => player != null && player.Combat != null && player.Combat.IsAttacking;
             }
             else if (orbit > 0f)
                 c.Orbit(followAnchor != null ? followAnchor : transform, orbit, Opt(opts, "orbit_speed", 180f), Opt(opts, "angle", 0f));

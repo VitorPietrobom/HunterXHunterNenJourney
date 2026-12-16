@@ -21,6 +21,142 @@ namespace HunterAwakening
             ["staff"] = "a pole capped at both ends", ["rapier"] = "a thin straight blade with a ring guard",
         };
 
+        // ------------------------------------------------------------------ How each weapon is held and swung
+
+        public enum MoveKind { Slash, Thrust }
+
+        /// <summary>
+        /// One attack with a weapon. Directions are in the Hunter's body space for a right-handed hold (x right, y up,
+        /// z forward; mirrored for the left hand): the blade sweeps from <see cref="from"/> to <see cref="to"/>
+        /// (a thrust drives along <see cref="from"/>). It strikes whoever the blade passes through: everyone within
+        /// <see cref="arc"/> degrees either side of straight ahead, out to the arm plus the weapon's reach.
+        /// </summary>
+        public class Move
+        {
+            public string name;
+            public MoveKind kind;
+            public Vector3 from, to;
+            public float arc;
+        }
+
+        /// <summary>How a weapon is held, stands guard, and moves.</summary>
+        public class Profile
+        {
+            public string kind;
+            public bool twoHanded;
+            /// <summary>Where along the weapon (metres from its origin, at size 1) the main hand, and the other, hold it.</summary>
+            public float mainHold, offHold;
+            /// <summary>Attack speed and damage against a bare punch, and extra stagger on a landed hit.</summary>
+            public float speed = 1f, damage = 1f, stagger;
+            /// <summary>-1 when the business side of the head is on -Y (the scythe's blade trails its edge).</summary>
+            public float edgeSign = 1f;
+            /// <summary>The guard: the blade's direction, and the main hand's offset from the shoulder (body space).</summary>
+            public Vector3 guardDir, guardHand;
+            public Move[] lights;
+            public Move heavy;
+        }
+
+        static readonly Move DiagonalDown = new Move
+            { name = "diagonal cut", kind = MoveKind.Slash, from = new Vector3(0.75f, 0.8f, -0.1f), to = new Vector3(-0.7f, -0.45f, 0.55f), arc = 70f };
+        static readonly Move DiagonalUp = new Move
+            { name = "rising cut", kind = MoveKind.Slash, from = new Vector3(-0.85f, -0.4f, 0.3f), to = new Vector3(0.7f, 0.65f, 0.3f), arc = 70f };
+        static readonly Move Overhead = new Move
+            { name = "overhead", kind = MoveKind.Slash, from = new Vector3(0.12f, 0.85f, -0.5f), to = new Vector3(0.05f, -0.55f, 0.85f), arc = 35f };
+        static readonly Move Sweep = new Move
+            { name = "sweep", kind = MoveKind.Slash, from = new Vector3(0.95f, 0.08f, -0.3f), to = new Vector3(-0.9f, 0f, 0.45f), arc = 105f };
+        static readonly Move SweepBack = new Move
+            { name = "back sweep", kind = MoveKind.Slash, from = new Vector3(-0.9f, 0.05f, -0.2f), to = new Vector3(0.9f, 0f, 0.45f), arc = 105f };
+        static readonly Move Thrust = new Move
+            { name = "thrust", kind = MoveKind.Thrust, from = new Vector3(0.03f, 0.08f, 1f), to = new Vector3(0f, 0.04f, 1f), arc = 20f };
+
+        static readonly Vector3 HighGuard = new Vector3(0.05f, 0.6f, 0.8f), OneHandGuard = new Vector3(-0.05f, -0.32f, 0.28f),
+            TwoHandGuard = new Vector3(-0.12f, -0.34f, 0.3f);
+
+        public static readonly Dictionary<string, Profile> Profiles = new Dictionary<string, Profile>
+        {
+            ["sword"] = new Profile { mainHold = 0.03f, speed = 1f, damage = 1.15f, guardDir = HighGuard, guardHand = OneHandGuard,
+                lights = new[] { DiagonalDown, DiagonalUp }, heavy = Overhead },
+            ["greatsword"] = new Profile { twoHanded = true, mainHold = 0.09f, offHold = -0.11f, speed = 0.8f, damage = 1.35f, stagger = 0.25f,
+                guardDir = HighGuard, guardHand = TwoHandGuard, lights = new[] { DiagonalDown, DiagonalUp }, heavy = Overhead },
+            ["dagger"] = new Profile { mainHold = 0f, speed = 1.3f, damage = 1f, guardDir = new Vector3(0f, 0.2f, 1f), guardHand = OneHandGuard,
+                lights = new[] { Thrust, DiagonalDown }, heavy = Thrust },
+            ["katana"] = new Profile { twoHanded = true, mainHold = 0.08f, offHold = -0.09f, speed = 1.1f, damage = 1.2f,
+                guardDir = HighGuard, guardHand = TwoHandGuard, lights = new[] { DiagonalDown, DiagonalUp }, heavy = Overhead },
+            ["rapier"] = new Profile { mainHold = 0f, speed = 1.2f, damage = 1.1f, guardDir = new Vector3(0f, 0.25f, 1f), guardHand = OneHandGuard,
+                lights = new[] { Thrust }, heavy = Thrust },
+            ["spear"] = new Profile { twoHanded = true, mainHold = 0.2f, offHold = -0.25f, speed = 0.95f, damage = 1.2f,
+                guardDir = new Vector3(0f, 0.12f, 1f), guardHand = new Vector3(-0.1f, -0.4f, 0.2f), lights = new[] { Thrust }, heavy = Sweep },
+            ["axe"] = new Profile { mainHold = -0.06f, speed = 0.85f, damage = 1.3f, stagger = 0.2f, guardDir = HighGuard, guardHand = OneHandGuard,
+                lights = new[] { DiagonalDown, DiagonalUp }, heavy = Overhead },
+            ["hammer"] = new Profile { twoHanded = true, mainHold = 0.04f, offHold = -0.11f, speed = 0.7f, damage = 1.35f, stagger = 0.45f,
+                guardDir = HighGuard, guardHand = TwoHandGuard, lights = new[] { DiagonalDown, DiagonalUp }, heavy = Overhead },
+            ["scythe"] = new Profile { twoHanded = true, mainHold = 0.35f, offHold = -0.12f, speed = 0.85f, damage = 1.25f, edgeSign = -1f,
+                guardDir = new Vector3(-0.15f, 0.75f, 0.6f), guardHand = TwoHandGuard, lights = new[] { Sweep, SweepBack }, heavy = Sweep },
+            ["staff"] = new Profile { twoHanded = true, mainHold = 0.22f, offHold = -0.22f, speed = 1.1f, damage = 1f, stagger = 0.2f,
+                guardDir = new Vector3(-0.35f, 0.35f, 0.85f), guardHand = TwoHandGuard, lights = new[] { Sweep, SweepBack, Thrust }, heavy = Overhead },
+        };
+
+        static HatsuWeapons()
+        {
+            foreach (var kv in Profiles) kv.Value.kind = kv.Key;
+        }
+
+        /// <summary>
+        /// A hand closed round a grip, in the hand bone's own space: which way the thumb side points (where a held
+        /// weapon comes out), which way the fingers run, and where the grip sits. Read from the avatar's T-pose,
+        /// where every humanoid faces +Z with its palms down and thumbs forward, so it works without finger bones.
+        /// </summary>
+        public struct Fist
+        {
+            public Vector3 thumb, fingers, center;
+        }
+
+        static readonly Dictionary<(Avatar, bool), Fist?> fists = new Dictionary<(Avatar, bool), Fist?>();
+
+        public static bool TryFist(Animator anim, bool right, out Fist fist)
+        {
+            fist = default;
+            if (anim == null || !anim.isHuman || anim.avatar == null) return false;
+            var key = (anim.avatar, right);
+            if (!fists.TryGetValue(key, out var cached))
+            {
+                cached = ReadFist(anim, right);
+                fists[key] = cached;
+            }
+            if (cached == null) return false;
+            fist = cached.Value;
+            return true;
+        }
+
+        static Fist? ReadFist(Animator anim, bool right)
+        {
+            var hand = anim.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            var lower = anim.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+            if (hand == null || lower == null) return null;
+            var rest = new Dictionary<string, Quaternion>();
+            foreach (var b in anim.avatar.humanDescription.skeleton)
+                if (!string.IsNullOrEmpty(b.name)) rest[b.name] = b.rotation;
+            // The hand's rotation in T-pose, relative to the model's root.
+            var rot = Quaternion.identity;
+            for (var t = hand; t != null && t != anim.transform; t = t.parent)
+                rot = (rest.TryGetValue(t.name, out var r) ? r : t.localRotation) * rot;
+            var inv = Quaternion.Inverse(rot);
+            Vector3 thumb = (inv * Vector3.forward).normalized;
+            Vector3 fingers = Vector3.ProjectOnPlane(inv * (right ? Vector3.right : Vector3.left), thumb).normalized;
+            Vector3 palm = Vector3.ProjectOnPlane(inv * Vector3.down, thumb).normalized;
+            // In hand space, scaled to the bone's own units: the grip sits a third of a forearm out, a little palm-side.
+            float forearm = (hand.position - lower.position).magnitude;
+            Vector3 lossy = hand.lossyScale;
+            float unit = Mathf.Max(1e-4f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3f);
+            return new Fist { thumb = thumb, fingers = fingers, center = (fingers * 0.32f + palm * 0.12f) * forearm / unit };
+        }
+
+        public static Profile ProfileFor(string kind) => kind != null && Profiles.TryGetValue(kind, out var p) ? p : null;
+
+        /// <summary>The move for an attack: lights cycle through the weapon's chain, a heavy is its big swing.</summary>
+        public static Move MoveFor(Profile p, bool heavy, int comboStep) =>
+            p == null ? null : heavy ? p.heavy : p.lights[Mathf.Abs(comboStep) % p.lights.Length];
+
         /// <summary>Shapes the script may tune: multipliers on the blade (or head) length and width, and a bend.</summary>
         public struct Tuning
         {

@@ -131,6 +131,18 @@ namespace HunterAwakening
         static readonly string[] Chant = { "Saisho wa guu!", "Jan…", "Ken…", "— everything into the fist!" };
         /// <summary>Wind-up time of the current attack, after fatigue.</summary>
         public float StartupDuration { get; private set; }
+        /// <summary>Strike and recovery times of the current attack, and seconds since it began.</summary>
+        public float ActiveDuration => current != null ? current.active : 0f;
+        public float RecoveryDuration => recoveryDuration;
+        public float AttackElapsed => IsAttacking ? Time.time - attackStartedAt : 0f;
+        float attackStartedAt;
+
+        /// <summary>The conjured weapon this attack swings, and the move (null when it's a punch).</summary>
+        public HatsuConstruct CurrentWeapon { get; private set; }
+        public HatsuWeapons.Move CurrentWeaponMove { get; private set; }
+        HatsuWeapons.Profile weaponProfile;
+        /// <summary>How much of a weapon's length past the hand adds to an attack's reach.</summary>
+        const float WeaponReachFactor = 0.6f;
         /// <summary>Active + recovery time of the current attack, after mastery and fatigue.</summary>
         public float FollowThroughDuration => current != null ? current.active + recoveryDuration : 0f;
 
@@ -375,7 +387,13 @@ namespace HunterAwakening
             currentIsKo = ko;
             currentIsRock = rock;
             CurrentPhase = Phase.Startup;
-            float performance = P.Fatigue.PerformanceMultiplier * aura.AttackSpeedMultiplier;
+            attackStartedAt = Time.time;
+            // A conjured weapon in the fist turns light and heavy attacks into its own cuts and thrusts.
+            CurrentWeapon = !ko && !rock && hatsu != null ? hatsu.HeldWeapon : null;
+            weaponProfile = CurrentWeapon != null ? HatsuWeapons.ProfileFor(CurrentWeapon.WeaponKind) : null;
+            if (weaponProfile == null) CurrentWeapon = null;
+            CurrentWeaponMove = HatsuWeapons.MoveFor(weaponProfile, spec.heavy, comboStep);
+            float performance = P.Fatigue.PerformanceMultiplier * aura.AttackSpeedMultiplier * (weaponProfile != null ? weaponProfile.speed : 1f);
             // Gathering everything into the fist takes Ko a moment; Rock gathered it during the chant.
             StartupDuration = spec.startup / performance * (ko ? 1.3f : 1f) * (chained ? 0.75f : 1f) // follow-ups come out faster
                               * (currentIsCounter ? 0.45f : 1f);
@@ -419,14 +437,19 @@ namespace HunterAwakening
             }
             bool scissors = currentIsRock && currentHand == Hand.Scissors;
             if (scissors) BladeSwept?.Invoke(rockCharge);
-            var target = TargetInArc(current.range, scissors ? 80f : 60f, out float distance);
+            var move = CurrentWeapon != null && CurrentWeapon.Alive ? CurrentWeaponMove : null;
+            // A weapon reaches past the fist by most of its length beyond the hand.
+            float reach = move != null ? current.range + WeaponReachFactor * Mathf.Max(0f, CurrentWeapon.WeaponReach - weaponProfile.mainHold) * CurrentWeapon.WeaponUnit
+                : current.range;
+            float distance;
+            var target = move != null ? CollectWeaponCut(move, reach, out distance) : TargetInArc(current.range, scissors ? 80f : 60f, out distance);
             if (target == null)
             {
                 if (NearestEnemy(engageRadius) != null) Tracker?.RegisterWhiff();
                 return; // whiffs grant no mastery: shadow-boxing cannot be farmed
             }
 
-            float ideal = current.range * 0.7f;
+            float ideal = reach * 0.7f;
             float spacing = 1f - Mathf.Clamp01(Mathf.Abs(distance - ideal) / ideal);
             bool punish = target.IsVulnerable;
             float quality = Mathf.Clamp01(0.4f + 0.4f * spacing + (punish ? 0.3f : 0f));
@@ -448,7 +471,8 @@ namespace HunterAwakening
                            * (currentIsCounter ? 1.6f : 1f)
                            * StatEffects.HunterLevelDamageFactor(P.HunterLevel)
                            * (aura.RenActive || currentIsKo || currentIsRock ? EnhancerFactor : 1f)
-                           * (hatsu != null ? hatsu.DamageMultiplier : 1f);
+                           * (hatsu != null ? hatsu.DamageMultiplier : 1f)
+                           * (move != null ? weaponProfile.damage : 1f);
 
             var hit = new HitInfo { damage = damage, technique = current.technique, heavy = current.heavy, ren = aura.RenActive || currentIsKo || currentIsRock, ambush = ambush };
             if (ambush)
@@ -483,6 +507,7 @@ namespace HunterAwakening
                 hit.renStagger = Mathf.Max(hit.renStagger, 0.8f);
                 hit.knockback = Mathf.Max(hit.knockback, 4f);
             }
+            if (move != null && weaponProfile.stagger > 0f) hit.renStagger += weaponProfile.stagger * (current.heavy ? 1.5f : 1f);
             bool imbued = hatsu != null && hatsu.BoostPunch(ref hit); // a Hatsu may have empowered this fist (nen.imbue)
             var result = target.ReceiveHit(hit, out float dealt);
             if (imbued) hatsu.PunchLanded(target, result, dealt, hit.heavy);
@@ -490,6 +515,16 @@ namespace HunterAwakening
             lastConnected = result != HitResult.Guarded;
             if (comboStep > 0 && lastConnected)
                 DamageNumbers.Callout(target.transform.position + Vector3.up * 2.2f, comboFinisher ? $"{comboStep + 1} HIT FINISHER" : $"{comboStep + 1} HIT");
+            if (move != null)
+            {
+                // The blade cuts everyone in its path: the first takes the full blow, the rest most of it.
+                hatsu.WeaponStruck(CurrentWeapon, target);
+                foreach (var e in weaponCut) hatsu.WeaponStruck(CurrentWeapon, e);
+                splash.Clear();
+                splash.AddRange(weaponCut);
+                weaponCut.Clear();
+                if (splash.Count > 0) HitOthers(hit, WeaponCleave);
+            }
 
             P.ApplyMastery(current.technique, quality);
             if (aura.RenActive && result != HitResult.Guarded) P.ApplyMastery(TechniqueId.Ren, 0.7f);
@@ -710,6 +745,48 @@ namespace HunterAwakening
         float EnhancerFactor => P.KnowsInsight(WaterDivination.EnhancerInsight) && P.Hunter.nenType == NenType.Enhancer ? StatEffects.EnhancerStrikeMultiplier : 1f;
 
         // ------------------------------------------------------------------ Area hits
+
+        readonly List<EnemyController> weaponCut = new List<EnemyController>();
+        /// <summary>Share of the blow everyone but the first in a weapon's path takes.</summary>
+        const float WeaponCleave = 0.7f;
+
+        /// <summary>
+        /// Who a weapon move's blade passes through: a cut sweeps everyone within its arc out to the arm plus the
+        /// weapon; a thrust drives through everyone in a narrow lane ahead. Returns the nearest (the others go in
+        /// weaponCut), with its distance past its own edge.
+        /// </summary>
+        EnemyController CollectWeaponCut(HatsuWeapons.Move move, float reach, out float distance)
+        {
+            weaponCut.Clear();
+            distance = 0f;
+            EnemyController best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var e in EnemyController.All)
+            {
+                if (!e.IsTargetable) continue;
+                Vector3 to = e.transform.position - transform.position;
+                to.y = 0f;
+                float d = to.magnitude;
+                bool inPath;
+                if (move.kind == HatsuWeapons.MoveKind.Thrust)
+                {
+                    float along = Vector3.Dot(to, transform.forward);
+                    float side = Mathf.Sqrt(Mathf.Max(0f, d * d - along * along));
+                    inPath = along > -e.Radius && along <= reach + e.Radius && side <= 0.35f + e.Radius;
+                }
+                else inPath = d <= reach + e.Radius && Vector3.Angle(transform.forward, to) <= move.arc;
+                if (!inPath) continue;
+                weaponCut.Add(e);
+                if (d < bestDistance)
+                {
+                    best = e;
+                    bestDistance = d;
+                }
+            }
+            weaponCut.Remove(best);
+            if (best != null) distance = Mathf.Max(0f, bestDistance - best.Radius);
+            return best;
+        }
 
         readonly List<EnemyController> splash = new List<EnemyController>();
 

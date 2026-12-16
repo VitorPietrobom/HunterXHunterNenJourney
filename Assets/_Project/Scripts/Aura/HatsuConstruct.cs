@@ -41,8 +41,8 @@ namespace HunterAwakening
         LineRenderer line;
         // Held on a bone (nen.conjure with follow = 'right_hand'): pointing along the limb, turned by the script.
         Transform attachBone, attachAim, attachRoot;
-        // Gripped in a fist: the knuckle line (little finger -> index) gives the weapon's direction, the middle knuckle its hold.
-        Transform knuckleIndex, knuckleLittle, knuckleMiddle;
+        // Gripped in a fist: the hand's thumb side gives the weapon's direction, the fist's centre its hold.
+        HatsuWeapons.Fist? fist;
         float attachGrip, attachSpin;
         Quaternion attachTurn = Quaternion.identity;
         // nen.morph: size as a multiple of how it was conjured, eased over a while.
@@ -418,18 +418,15 @@ namespace HunterAwakening
         /// and turned by <paramref name="euler"/> (pitch, yaw, roll).
         /// </summary>
         public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler)
-            => Attach(bone, aimFrom, root, grip, euler, null, null, null);
+            => Attach(bone, aimFrom, root, grip, euler, null);
 
         /// <summary>
-        /// Gripped like a weapon: it sits in the closed fist and points out of the thumb side along the knuckle line
-        /// (<paramref name="little"/> to <paramref name="index"/>), its edges in line with the forearm.
+        /// Gripped like a weapon: it sits in the closed fist and points out of the thumb side, its edge the way the
+        /// fingers run (in line with the forearm).
         /// </summary>
-        public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler,
-            Transform index, Transform little, Transform middle)
+        public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler, HatsuWeapons.Fist? inFist)
         {
-            knuckleIndex = index;
-            knuckleLittle = little;
-            knuckleMiddle = middle;
+            fist = inFist;
             follow = null;
             orbitRadius = 0f;
             velocity = Vector3.zero;
@@ -444,6 +441,32 @@ namespace HunterAwakening
 
         public bool Attached => attachBone != null;
 
+        // ------------------------------------------------------------------ Held weapons (nen.conjure { weapon = ... })
+
+        /// <summary>The weapon it is ('sword'...), or null for anything else.</summary>
+        public string WeaponKind { get; set; }
+        /// <summary>The size it was built at, and how far it reaches from its origin (both at that size).</summary>
+        public float WeaponScale { get; set; } = 1f;
+        public float WeaponReach { get; set; }
+        /// <summary>Gripped in a fist (a weapon held in a hand).</summary>
+        public bool InFist => attachBone != null && fist.HasValue;
+        /// <summary>The bone it's held on.</summary>
+        public Transform HeldBone => attachBone;
+        /// <summary>Metres per unit along the weapon right now: its build size times any nen.morph.</summary>
+        public float WeaponUnit => WeaponScale * sizeFactor;
+        /// <summary>The colour it glows.</summary>
+        public Color Tint => color;
+        /// <summary>
+        /// While a swing drives the hand, the way the blade's edge should face (world space). Null: it follows the
+        /// forearm, as at rest.
+        /// </summary>
+        public Vector3? SwingEdge { get; set; }
+
+        /// <summary>Where along the fist the weapon's origin sits before any grip offset (the hold point).</summary>
+        public Vector3 FistPoint => fist.HasValue ? attachBone.TransformPoint(fist.Value.center) : attachBone.position;
+        /// <summary>How far the weapon's origin is pushed along it from the fist (negative: the hand holds it further up).</summary>
+        public float GripOffset => attachGrip * sizeFactor;
+
         void PlaceOnBone()
         {
             if (attachBone == null) return;
@@ -451,12 +474,11 @@ namespace HunterAwakening
             if (forearm.sqrMagnitude < 1e-6f) forearm = attachRoot != null ? attachRoot.forward : attachBone.forward;
             forearm.Normalize();
             Vector3 dir, up, at = attachBone.position;
-            Vector3 knuckles = knuckleIndex != null && knuckleLittle != null ? knuckleIndex.position - knuckleLittle.position : Vector3.zero;
-            if (knuckles.sqrMagnitude > 1e-6f)
+            if (fist.HasValue)
             {
-                dir = knuckles.normalized;
-                up = forearm;
-                if (knuckleMiddle != null) at = Vector3.Lerp(attachBone.position, knuckleMiddle.position, 0.85f);
+                dir = attachBone.TransformDirection(fist.Value.thumb).normalized;
+                up = SwingEdge ?? attachBone.TransformDirection(fist.Value.fingers);
+                at = FistPoint;
             }
             else
             {
