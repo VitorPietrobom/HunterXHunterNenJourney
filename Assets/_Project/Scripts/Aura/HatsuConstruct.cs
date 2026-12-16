@@ -11,7 +11,7 @@ namespace HunterAwakening
     /// </summary>
     public class HatsuConstruct : MonoBehaviour
     {
-        public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line, Spear, Spikes, Dome, Star, Fist }
+        public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line, Spear, Spikes, Dome, Star, Fist, Custom }
 
         static Material baseMaterial;
         static Mesh ringMesh, coneMesh, starMesh, domeMesh;
@@ -26,6 +26,9 @@ namespace HunterAwakening
         float orbitRadius, orbitSpeed, orbitAngle;
         Vector3 velocity;
         float spin;
+        float pulse, pulseRate;
+        Vector3 baseScale = Vector3.one;
+        readonly List<(Material material, Color color)> partMaterials = new List<(Material, Color)>();
         Vector3 glideFrom, glideTo;
         float glideTime, glideDuration;
         float born, lifetime;
@@ -446,6 +449,7 @@ namespace HunterAwakening
                 Face(velocity);
             }
             if (spin != 0f) transform.Rotate(0f, spin * dt, 0f, Space.World);
+            if (pulse > 0f) transform.localScale = baseScale * (1f + pulse * Mathf.Sin(age * pulseRate * Mathf.PI * 2f));
 
             if (Touched != null)
                 foreach (var e in EnemiesWithin())
@@ -479,6 +483,11 @@ namespace HunterAwakening
             var c = color;
             c.a = alpha;
             material.SetColor("_Color", c);
+            foreach (var (m, pc) in partMaterials)
+            {
+                if (m == null) continue;
+                m.SetColor("_Color", new Color(pc.r, pc.g, pc.b, alpha));
+            }
             if (glow != null) glow.intensity = 1.5f * alpha;
             if (ending && alpha <= 0f && line != null) line.enabled = false;
         }
@@ -499,6 +508,224 @@ namespace HunterAwakening
         void OnDestroy()
         {
             if (material != null) Destroy(material);
+            foreach (var (m, _) in partMaterials) if (m != null) Destroy(m);
+        }
+
+        // ------------------------------------------------------------------ Custom shapes (nen.conjure with profile / outline / parts)
+
+        /// <summary>A construct whose body is a mesh the script designed (a lathe profile or an extruded outline).</summary>
+        public static HatsuConstruct CreateCustom(Mesh mesh, Vector3 position, Vector3 scale, Color color, float seconds)
+        {
+            var go = new GameObject("Hatsu construct (custom)");
+            var c = go.AddComponent<HatsuConstruct>();
+            c.Kind = Shape.Custom;
+            c.color = color;
+            c.lifetime = seconds;
+            c.born = Time.time;
+            c.height = position.y;
+            go.transform.position = position;
+            c.material = NewMaterial(color);
+            if (mesh != null)
+            {
+                var body = MeshBody("Body", mesh);
+                body.transform.SetParent(go.transform, false);
+                body.transform.localScale = scale;
+                var r = body.GetComponent<MeshRenderer>();
+                r.sharedMaterial = c.material;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var b = mesh.bounds;
+                c.Reach = Mathf.Max(b.extents.x * scale.x, b.extents.z * scale.z, 0.2f);
+            }
+            else c.Reach = 0.3f;
+            c.glow = go.AddComponent<Light>();
+            c.glow.type = LightType.Point;
+            c.glow.color = color;
+            c.glow.range = Mathf.Clamp(c.Reach * 3f, 2f, 10f);
+            c.glow.intensity = 1.5f;
+            return c;
+        }
+
+        /// <summary>
+        /// Adds one piece to the construct: a primitive by name (sphere, cube, cylinder, cone, ring, disc, star, dome)
+        /// or a mesh, placed, sized and turned in the construct's own frame, in its own colour.
+        /// </summary>
+        public void AddPart(string shape, Mesh mesh, Vector3 localPosition, Vector3 size, Vector3 euler, Color partColor)
+        {
+            GameObject body;
+            if (mesh != null) body = MeshBody("Part", mesh);
+            else
+            {
+                switch ((shape ?? "sphere").ToLowerInvariant())
+                {
+                    case "cube": case "box": body = GameObject.CreatePrimitive(PrimitiveType.Cube); break;
+                    case "cylinder": case "pillar":
+                        body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        size.y *= 0.5f;
+                        break;
+                    case "capsule": body = GameObject.CreatePrimitive(PrimitiveType.Capsule); size.y *= 0.5f; break;
+                    case "cone": case "spike": body = MeshBody("Cone", ConeMesh()); break;
+                    case "ring": body = MeshBody("Ring", RingMesh()); size = new Vector3(size.x, 1f, size.x); break;
+                    case "disc":
+                        body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        size.y = 0.03f;
+                        break;
+                    case "star": body = MeshBody("Star", StarMesh()); size = new Vector3(size.x, 1f, size.x); break;
+                    case "dome": body = MeshBody("Dome", DomeMesh()); size.y *= 0.5f; break;
+                    default: body = GameObject.CreatePrimitive(PrimitiveType.Sphere); break;
+                }
+            }
+            var col = body.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            body.transform.SetParent(transform, false);
+            body.transform.localPosition = localPosition;
+            body.transform.localRotation = Quaternion.Euler(euler);
+            body.transform.localScale = size;
+            var m = NewMaterial(partColor);
+            partMaterials.Add((m, partColor));
+            var r = body.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            float reach = new Vector2(localPosition.x, localPosition.z).magnitude + Mathf.Max(size.x, size.z) * 0.5f;
+            Reach = Mathf.Max(Reach, reach);
+        }
+
+        /// <summary>A glowing trail behind it as it moves.</summary>
+        public void AddTrail(Color trailColor, float width, float seconds)
+        {
+            var tr = gameObject.AddComponent<TrailRenderer>();
+            tr.time = Mathf.Clamp(seconds, 0.05f, 3f);
+            tr.widthMultiplier = Mathf.Clamp(width, 0.02f, 3f);
+            tr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+            var m = NewMaterial(trailColor);
+            partMaterials.Add((m, trailColor));
+            tr.sharedMaterial = m;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Breathes in and out: grows by up to <paramref name="amount"/> (0.05-0.6) <paramref name="rate"/> times a second.</summary>
+        public void Pulse(float amount, float rate)
+        {
+            baseScale = transform.localScale;
+            pulse = Mathf.Clamp(amount, 0f, 0.6f);
+            pulseRate = Mathf.Clamp(rate, 0.1f, 8f);
+        }
+
+        /// <summary>
+        /// A solid of revolution: the profile is a list of (radius, height) points from bottom to top, spun around the
+        /// vertical axis (a vase, a bell, a horn, a spinning top, a lantern...).
+        /// </summary>
+        public static Mesh Lathe(IList<Vector2> profile, int segments = 28)
+        {
+            int n = profile.Count;
+            if (n < 2) return null;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j <= segments; j++)
+                {
+                    float a = j * Mathf.PI * 2f / segments;
+                    var p = profile[i];
+                    verts.Add(new Vector3(Mathf.Cos(a) * p.x, p.y, Mathf.Sin(a) * p.x));
+                }
+            int row = segments + 1;
+            for (int i = 0; i < n - 1; i++)
+                for (int j = 0; j < segments; j++)
+                {
+                    int a = i * row + j, b = a + 1, c = a + row, d = c + 1;
+                    // Both windings: the glow shader shows the inside of open shapes too.
+                    tris.AddRange(new[] { a, c, b, b, c, d, a, b, c, b, d, c });
+                }
+            var mesh = new Mesh { name = "Hatsu lathe" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// A flat shape cut from an outline of (x, y) points (any simple polygon, in order) and given
+        /// <paramref name="depth"/>: an emblem, a blade, a key, a symbol. It stands upright, facing forward.
+        /// </summary>
+        public static Mesh Extrude(IList<Vector2> outline, float depth)
+        {
+            int n = outline.Count;
+            if (n < 3) return null;
+            var tri = Triangulate(outline);
+            if (tri == null) return null;
+            float h = Mathf.Max(0.005f, depth) * 0.5f;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < n; i++) verts.Add(new Vector3(outline[i].x, outline[i].y, -h));
+            for (int i = 0; i < n; i++) verts.Add(new Vector3(outline[i].x, outline[i].y, h));
+            for (int i = 0; i < tri.Count; i += 3)
+            {
+                tris.AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] });
+                tris.AddRange(new[] { n + tri[i], n + tri[i + 2], n + tri[i + 1] });
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                tris.AddRange(new[] { i, j, n + i, j, n + j, n + i, i, n + i, j, j, n + i, n + j });
+            }
+            for (int i = 0; i < tri.Count; i += 3) tris.AddRange(new[] { tri[i], tri[i + 2], tri[i + 1], n + tri[i], n + tri[i + 1], n + tri[i + 2] });
+            var mesh = new Mesh { name = "Hatsu outline" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>Ear-clipping triangulation of a simple polygon (either winding). Null if it can't be cut.</summary>
+        static List<int> Triangulate(IList<Vector2> pts)
+        {
+            int n = pts.Count;
+            var idx = new List<int>();
+            float area = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                var a = pts[i];
+                var b = pts[(i + 1) % n];
+                area += a.x * b.y - b.x * a.y;
+            }
+            for (int i = 0; i < n; i++) idx.Add(area > 0f ? i : n - 1 - i);
+            var result = new List<int>();
+            int guard = n * n;
+            while (idx.Count > 3 && guard-- > 0)
+            {
+                bool clipped = false;
+                for (int i = 0; i < idx.Count; i++)
+                {
+                    int i0 = idx[(i + idx.Count - 1) % idx.Count], i1 = idx[i], i2 = idx[(i + 1) % idx.Count];
+                    Vector2 a = pts[i0], b = pts[i1], c = pts[i2];
+                    if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 0f) continue; // reflex
+                    bool inside = false;
+                    foreach (int k in idx)
+                    {
+                        if (k == i0 || k == i1 || k == i2) continue;
+                        if (InTriangle(pts[k], a, b, c)) { inside = true; break; }
+                    }
+                    if (inside) continue;
+                    result.AddRange(new[] { i0, i1, i2 });
+                    idx.RemoveAt(i);
+                    clipped = true;
+                    break;
+                }
+                if (!clipped) return null;
+            }
+            if (idx.Count == 3) result.AddRange(new[] { idx[0], idx[1], idx[2] });
+            return result;
+        }
+
+        static bool InTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
+            float d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y);
+            float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
+            bool neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+            return !(neg && pos);
         }
     }
 }

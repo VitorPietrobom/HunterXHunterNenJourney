@@ -19,7 +19,7 @@ namespace HunterAwakening
     /// that survives saving (nen.store / nen.recall). Lua globals also persist between uses within a session.
     /// </summary>
     [DefaultExecutionOrder(100)] // after PlayerCombat, so charging can slow the walk it sets
-    public class HatsuRuntime : MonoBehaviour
+    public partial class HatsuRuntime : MonoBehaviour
     {
         const int StepBudget = 200000;
         const int MaxTimers = 64;
@@ -197,6 +197,7 @@ namespace HunterAwakening
             chargingSlot = -1;
             LastError = null;
             if (GameSession.Instance == null || !P.IsCustomHunter || string.IsNullOrWhiteSpace(P.Hunter.hatsuSource)) return;
+            HatsuSound.LoadFiles(); // the player's own sounds, in the background
             if (!Compile(P.Hunter.hatsuSource, this, out var s, out var meta, out var error))
             {
                 LastError = error;
@@ -327,6 +328,9 @@ namespace HunterAwakening
                 }
                 passives.Add(hook);
             }
+
+            error = ValidateExpression(t);
+            if (error != null) return false;
 
             if (!hasActivate && techniques.Count == 0 && passives.Count == 0)
             {
@@ -873,7 +877,13 @@ namespace HunterAwakening
             Vector3 at = Point(opts, 1.5f);
             at.y = transform.position.y + lift;
             float seconds = Mathf.Clamp(Opt(opts, "seconds", 3f), 0.1f, 20f);
-            var c = Register(HatsuConstruct.Create(shape, at, dims, ParseColor(OptValue(opts, "color")), seconds));
+            var built = BuildConstruct(opts, shape, at, dims, seconds, out string shapeError);
+            if (built == null)
+            {
+                Log("nen.conjure: " + shapeError);
+                return DynValue.Nil;
+            }
+            var c = Register(built);
             c.Face(transform.forward);
 
             // Motion: follow / orbit something, fly off, glide to a point, spin.
@@ -896,6 +906,11 @@ namespace HunterAwakening
             }
             if (Opt(opts, "spin", 0f) != 0f) c.Spin(Opt(opts, "spin", 0f));
             if (OptValue(opts, "glow").Type == DataType.Number) c.SetGlow(Opt(opts, "glow", 1.5f));
+            if (OptValue(opts, "pulse").Type == DataType.Number) c.Pulse(Opt(opts, "pulse", 0.15f), Opt(opts, "pulse_rate", 1.5f));
+            var trail = OptValue(opts, "trail");
+            if (trail.CastToBool())
+                c.AddTrail(trail.Type == DataType.Table ? ParseColor(OptValue(trail, "color")) : ParseColor(OptValue(opts, "color")),
+                    Opt(trail, "width", Mathf.Min(1f, dims.x * 0.6f)), Opt(trail, "seconds", 0.4f));
 
             // Callbacks run on the power of the use that conjured it.
             var use = current;
@@ -1409,28 +1424,7 @@ namespace HunterAwakening
                 HitFeedback.SlowMotion(Mathf.Clamp(Num(a, 0, 0.5f), 0.3f, 1f), Mathf.Clamp(Num(a, 1, 0.4f), 0f, 1f));
                 return DynValue.Nil;
             });
-            Fn("pose", a =>
-            {
-                string name = (Arg(a, 0).CastToString() ?? "").Trim().ToLowerInvariant();
-                if (!Gestures.TryGetValue(name, out var g) || player == null || player.Animation == null) return DynValue.False;
-                player.Animation.PlayGesture(g, Num(a, 1, 0.6f));
-                return DynValue.True;
-            });
-            Fn("sound", a =>
-            {
-                switch ((Arg(a, 0).CastToString() ?? "").ToLowerInvariant())
-                {
-                    case "whoosh": ImpactEffects.Swing(true); break;
-                    case "drum": ImpactEffects.ChantBeat(1); break;
-                    case "boom": ImpactEffects.RockThrow(1f); break;
-                    case "crack": ImpactEffects.GuardBreak(transform.position + transform.forward + Vector3.up); break;
-                    case "chime": ImpactEffects.TrainingStep(transform.position + Vector3.up * 1.5f, 4); break;
-                    case "clang": ImpactEffects.Parry(transform.position + transform.forward + Vector3.up); break;
-                    case "shout": ImpactEffects.PlayerEffort(); break;
-                    default: ImpactEffects.RenRaise(1f); break; // "surge"
-                }
-                return DynValue.Nil;
-            });
+            AddExpressionApi(s, nen);
             return nen;
         }
 

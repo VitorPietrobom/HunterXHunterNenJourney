@@ -57,7 +57,23 @@ namespace HunterAwakening
         /// <summary>How large the aura burns at full output: grows with Max Output, Aura Capacity and Ren mastery.</summary>
         public float AuraPower => StatEffects.AuraPower(MaxOutput, P.GetAttribute(AttributeId.AuraCapacity), P.GetMastery(TechniqueId.Ren));
         /// <summary>How large the aura burns now: its power at the chosen output (Ten, Ren and Ken all draw on it).</summary>
-        public float RenPresence => Mathf.Max(0.3f, AuraPower * Output);
+        public float RenPresence => Mathf.Max(0.3f, AuraPower * Output) * (OverrideActive ? overrideSize : 1f);
+
+        // A Hatsu reshaping the aura for a while (nen.aura): another colour, a bigger or smaller blaze, or a flare
+        // that shows it even when no technique is held.
+        Color? overrideColor;
+        float overrideSize = 1f, overrideUntil;
+        bool overrideFlare;
+        bool OverrideActive => Time.time < overrideUntil;
+
+        /// <summary>Changes how the aura looks for <paramref name="seconds"/> (colour, size multiplier, forced flare).</summary>
+        public void OverrideLook(Color? color, float size, float seconds, bool flare)
+        {
+            overrideColor = color;
+            overrideSize = Mathf.Clamp(size, 0.3f, 3f);
+            overrideUntil = Time.time + Mathf.Clamp(seconds, 0f, 30f);
+            overrideFlare = flare;
+        }
 
         /// <summary>
         /// Share of the aura's power the player lets out (mouse wheel, 10%..100%). Ten, Ren and Ken cost and give in
@@ -346,11 +362,11 @@ namespace HunterAwakening
             Look = ZetsuActive || !Awakened ? AuraLook.None
                  : lockoutTimer > renLockout - 0.6f ? AuraLook.Broken // a short sputter, then whatever is still held
                  : KenActive ? AuraLook.Ken
-                 : RenActive || drillRen || chant ? AuraLook.Ren
+                 : RenActive || drillRen || chant || (OverrideActive && overrideFlare) ? AuraLook.Ren
                  : TenActive ? AuraLook.Ten
                  : GyoActive ? AuraLook.Gyo
                  : AuraLook.None;
-            LookStrength = Look == AuraLook.Ren && !RenActive
+            LookStrength = Look == AuraLook.Ren && !RenActive && !(OverrideActive && overrideFlare)
                 ? Mathf.Max(DrillGlow, chant ? 0.35f + 0.65f * HatsuCharge : 0f)
                 : 1f;
             LookColor = Look switch
@@ -361,6 +377,8 @@ namespace HunterAwakening
                 AuraLook.Ten => tenColor,
                 _ => gyoColor
             };
+            if (OverrideActive && overrideColor.HasValue && Look != AuraLook.Broken && Look != AuraLook.None)
+                LookColor = Look == AuraLook.Ten ? Color.Lerp(tenColor, overrideColor.Value, 0.6f) : overrideColor.Value;
 
             if (auraLight == null) return;
             auraLight.enabled = Look != AuraLook.None;

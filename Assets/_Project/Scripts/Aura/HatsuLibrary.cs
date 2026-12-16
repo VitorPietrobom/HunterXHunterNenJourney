@@ -597,7 +597,14 @@ A RICHER EXAMPLE (a Conjurer's: techniques, passives, conjured things and memory
 {AdvancedExample.TrimEnd()}
 ```
 
-Write a Hatsu that is truly theirs: use their answers for its name, its look (colours, shapes, callouts and lines), its behaviour and its vow. Do not copy the examples: invent mechanics that fit this person and use the API creatively. Start the interview now with your first question.";
+AN EXPRESSIVE EXAMPLE (an Emitter's: its own shape, sounds, melody, pose, effects and title card)
+```lua
+{ExpressiveExample.TrimEnd()}
+```
+
+Write a Hatsu that is truly theirs: use their answers for its name, its look (colours, shapes, callouts and lines), its behaviour and its vow. Do not copy the examples: invent mechanics that fit this person and use the API creatively.
+Make it FEEL like theirs too, not just work: design its own sounds (hatsu.sounds recipes or melodies, a motif that recurs), its own body language (hatsu.poses keyframes for the wind-up and the release of each ability), its own visual signature (nen.effect kinds and colours, custom conjured shapes from profile / outline / parts, a nen.title card for the big move, nen.tint / nen.zoom / nen.freeze for the moment of impact, nen.aura when it powers up). The look and sound are free: only the fighting effects cost power. If they'd like a real recorded sound (a voice line, an instrument), tell them they can drop a wav/ogg/mp3 into the game's Hatsu/Sounds folder and play it with nen.sound('file name').
+Start the interview now with your first question.";
         }
 
         /// <summary>Where players drop .lua files from their AI (created on demand).</summary>
@@ -648,7 +655,8 @@ Write a Hatsu that is truly theirs: use their answers for its name, its look (co
         /// <summary>The API reference shown on the Hatsu page.</summary>
         public const string Reference =
 @"THE HATSU TABLE
-hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s) }
+hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s),
+          sounds = { name = recipe, ... }, poses = { name = animation, ... } }   -- its own sounds and moves (optional)
   type: Enhancer | Transmuter | Emitter | Conjurer | Manipulator | Specialist
 function hatsu.activate(power)        -- V; power 0.25..1 from charging (optional)
 hatsu.techniques = {                  -- up to 3 more abilities, on keys 1 2 3 (optional)
@@ -682,6 +690,12 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                       on_end = function(obj) }) -> obj { object, x, z, kind }
           shapes: sphere, cube, ring, pillar, blade, disc, spear (points along its travel), spikes (erupt from the ground),
                   dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
+          YOUR OWN SHAPES (instead of shape):
+            profile = { {radius, height}, ... }   bottom to top, spun round: a bell, vase, horn, lantern, spinning top
+            outline = { {x, y}, ... }, depth, flat   any flat shape cut out and thickened: an emblem, key, blade, rune
+            parts = { { shape = sphere|cube|cylinder|capsule|cone|ring|disc|star|dome (or profile / outline),
+                        x, y, z, size | width, height, length, pitch, yaw, roll, color }, ... }   up to 24 pieces
+          pulse (0.05-0.6) + pulse_rate: breathes in and out   trail = true | { color, width, seconds }
         nen.zone({ radius, ... same options }) -> a ring on the ground (use every + on_tick for what's inside)
         nen.tether(a, b, { color, width, seconds })   nen.move(obj, x, z | foe, seconds)   nen.launch(obj, foe | angle, speed)
         nen.where(obj) -> obj or nil   nen.remove(obj)
@@ -692,12 +706,135 @@ SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per 
 TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)   (timers and conjured things spend the power of the use that made them)
 MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, default])   (saved with the game)
 SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
-        nen.sound('surge' | 'whoosh' | 'drum' | 'boom' | 'crack' | 'chime' | 'clang' | 'shout')
-        nen.pose(name, seconds) the Hunter's body: 'thrust' | 'jab' | 'slam' (palms to the ground) | 'brace' (guard up) |
-                 'focus' (fist drawn back) | 'leap' | 'evade' | 'kneel'  -- give every ability a pose that sells it
+        nen.title(text, { sub, color, seconds })  a big ability-name card across the screen, anime style
+        nen.tint(color, seconds, strength 0.05-0.7)  wash the screen in a colour   nen.zoom(-1..1, seconds)  push the camera in (+) / out (-)
+        nen.freeze(seconds <= 0.3)  hit-stop on impact   nen.aura({ color, size 0.3-3, seconds <= 30, flare = true })  reshape your aura
+EFFECT  nen.effect(kind, { at = foe | object | 'me' | x, z, to = foe | object | {x, z}, follow, color, color2, size, count,
+                           seconds, speed, gravity, spread, glow, lift, particle = 'dot' | 'spark' | 'streak' })
+          kinds: burst, fountain, spiral (rises round the point), pillar, rain (falls on the area), vortex (sucks inward),
+                 smoke, sparkle, wave (sweeps forward, toward `to`), ring (shockwave on the ground), lightning (from the sky,
+                 or from `at` to `to`), light (a flash of coloured light), trail (follows `follow`), line
+          color2 fades the particles from color to color2. Up to 24 effects a second; they cost no power.
+SOUND   nen.sound(name [, { at = foe | object, volume, pitch }])  name: one of hatsu.sounds, a file the player put in the
+          Hatsu/Sounds folder (wav, ogg, mp3, by file name), or a preset: bell gong zap thunder wind heartbeat glass roar
+          hum rise fall sparkle pop slash charge click surge whoosh drum boom crack chime clang shout
+        nen.sound(recipe [, opts])  synthesize one on the spot. A recipe:
+          { wave = 'sine'|'square'|'saw'|'triangle'|'noise'|'pulse', pitch = 'C4' | 'F#5' | hz, to = note | hz (glide),
+            length (s), attack, release, volume, vibrato (semitones), vibrato_rate, tremolo (0-1), noise (0-1 grit),
+            echo (0-0.85), echo_time, crush (0-1 lo-fi), harmonics (0-2 richness), chord = {0, 4, 7} (semitones), delay }
+          or { layers = { recipe, recipe, ... } } mixed together (up to 8), or { melody = '...', tempo, ...recipe }
+        nen.melody('C5 E5 G5:2 r [C4 E4 G4]:4', { tempo = bpm, wave, ...recipe, at })  notes:beats, r = rest, [..] = chord
+        nen.sounds() -> every sound name you can use
+MOVE    nen.pose(name [, seconds])  one of hatsu.poses, or a built-in: 'thrust' | 'jab' | 'slam' (palms to the ground) |
+          'brace' (guard up) | 'focus' (fist drawn back) | 'leap' | 'evade' | 'kneel'  -- give every ability a pose that sells it
+        nen.animate(keys | pose name [, { speed, hold, blend, loops, mirror }]) -> seconds   nen.animate('stop')
+          keys: { { t = 0, ease = 'inout'|'linear'|'in'|'out'|'snap'|'back', part = value, part = { axis = value }, ... }, ... }
+          values run -1..1; anything a key doesn't name keeps playing its own animation (you can pose the arms while running).
+          parts and axes (+ is the natural direction; right = the Hunter's right):
+            spine / chest { bend (forward), lean (right), twist (right) }   neck / head { nod (down), tilt (right), turn (right) }
+            left_ / right_shoulder { raise, forward }   left_ / right_arm { raise, forward, twist }
+            left_ / right_elbow { bend, twist } (-1 = straight)   left_ / right_hand { bend, side, fist, spread }
+            left_ / right_leg { forward, out, twist }   left_ / right_knee { bend, twist }   left_ / right_foot { point, twist, toes }
+            jaw { open }   lift = metres (-0.8..3: lift the whole body, or lower it to crouch)   spin = degrees   lean = degrees
+            muscles = { ['Left Arm Down-Up'] = 0.5 }  (any Unity humanoid muscle by name)
+          A crouch = both knees bent + both legs forward + lift = -0.4. A flinch, a dodge or a new pose cuts it short.
 LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow, up to x1.5 more as it's mastered);
         24 conjured things at once; 64 timers;
         a call that runs too long is stopped.";
+
+        /// <summary>A Hatsu that shows off its own look and sound: a custom shape, synthesized sounds, a melody, a keyframed pose, effects and a title card.</summary>
+        public const string ExpressiveExample =
+@"-- Tidebell (Emitter): a bell of aura whose toll rolls out in waves.
+hatsu = {
+  name = 'Tidebell', type = 'Emitter',
+  vow = 'The bell never tolls twice for the same foe in one use.',
+  description = 'Hangs a great bell of aura over a foe; it tolls three times, each toll a shockwave, then shatters.',
+  cost = 45, cooldown = 7, charge = 0.6,
+
+  -- Its own sounds: a deep bell (two layers: the ring and the strike) and a rising shimmer.
+  sounds = {
+    toll = { layers = {
+      { wave = 'sine', pitch = 'C3', length = 2.4, attack = 0.005, release = 2.2, harmonics = 0.7,
+        chord = { 0, 12.1, 19.3 }, echo = 0.35, echo_time = 0.3 },
+      { wave = 'noise', pitch = 3000, to = 800, length = 0.12, volume = 0.5 },
+    } },
+    shimmer = { melody = 'G5 C6 E6 G6:2', tempo = 520, wave = 'triangle', volume = 0.5, echo = 0.3 },
+    undertow = { wave = 'noise', pitch = 500, to = 2200, length = 0.7, attack = 0.25, volume = 0.6, tremolo = 0.4 },
+  },
+
+  -- Its own body language: the arm swings up, winds back, and strikes down like a bell hammer.
+  poses = {
+    ring = {
+      { t = 0,    right_arm = { raise = 1, forward = 0.3 }, right_elbow = 0.6, spine = { bend = -0.3, twist = 0.3 }, head = { nod = -0.3 } },
+      { t = 0.35, right_arm = { raise = 1, forward = 0.2 }, right_elbow = 0.2, spine = { bend = -0.4, twist = 0.4 } },
+      { t = 0.5,  right_arm = { raise = 0.1, forward = 1 }, right_elbow = -1, spine = { bend = 0.3, twist = -0.3 },
+                  head = { nod = 0.2 }, left_arm = { forward = -0.3 }, ease = 'back' },
+      hold = 0.3,
+    },
+  },
+}
+
+-- The bell's shape: (radius, height) from the rim at the bottom to the crown at the top, spun round.
+local BELL = { {0.66, 0}, {0.72, 0.05}, {0.62, 0.2}, {0.45, 0.6}, {0.38, 0.95}, {0.3, 1.15}, {0.1, 1.25}, {0, 1.27} }
+
+local function toll(bell, power, rung, last)
+  if not nen.where(bell) then return end
+  nen.sound('toll', { at = bell, pitch = last and 0.8 or 1 })
+  nen.effect('ring', { at = bell, size = last and 1.8 or 1.2, color = '#9fd8ff', color2 = '#3a6cff' })
+  nen.effect('sparkle', { at = bell, size = 1, color = '#e6f6ff' })
+  nen.shake(last and 0.5 or 0.25)
+  for _, foe in ipairs(nen.enemies_near(bell, 4.5)) do
+    if not rung[foe.id] then -- the vow
+      rung[foe.id] = true
+      nen.strike(foe, (last and 1.4 or 0.9) * power, { stagger = 0.4, knockback = 4 })
+    end
+  end
+  if last then
+    nen.freeze(0.08)
+    nen.tint('#9fd8ff', 0.6, 0.25)
+    nen.zoom(0.25, 0.6)
+    nen.effect('burst', { at = bell, size = 1.5, count = 80, color = '#ffffff', color2 = '#3a6cff', particle = 'spark' })
+    nen.sound('glass', { at = bell })
+    nen.remove(bell)
+  end
+end
+
+-- V (hold to charge): the bell, then three tolls.
+function hatsu.activate(power)
+  local foe = nen.nearest(14)
+  local bell = nen.conjure({ profile = BELL, at = foe, lift = 1.3, color = '#8fc8ff', seconds = 4.5, glow = 2,
+                             pulse = 0.04, pulse_rate = 1.2 })
+  if not bell then nen.cancel(); return end
+  nen.pose('ring')
+  nen.title('Tidebell', { sub = 'three tolls', color = '#9fd8ff' })
+  nen.aura({ color = '#9fd8ff', size = 1.4, seconds = 4, flare = true })
+  nen.sound('shimmer')
+  local rung, count = {}, 0
+  nen.after(0.5, function()
+    nen.every(1.1, 3, function()
+      count = count + 1
+      toll(bell, power, rung, count == 3)
+    end)
+  end)
+end
+
+hatsu.techniques = {
+  -- 1: an undertow sweeps forward and drags foes in toward you.
+  { name = 'Undertow', cost = 20, cooldown = 5, activate = function(power)
+      local foes = nen.ahead(9, 40)
+      if #foes == 0 then nen.cancel(); return end
+      nen.animate('ring', { mirror = true, speed = 1.5 })
+      nen.sound('undertow')
+      nen.effect('wave', { color = '#6fb4ff', color2 = '#d8f0ff', size = 1.2 })
+      for _, foe in ipairs(foes) do nen.pull(foe, 6) end
+    end },
+}
+
+-- A passive grace note: a little two-note chime now and then when you land a hit.
+function hatsu.on_hit(foe, info)
+  if math.random() < 0.3 then nen.melody('E6 G6', { tempo = 600, wave = 'sine', volume = 0.3 }) end
+end
+";
 
         /// <summary>A hand-written Hatsu that shows off techniques, passives, conjuring and memory (used in the AI prompt).</summary>
         public const string AdvancedExample =

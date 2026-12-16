@@ -23,6 +23,9 @@ namespace HunterAwakening
             new Example("Lantern Moths (Conjurer)", "Orbiting moths, a slowing zone, marks that flare up, and a lifetime kill count.",
                 HatsuLibrary.AdvancedExample),
 
+            new Example("Tidebell (Emitter)", "Its own look and sound: a bell-shaped construct, synthesized tolls, a melody, a keyframed strike, shockwaves and a title card.",
+                HatsuLibrary.ExpressiveExample),
+
             new Example("Thunder Step (Transmuter)", "Charged lightning that chains between foes, a blink behind your target, and static that builds with every hit.",
 @"-- Thunder Step (Transmuter): aura turned to lightning.
 hatsu = {

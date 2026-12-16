@@ -33,6 +33,29 @@ namespace HunterAwakening
         /// <summary>Adds camera trauma (0..1). Shake strength is trauma², so small hits stay subtle.</summary>
         public static void AddShake(float amount) => trauma = Mathf.Clamp01(trauma + Mathf.Max(0f, amount));
 
+        static float zoomAmount, zoomStart, zoomSeconds;
+
+        /// <summary>
+        /// A dramatic zoom (Hatsu: nen.zoom): positive pushes in (narrower view), negative pulls out; it eases in fast,
+        /// holds, then eases back over <paramref name="seconds"/>.
+        /// </summary>
+        public static void Zoom(float amount, float seconds)
+        {
+            zoomAmount = Mathf.Clamp(amount, -1f, 1f);
+            zoomStart = Time.unscaledTime;
+            zoomSeconds = Mathf.Clamp(seconds, 0.1f, 6f);
+        }
+
+        static float ZoomFov(float fov)
+        {
+            if (zoomSeconds <= 0f) return 0f;
+            float k = (Time.unscaledTime - zoomStart) / zoomSeconds;
+            if (k >= 1f) { zoomSeconds = 0f; return 0f; }
+            float env = Mathf.Min(1f, k / 0.12f) * Mathf.Clamp01((1f - k) / 0.4f);
+            env = env * env * (3f - 2f * env);
+            return -zoomAmount * fov * 0.45f * env;
+        }
+
         /// <summary>Mouse sensitivity multiplier from the settings menu.</summary>
         public static float SensitivityScale { get; set; } = 1f;
         public static bool InvertY { get; set; }
@@ -105,7 +128,7 @@ namespace HunterAwakening
             float speed = Time.deltaTime > 1e-5f ? moved.magnitude / Time.deltaTime : 0f;
             smoothedSpeed = Mathf.Lerp(smoothedSpeed, Mathf.Min(speed, 40f), 1f - Mathf.Exp(-4f * dt));
             float fast = Mathf.Clamp01(Mathf.InverseLerp(speedFovFrom, speedFovFull, smoothedSpeed));
-            if (cam != null) cam.fieldOfView = baseFov + speedFov * fast * fast * (3f - 2f * fast);
+            if (cam != null) cam.fieldOfView = baseFov + speedFov * fast * fast * (3f - 2f * fast) + ZoomFov(baseFov);
 
             // Follow height smoothly: at a sprint every bump in the ground would otherwise shake the whole view.
             pivotY = Mathf.Lerp(pivotY, position.y, 1f - Mathf.Exp(-12f * dt));

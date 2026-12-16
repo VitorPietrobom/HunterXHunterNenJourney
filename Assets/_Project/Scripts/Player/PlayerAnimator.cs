@@ -217,7 +217,18 @@ namespace HunterAwakening
             Enter(spec.heavy ? State.PunchHeavy : State.PunchLight, 0f, true);
         }
 
-        void OnHitTaken() => hitTimer = Length(State.HitReact) * 0.8f;
+        void OnHitTaken()
+        {
+            hitTimer = Length(State.HitReact) * 0.8f;
+            StopHatsuMotion();
+        }
+
+        /// <summary>A flinch or a dodge cuts a Hatsu's own animation short.</summary>
+        void StopHatsuMotion()
+        {
+            var motion = animator != null ? animator.GetComponent<HatsuMotion>() : null;
+            if (motion != null) motion.Stop(0.08f);
+        }
 
         /// <summary>A jump taken on the move: the run cycle holds its widest stride through the flight (a leap).</summary>
         bool runningJump;
@@ -235,6 +246,7 @@ namespace HunterAwakening
         {
             dodgeTimer = player.Motor.DodgeDuration * dodgeDurationScale;
             Enter(State.Dodge, 0f, true);
+            StopHatsuMotion();
         }
 
         void Update() => Step(Time.deltaTime);
