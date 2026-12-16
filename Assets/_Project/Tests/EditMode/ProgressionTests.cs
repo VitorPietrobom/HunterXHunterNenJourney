@@ -296,6 +296,28 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void HatsuWeapons_EveryKindBuildsFromSeveralParts()
+        {
+            foreach (var kind in HatsuWeapons.Kinds.Keys)
+            {
+                var c = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
+                try
+                {
+                    float reach = HatsuWeapons.Build(c, kind, 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white);
+                    Assert.Greater(reach, 0.25f, kind + " reaches");
+                    var parts = c.GetComponentsInChildren<MeshFilter>();
+                    Assert.GreaterOrEqual(parts.Length, 3, kind + " is built from parts");
+                    foreach (var f in parts)
+                        Assert.IsTrue(f.sharedMesh != null && f.sharedMesh.vertexCount > 0, kind + " has a real mesh");
+                }
+                finally { Object.DestroyImmediate(c.gameObject); }
+            }
+            var none = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
+            Assert.Less(HatsuWeapons.Build(none, "banana", 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white), 0f);
+            Object.DestroyImmediate(none.gameObject);
+        }
+
+        [Test]
         public void Hatsu_RejectsUnknownNenNames_WithAHint()
         {
             const string typo = "hatsu = { name = 'T' }\nfunction hatsu.activate(p)\n  nen.strik(nen.nearest(5), 1)\nend";

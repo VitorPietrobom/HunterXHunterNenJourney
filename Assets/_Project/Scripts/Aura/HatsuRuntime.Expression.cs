@@ -256,6 +256,8 @@ namespace HunterAwakening
             var profile = OptValue(opts, "profile");
             var outline = OptValue(opts, "outline");
             var parts = OptValue(opts, "parts");
+            string weaponKind = WeaponKind(opts);
+            if (weaponKind != null) return BuildWeapon(opts, weaponKind, at, color, seconds, out error);
             if (profile.IsNil() && outline.IsNil() && parts.IsNil()) return HatsuConstruct.Create(shape, at, dims, color, seconds);
 
             UnityEngine.Mesh mesh = null;
@@ -307,6 +309,46 @@ namespace HunterAwakening
                     c.AddPart(OptValue(part, "shape").CastToString(), partMesh, pos * scale.x, partSize * scale.x, euler, partColor);
                 }
             }
+            return c;
+        }
+
+        /// <summary>The weapon a conjure asks for (weapon = 'sword' | { kind = 'sword', ... }, or shape = 'sword'), or null.</summary>
+        static string WeaponKind(DynValue opts)
+        {
+            var w = OptValue(opts, "weapon");
+            string kind = w.Type == DataType.String ? w.String : w.Type == DataType.Table ? OptValue(w, "kind").CastToString() : null;
+            if (kind == null)
+            {
+                string shape = (OptValue(opts, "shape").CastToString() ?? "").Trim().ToLowerInvariant();
+                // shape = 'sword' works too, but the older shapes keep their meaning (shape = 'spear' is still the thrown lance).
+                return HatsuWeapons.Kinds.ContainsKey(shape) && !Shapes.ContainsKey(shape) ? shape : null;
+            }
+            return kind.Trim().ToLowerInvariant();
+        }
+
+        HatsuConstruct BuildWeapon(DynValue opts, string kind, Vector3 at, Color color, float seconds, out string error)
+        {
+            error = null;
+            if (!HatsuWeapons.Kinds.ContainsKey(kind))
+            {
+                error = $"no weapon called \"{kind}\" (try {string.Join(", ", HatsuWeapons.Kinds.Keys)})";
+                return null;
+            }
+            var w = OptValue(opts, "weapon");
+            var tuning = new HatsuWeapons.Tuning
+            {
+                length = Mathf.Clamp(Opt(w, "length", 1f), 0.4f, 2.5f),
+                width = Mathf.Clamp(Opt(w, "width", 1f), 0.4f, 3f),
+                curve = Mathf.Clamp(Opt(w, "curve", 0f), -0.3f, 0.3f),
+            };
+            Color Pick(string key, Color fallback) => OptValue(opts, key).IsNil() ? fallback : ParseColor(OptValue(opts, key));
+            var handle = Pick("handle_color", Color.Lerp(color, Color.black, 0.55f));
+            var guard = Pick("guard_color", Color.Lerp(color, Color.white, 0.45f));
+            var blade = Pick("blade_color", color);
+            float scale = Mathf.Clamp(Opt(opts, "size", 1f), 0.2f, 6f);
+            var c = HatsuConstruct.CreateCustom(null, at, Vector3.one, color, seconds);
+            float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard);
+            c.Reach = Mathf.Max(0.3f, reach * scale * 0.8f);
             return c;
         }
 

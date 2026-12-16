@@ -41,6 +41,8 @@ namespace HunterAwakening
         LineRenderer line;
         // Held on a bone (nen.conjure with follow = 'right_hand'): pointing along the limb, turned by the script.
         Transform attachBone, attachAim, attachRoot;
+        // Gripped in a fist: the knuckle line (little finger -> index) gives the weapon's direction, the middle knuckle its hold.
+        Transform knuckleIndex, knuckleLittle, knuckleMiddle;
         float attachGrip, attachSpin;
         Quaternion attachTurn = Quaternion.identity;
         // nen.morph: size as a multiple of how it was conjured, eased over a while.
@@ -416,7 +418,18 @@ namespace HunterAwakening
         /// and turned by <paramref name="euler"/> (pitch, yaw, roll).
         /// </summary>
         public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler)
+            => Attach(bone, aimFrom, root, grip, euler, null, null, null);
+
+        /// <summary>
+        /// Gripped like a weapon: it sits in the closed fist and points out of the thumb side along the knuckle line
+        /// (<paramref name="little"/> to <paramref name="index"/>), its edges in line with the forearm.
+        /// </summary>
+        public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler,
+            Transform index, Transform little, Transform middle)
         {
+            knuckleIndex = index;
+            knuckleLittle = little;
+            knuckleMiddle = middle;
             follow = null;
             orbitRadius = 0f;
             velocity = Vector3.zero;
@@ -434,13 +447,25 @@ namespace HunterAwakening
         void PlaceOnBone()
         {
             if (attachBone == null) return;
-            Vector3 dir = attachAim != null ? attachBone.position - attachAim.position : Vector3.zero;
-            if (dir.sqrMagnitude < 1e-6f) dir = attachRoot != null ? attachRoot.forward : attachBone.forward;
-            dir.Normalize();
-            Vector3 up = Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.95f && attachRoot != null ? attachRoot.forward : Vector3.up;
+            Vector3 forearm = attachAim != null ? attachBone.position - attachAim.position : Vector3.zero;
+            if (forearm.sqrMagnitude < 1e-6f) forearm = attachRoot != null ? attachRoot.forward : attachBone.forward;
+            forearm.Normalize();
+            Vector3 dir, up, at = attachBone.position;
+            Vector3 knuckles = knuckleIndex != null && knuckleLittle != null ? knuckleIndex.position - knuckleLittle.position : Vector3.zero;
+            if (knuckles.sqrMagnitude > 1e-6f)
+            {
+                dir = knuckles.normalized;
+                up = forearm;
+                if (knuckleMiddle != null) at = Vector3.Lerp(attachBone.position, knuckleMiddle.position, 0.85f);
+            }
+            else
+            {
+                dir = forearm;
+                up = Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.95f && attachRoot != null ? attachRoot.forward : Vector3.up;
+            }
             var rot = Quaternion.LookRotation(dir, up) * attachTurn * Quaternion.Euler(0f, 0f, attachSpin);
             // The grip grows with the thing (nen.morph), so a sword made bigger still starts at the hand.
-            transform.SetPositionAndRotation(attachBone.position + rot * Vector3.forward * (attachGrip * sizeFactor), rot);
+            transform.SetPositionAndRotation(at + rot * Vector3.forward * (attachGrip * sizeFactor), rot);
         }
 
         /// <summary>Seconds it has left before it fades.</summary>
@@ -674,7 +699,7 @@ namespace HunterAwakening
                 }
             }
             var col = body.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            if (col != null) { if (Application.isPlaying) Destroy(col); else DestroyImmediate(col); }
             body.transform.SetParent(transform, false);
             body.transform.localPosition = localPosition;
             body.transform.localRotation = Quaternion.Euler(euler);

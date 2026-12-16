@@ -574,6 +574,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
+- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'.
 - Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
 - If the Hatsu tracks anything (charges, stacks, heat, a vow's condition), show it with nen.hud so the player can see it.
 - The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
@@ -706,11 +707,16 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                       at = foe | object | 'me' | x, z | ahead, follow = 'me' | foe | object, side, orbit = radius, orbit_speed,
                       speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
                       on_end = function(obj) }) -> obj { object, x, y, z, kind, seconds_left, size, held }
-          HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a conjured sword, a
-                lantern, a crown on the 'head'. grip = metres to slide it out along the limb; pitch / yaw / roll turn it.
+          WEAPONS: weapon = 'sword' | 'greatsword' | 'dagger' | 'katana' | 'rapier' | 'spear' | 'axe' | 'hammer' | 'scythe' | 'staff'
+                (or { kind = 'sword', length = x0.4-2.5, width = x0.4-3, curve = -0.3-0.3 }) builds a real weapon from parts:
+                grip, pommel, guard and a tapering, ridged blade. blade_color / handle_color / guard_color colour its parts
+                (they default to shades of color); size scales the whole thing.
+          HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a lantern, a crown on
+                the 'head'. A weapon held in a hand is gripped in the fist instead, pointing out past the thumb with its
+                edge forward. grip = metres to slide it out; pitch / yaw / roll turn it.
                 Give it touch = function(foe, obj) and it's a real weapon: touch runs for each foe it reaches while you
                 punch (at most twice a second per foe); idle_touch = true makes it touch whenever it's near, swinging or not.
-          shapes: sphere, cube, ring, pillar, blade, disc, spear (points along its travel), spikes (erupt from the ground),
+          shapes: sphere, cube, ring, pillar, blade (a plain slab: use weapon = 'sword' for a sword), disc, spear (points along its travel), spikes (erupt from the ground),
                   dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
           YOUR OWN SHAPES (instead of shape):
             profile = { {radius, height}, ... }   bottom to top, spun round: a bell, vase, horn, lantern, spinning top

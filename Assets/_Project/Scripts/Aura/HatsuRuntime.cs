@@ -873,7 +873,7 @@ namespace HunterAwakening
             ["cube"] = HatsuConstruct.Shape.Cube, ["box"] = HatsuConstruct.Shape.Cube, ["wall"] = HatsuConstruct.Shape.Cube,
             ["ring"] = HatsuConstruct.Shape.Ring, ["zone"] = HatsuConstruct.Shape.Ring,
             ["pillar"] = HatsuConstruct.Shape.Pillar, ["column"] = HatsuConstruct.Shape.Pillar,
-            ["blade"] = HatsuConstruct.Shape.Blade, ["sword"] = HatsuConstruct.Shape.Blade,
+            ["blade"] = HatsuConstruct.Shape.Blade,
             ["disc"] = HatsuConstruct.Shape.Disc, ["circle"] = HatsuConstruct.Shape.Disc,
         };
 
@@ -909,9 +909,13 @@ namespace HunterAwakening
             if (IsBone(followAnchor) && orbit <= 0f)
             {
                 // Held: a conjured sword in the hand, a crown on the head. It points along the limb.
-                c.Attach(followAnchor, AimFrom(OptValue(opts, "follow").String), transform,
-                    Opt(opts, "grip", shape == HatsuConstruct.Shape.Blade ? dims.z * 0.5f : 0f),
-                    new Vector3(Opt(opts, "pitch", 0f), Opt(opts, "yaw", 0f), Opt(opts, "roll", 0f)));
+                string boneName = OptValue(opts, "follow").String.Trim().ToLowerInvariant();
+                var turn = new Vector3(Opt(opts, "pitch", 0f), Opt(opts, "yaw", 0f), Opt(opts, "roll", 0f));
+                if (WeaponKind(opts) != null && TryFist(boneName, out var index, out var little, out var middle))
+                    c.Attach(followAnchor, AimFrom(boneName), transform, Opt(opts, "grip", 0f), turn, index, little, middle);
+                else
+                    c.Attach(followAnchor, AimFrom(boneName), transform,
+                        Opt(opts, "grip", shape == HatsuConstruct.Shape.Blade ? dims.z * 0.5f : 0f), turn);
                 // A held weapon strikes when you swing it, not by standing next to someone (idle_touch = true: always).
                 if (!OptValue(opts, "idle_touch").CastToBool())
                     c.TouchGate = () => player != null && player.Combat != null && player.Combat.IsAttacking;
