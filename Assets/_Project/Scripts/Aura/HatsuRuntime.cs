@@ -231,6 +231,8 @@ namespace HunterAwakening
             constructs.Clear();
             marks.Clear();
             shield = 0f;
+            imbue = null;
+            gauges.Clear();
         }
 
         /// <summary>Checks a script without running its effects: syntax, the hatsu table, and its numbers.</summary>
@@ -910,6 +912,9 @@ namespace HunterAwakening
                 c.Attach(followAnchor, AimFrom(OptValue(opts, "follow").String), transform,
                     Opt(opts, "grip", shape == HatsuConstruct.Shape.Blade ? dims.z * 0.5f : 0f),
                     new Vector3(Opt(opts, "pitch", 0f), Opt(opts, "yaw", 0f), Opt(opts, "roll", 0f)));
+                // A held weapon strikes when you swing it, not by standing next to someone (idle_touch = true: always).
+                if (!OptValue(opts, "idle_touch").CastToBool())
+                    c.TouchGate = () => player != null && player.Combat != null && player.Combat.IsAttacking;
             }
             else if (orbit > 0f)
                 c.Orbit(followAnchor != null ? followAnchor : transform, orbit, Opt(opts, "orbit_speed", 180f), Opt(opts, "angle", 0f));
@@ -1037,6 +1042,7 @@ namespace HunterAwakening
                 t["ten"] = player.Aura.TenActive;
                 t["in_fight"] = player.Combat.Tracker != null;
                 t["shield"] = Shield;
+                t["imbued"] = ImbuedHits;
                 t["level"] = P.HunterLevel;
                 t["type"] = P.Hunter.nenType.ToString();
                 t["name"] = P.Hunter.name;
@@ -1453,6 +1459,7 @@ namespace HunterAwakening
             });
             AddExpressionApi(s, nen);
             AddFlowApi(s, nen);
+            AddBodyApi(s, nen);
             GuardUnknownNames(s, nen);
             return nen;
         }

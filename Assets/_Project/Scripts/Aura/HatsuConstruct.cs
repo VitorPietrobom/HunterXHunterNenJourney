@@ -50,6 +50,8 @@ namespace HunterAwakening
 
         /// <summary>Called with each opponent that comes within reach (at most twice a second per opponent).</summary>
         public Action<EnemyController> Touched;
+        /// <summary>When set, touching only counts while this says so (a held weapon touches only during a swing).</summary>
+        public Func<bool> TouchGate;
         /// <summary>Called every <see cref="TickInterval"/> seconds with the opponents within reach.</summary>
         public Action<List<EnemyController>> Ticked;
         public float TickInterval { get; set; }
@@ -437,7 +439,8 @@ namespace HunterAwakening
             dir.Normalize();
             Vector3 up = Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.95f && attachRoot != null ? attachRoot.forward : Vector3.up;
             var rot = Quaternion.LookRotation(dir, up) * attachTurn * Quaternion.Euler(0f, 0f, attachSpin);
-            transform.SetPositionAndRotation(attachBone.position + rot * Vector3.forward * attachGrip, rot);
+            // The grip grows with the thing (nen.morph), so a sword made bigger still starts at the hand.
+            transform.SetPositionAndRotation(attachBone.position + rot * Vector3.forward * (attachGrip * sizeFactor), rot);
         }
 
         /// <summary>Seconds it has left before it fades.</summary>
@@ -545,7 +548,7 @@ namespace HunterAwakening
             if (spin != 0f && attachBone == null) transform.Rotate(0f, spin * dt, 0f, Space.World);
             if (pulse > 0f) transform.localScale = baseScale * (1f + pulse * Mathf.Sin(age * pulseRate * Mathf.PI * 2f));
 
-            if (Touched != null)
+            if (Touched != null && (TouchGate == null || TouchGate()))
                 foreach (var e in EnemiesWithin())
                 {
                     if (lastTouch.TryGetValue(e, out float t) && Time.time - t < 0.5f) continue;

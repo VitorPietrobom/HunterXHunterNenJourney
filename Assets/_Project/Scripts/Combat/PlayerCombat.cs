@@ -483,7 +483,9 @@ namespace HunterAwakening
                 hit.renStagger = Mathf.Max(hit.renStagger, 0.8f);
                 hit.knockback = Mathf.Max(hit.knockback, 4f);
             }
+            bool imbued = hatsu != null && hatsu.BoostPunch(ref hit); // a Hatsu may have empowered this fist (nen.imbue)
             var result = target.ReceiveHit(hit, out float dealt);
+            if (imbued) hatsu.PunchLanded(target, result, dealt, hit.heavy);
             if (result == HitResult.Guarded) quality *= 0.3f;
             lastConnected = result != HitResult.Guarded;
             if (comboStep > 0 && lastConnected)

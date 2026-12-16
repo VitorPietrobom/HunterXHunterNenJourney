@@ -230,6 +230,8 @@ namespace HunterAwakening
             "heal", "buff", "shield", "dash", "blink", "face", "spend", "cancel",
             // time and memory
             "after", "every", "wait", "store", "recall",
+            // your fists and your screen
+            "imbue", "hud",
             // show, sound, move, effects
             "say", "callout", "flash", "shake", "slowmo", "sound", "melody", "sounds", "animate", "pose", "effect", "title",
             "tint", "zoom", "freeze", "aura",

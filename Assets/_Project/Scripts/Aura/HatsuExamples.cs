@@ -26,6 +26,75 @@ namespace HunterAwakening
             new Example("Tidebell (Emitter)", "Its own look and sound: a bell-shaped construct, synthesized tolls, a melody, a keyframed strike, shockwaves and a title card.",
                 HatsuLibrary.ExpressiveExample),
 
+            new Example("Ember Knuckles (Enhancer)", "Fists set alight for six punches, heat banked on a HUD gauge, a vow the code enforces, and a blast that spends it all.",
+@"-- Ember Knuckles (Enhancer): fists that bank heat with every blow.
+hatsu = {
+  name = 'Ember Knuckles', type = 'Enhancer',
+  vow = 'The fists only ignite once you have taken a hit in this fight.',
+  description = 'Sets your fists alight for six punches; each one that lands banks heat, and Flashover spends it in one blast.',
+  cost = 35, cooldown = 6,
+}
+
+local MAX_HEAT = 6
+local heat, kindled = 0, false
+
+local function show_heat()
+  nen.hud('heat', heat, MAX_HEAT, { label = 'Heat', color = '#ff7a2f' })
+end
+
+-- The vow: the embers need a spark, and the spark is getting hurt.
+function hatsu.on_hurt(amount, foe)
+  if not kindled then
+    kindled = true
+    nen.callout('Kindled!')
+    nen.hud('spark', 'ready', { label = 'Ember Knuckles', color = '#ffd26a' })
+  end
+end
+
+-- Out of the fight, the embers cool.
+function hatsu.on_tick(dt)
+  if (kindled or heat > 0) and not nen.me().in_fight then
+    kindled, heat = false, 0
+    nen.hud('heat', nil)
+    nen.hud('spark', nil)
+  end
+end
+
+-- V: ignite both fists for six punches.
+function hatsu.activate(power)
+  if not kindled then nen.say('The embers need a spark: take a hit first.'); nen.cancel(); return end
+  nen.pose('focus')
+  nen.sound({ wave = 'noise', pitch = 300, to = 1400, length = 0.5, attack = 0.2, volume = 0.6 })
+  nen.aura({ color = '#ff7a2f', size = 1.3, seconds = 2, flare = true })
+  nen.wait(0.25)
+  local punches = nen.imbue({ damage = 1.5, stagger = 0.3, hits = 6, seconds = 10, color = '#ff7a2f',
+    on_land = function(foe, info)
+      if info.guarded then return end
+      heat = math.min(MAX_HEAT, heat + 1)
+      show_heat()
+      nen.effect('smoke', { at = foe, size = 0.6, color = '#5a3a2a' })
+    end })
+  nen.callout('Ember Knuckles x' .. punches)
+  nen.hud('spark', nil)
+  show_heat()
+end
+
+hatsu.techniques = {
+  -- 1: Flashover spends all the heat in one blast around you.
+  { name = 'Flashover', cost = 15, cooldown = 4, activate = function(power)
+      if heat == 0 then nen.cancel(); return end
+      local me = nen.me()
+      nen.pose('slam')
+      nen.wait(0.2)
+      nen.effect('ring', { at = 'me', size = 1 + heat * 0.25, color = '#ff7a2f', color2 = '#ffd26a' })
+      nen.burst(me.x, me.z, 2 + heat * 0.3, 0.25 * heat * power, { stagger = 0.5, knockback = 5 })
+      nen.shake(0.2 + heat * 0.05)
+      heat = 0
+      show_heat()
+    end },
+}
+"),
+
             new Example("Thunder Step (Transmuter)", "Charged lightning that chains between foes, a blink behind your target, and static that builds with every hit.",
 @"-- Thunder Step (Transmuter): aura turned to lightning.
 hatsu = {

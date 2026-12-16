@@ -371,6 +371,45 @@ namespace HunterAwakening
                     $"<size=11><color=#9aa4b2>Practice · {HatsuPractice.Current.Remaining:0}s left</color></size>", HudGui.Center);
             if (hatsu.Shield > 0f)
                 HudGui.ShadowLabel(new Rect((Screen.width - 200f) / 2f, y - 24f, 200f, 20f), $"<size=12><color=#{hex}>Shield {hatsu.Shield:0}</color></size>", HudGui.Center);
+            DrawGauges(y - (hatsu.Shield > 0f ? 48f : 28f));
+        }
+
+        static GUIStyle gaugeLabel;
+        static GUIStyle GaugeLabel => gaugeLabel ??= new GUIStyle(HudGui.Label) { alignment = TextAnchor.MiddleLeft, richText = true };
+
+        /// <summary>The Hatsu's own gauges (nen.hud), stacked upward from <paramref name="bottom"/>, centred.</summary>
+        void DrawGauges(float bottom)
+        {
+            var list = hatsu.Gauges;
+            const float w = 240f, h = 18f, gap = 4f;
+            float x = (Screen.width - w) / 2f, y = bottom - h;
+            for (int i = list.Count - 1; i >= 0; i--, y -= h + gap)
+            {
+                var g = list[i];
+                var r = new Rect(x, y, w, h);
+                string hex = ColorUtility.ToHtmlStringRGB(g.color);
+                if (g.style == "bar" && g.max > 0f)
+                {
+                    HudGui.Bar(r, Mathf.Clamp01(g.value / g.max), g.color, $"{g.label}  {g.value:0.#} / {g.max:0.#}");
+                    continue;
+                }
+                if (g.style == "pips" && g.max > 0f)
+                {
+                    int pips = Mathf.Clamp(Mathf.RoundToInt(g.max), 1, 10);
+                    HudGui.Panel(r);
+                    GUI.Label(new Rect(r.x + 6f, r.y, 110f, h), $"<size=11><color=#{hex}>{g.label}</color></size>", GaugeLabel);
+                    float pw = Mathf.Min(14f, (w - 124f - (pips - 1) * 3f) / pips);
+                    for (int k = 0; k < pips; k++)
+                    {
+                        var pip = new Rect(r.x + 118f + k * (pw + 3f), r.y + 4f, pw, h - 8f);
+                        HudGui.Fill(pip, k < Mathf.RoundToInt(g.value) ? g.color : new Color(1f, 1f, 1f, 0.12f));
+                    }
+                    continue;
+                }
+                HudGui.Panel(r);
+                string shown = g.text ?? $"{g.value:0.#}";
+                GUI.Label(r, $"<size=11><color=#{hex}>{g.label}</color>  <b>{shown}</b></size>", HudGui.Center);
+            }
         }
 
         static string Short(string name) => name.Length > 14 ? name.Substring(0, 13) + "…" : name;

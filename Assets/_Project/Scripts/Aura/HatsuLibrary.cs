@@ -574,6 +574,8 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
+- Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
+- If the Hatsu tracks anything (charges, stacks, heat, a vow's condition), show it with nen.hud so the player can see it.
 - The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
 - Keep every loop bounded: a script that runs too long is stopped.
 
@@ -683,7 +685,8 @@ SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.targ
         nen.enemies(radius) / nen.ahead(range, half_angle) / nen.enemies_near(foe|object|x, z, radius) -> list, nearest first
         foe = { id, name, x, z, distance, hp, max_hp, open, attacking, time_to_impact, guarding, staggered,
                 slowed, rooted, exposed, weakened, boss }        nen.refresh(foe) -> fresh foe or nil (it fell)
-        nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, level, type, name }
+        nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, imbued,
+                      level, type, name }
         nen.stat('strength' | 'max_output' | 'control_precision' | ...) -> value
         nen.power_left()   nen.time() -> seconds (game time)   nen.distance(a, b) ('me', foe or object)
         nen.angle_to(foe | object | {x, z}) -> degrees from where you face (+ = right): feed it to any `angle`
@@ -705,7 +708,8 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                       on_end = function(obj) }) -> obj { object, x, y, z, kind, seconds_left, size, held }
           HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a conjured sword, a
                 lantern, a crown on the 'head'. grip = metres to slide it out along the limb; pitch / yaw / roll turn it.
-                Give it touch = function(foe, obj) and it's a real weapon: it strikes whatever your swings reach.
+                Give it touch = function(foe, obj) and it's a real weapon: touch runs for each foe it reaches while you
+                punch (at most twice a second per foe); idle_touch = true makes it touch whenever it's near, swinging or not.
           shapes: sphere, cube, ring, pillar, blade, disc, spear (points along its travel), spikes (erupt from the ground),
                   dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
           YOUR OWN SHAPES (instead of shape):
@@ -719,6 +723,12 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
         nen.where(obj) -> obj or nil   nen.remove(obj)   nen.objects() -> your live objects, oldest first
         nen.morph(obj, { color, parts_color, size (x as conjured, 0.1-6), over (seconds to grow into it), glow, spin,
                          pulse, pulse_rate, seconds (left to live) })   reshape it as the fight goes: grow it, recolour it
+FISTS   nen.imbue({ damage (x1-2), stagger (+0-1.5), knockback (+0-8), hits (1-20), seconds (<=20), color, show,
+                    on_land = function(foe, info) }) -> punches granted
+          Your next punches hit harder: paid now, (damage - 1) power a punch plus a little for stagger and knockback;
+          what the use can't afford it doesn't get. The fists glow and streak (show = false hides it). A new imbue
+          replaces the last. info = { damage, heavy, guarded, guard_broken, hits_left }. Call it in hatsu.on_attack
+          with hits = 1 to empower just that punch (paid from the passive reserve).
 SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per power)  nen.buff({ damage, speed, defense, seconds })
         nen.dash(metres)  nen.blink(foe | object [, behind] | x, z | metres) (<=10 m, 0.5 power)  nen.face(foe | object)
         nen.spend(aura) -> true/false (pay more aura for more power this use)
@@ -729,6 +739,8 @@ MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, defa
 SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
         nen.title(text, { sub, color, seconds })  a big ability-name card across the screen, anime style
         nen.tint(color, seconds, strength 0.05-0.7)  wash the screen in a colour   nen.zoom(-1..1, seconds)  push the camera in (+) / out (-)
+        nen.hud(name, value [, max] [, { label, color, style = 'bar' | 'pips' | 'count', seconds }])  your own gauge on the
+          HUD (up to 4): charges, stacks, a countdown, a condition met. value can be text; nen.hud(name, nil) removes it
         nen.freeze(seconds <= 0.3)  hit-stop on impact   nen.aura({ color, size 0.3-3, seconds <= 30, flare = true })  reshape your aura
 EFFECT  nen.effect(kind, { at = foe | object | 'me' | x, z, to = foe | object | {x, z}, follow, color, color2, size, count,
                            seconds, speed, gravity, spread, glow, lift, particle = 'dot' | 'spark' | 'streak' })
