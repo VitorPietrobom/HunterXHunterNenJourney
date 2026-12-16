@@ -647,6 +647,24 @@ end
             }
         }
 
+        /// <summary>
+        /// A prompt for the player's own AI to redesign the weapon in their Hatsu from a description or a photo of a drawing.
+        /// </summary>
+        public static string WeaponPrompt(string source) =>
+$@"I'm playing ""Hunter: Awakening"", and my Hatsu (a Nen ability written in Lua) conjures a weapon. I want that weapon to look like this:
+
+[DESCRIBE IT HERE — or attach a photo of your drawing and say ""like my drawing""]
+
+Please redesign ONLY the weapon's look, with an own design: weapon = {{ handle = ..., outline = {{ {{along, across}}, ... }}, thickness = ..., parts = {{ ... }} }} (see OWN DESIGN below). If I sent a drawing, trace its silhouette faithfully point by point (along = metres out from the guard toward the tip, across + = the cutting edge), keep its proportions at a real weapon's size (a sword's blade is about 0.9 m long and 0.1 m wide), pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Keep everything else in the script working the same. Then tell me in a line what you couldn't reproduce and how you approximated it, and send the WHOLE script back in one ```lua block.
+
+MY SCRIPT
+```lua
+{source}
+```
+
+THE NEN API
+{Reference}";
+
         public static string AiPrompt(HunterProfile hunter)
         {
             string name = string.IsNullOrWhiteSpace(hunter.name) ? "the player" : hunter.name;
@@ -665,7 +683,9 @@ THE INTERVIEW
 - Decide the type from their personality alone, weighing ALL their answers (not just the last ones), with the Hunter x Hunter personality chart: Enhancers are simple, determined and honest; Transmuters whimsical, unpredictable, a bit deceptive; Emitters quick-tempered and impulsive but quick to forgive; Conjurers high-strung, serious and observant; Manipulators logical, argumentative and go at their own pace; Specialists individualistic and charismatic (rare).
 
 THE RESULT
-When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
+When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part.
+If the Hatsu conjures a weapon (or another object they'll see all the time: a chain, a shield, a creature), it's theirs, so let them shape it before you write the code: describe the look you have in mind in a sentence, then ask them to describe how they picture it — or to draw it on paper and send you a photo of the drawing. This is the one place they choose anything, and it is only the look, never the ability. Build what they describe or draw with weapon = {{ handle = ..., outline = ..., parts = ... }} (OWN DESIGN in the API): trace a drawing's silhouette faithfully point by point (along = out from the guard toward the tip, across + = the cutting edge), match its proportions, pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Then say in a line what you couldn't reproduce (holes, curls, fine texture) and how you approximated it. If they'd rather not, design it yourself. Tell them they can also redraw the blade in the game (Tab → Hatsu → Draw its weapon).
+Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
 THE SCRIPT FORMAT (Lua 5.2, run in a sandbox)
 The script must define a global table `hatsu`. Give it any mix of: a main ability `hatsu.activate(power)` (key V), up to three more `hatsu.techniques` (keys 1, 2, 3), and passive reactions (`hatsu.on_hit`, `on_hurt`, `on_kill`, `on_parry`, `on_dodge`, `on_tick`). A real Hatsu can be a whole fighting style: a main move, a couple of follow-ups, and something that reacts on its own.

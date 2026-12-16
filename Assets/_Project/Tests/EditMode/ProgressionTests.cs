@@ -265,6 +265,57 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void WeaponSketch_DrawsIntoTheScript()
+        {
+            // A drawn edge, mirrored into a whole symmetric blade that the mesh builder can cut.
+            var stroke = new List<Vector2>();
+            for (int i = 0; i <= 40; i++)
+            {
+                float t = i / 40f;
+                stroke.Add(new Vector2(0.02f + t * 0.88f, 0.05f + Mathf.Sin(t * Mathf.PI) * 0.06f - t * 0.05f));
+            }
+            var outline = WeaponSketch.ToOutline(stroke, true, out var problem);
+            Assert.IsNotNull(outline, problem);
+            Assert.LessOrEqual(outline.Count, 64);
+            Assert.AreEqual(0f, outline[0].x, 1e-4f, "the blade starts at the guard");
+            // A stroke that loops over itself is refused, with a reason.
+            var loop = new List<Vector2> { new Vector2(0f, 0f), new Vector2(0.5f, 0.2f), new Vector2(0.5f, -0.2f), new Vector2(0f, 0.2f), new Vector2(0.3f, 0.3f) };
+            Assert.IsNull(WeaponSketch.ToOutline(loop, false, out problem));
+            Assert.IsNotEmpty(problem);
+
+            // A kind's name becomes an own design on that handle.
+            string simple = "hatsu = { name = 'Edge', cost = 10 }\nfunction hatsu.activate(power)\n  nen.conjure({ weapon = 'katana', follow = 'right_hand' })\n" +
+                            "  if info and info.weapon == 'katana' then end\nend\n";
+            var weapons = WeaponSketch.FindWeapons(simple);
+            Assert.AreEqual(1, weapons.Count, "info.weapon == ... isn't a weapon");
+            Assert.AreEqual("katana", WeaponSketch.ReadHandle(simple, weapons[0]));
+            string drawn = WeaponSketch.Apply(simple, weapons[0], "katana", outline);
+            Assert.IsTrue(HatsuRuntime.Validate(drawn, out _, out var error), error + "\n" + drawn);
+            var again = WeaponSketch.FindWeapons(drawn);
+            Assert.AreEqual("katana", WeaponSketch.ReadHandle(drawn, again[0]));
+            Assert.AreEqual(outline.Count, WeaponSketch.ReadOutline(drawn, again[0]).Count, "the drawing reads back");
+
+            // An own design held in a variable keeps its parts and thickness; only the outline and handle change.
+            string designed = "local blade = { {0.9, 0}, {0.1, 0.05}, {0.1, -0.05} }\nlocal look = { kind = 'sword', outline = blade, thickness = 0.03,\n" +
+                              "  parts = { { shape = 'cone', along = 0.2, across = -0.05, size = 0.04 } } }\n" +
+                              "hatsu = { name = 'Fang', cost = 10 }\nfunction hatsu.activate(power)\n  nen.conjure({ weapon = look, follow = 'right_hand' })\nend\n";
+            weapons = WeaponSketch.FindWeapons(designed);
+            Assert.AreEqual(1, weapons.Count);
+            Assert.AreEqual(3, WeaponSketch.ReadOutline(designed, weapons[0]).Count, "it reads the outline through the variable");
+            drawn = WeaponSketch.Apply(designed, weapons[0], "dagger", outline);
+            Assert.IsTrue(HatsuRuntime.Validate(drawn, out _, out error), error + "\n" + drawn);
+            StringAssert.Contains("thickness = 0.03", drawn);
+            StringAssert.Contains("shape = 'cone'", drawn);
+            StringAssert.DoesNotContain("kind = 'sword'", drawn);
+            Assert.AreEqual("dagger", WeaponSketch.ReadHandle(drawn, WeaponSketch.FindWeapons(drawn)[0]));
+
+            // The prompt for your own AI carries the script and asks for a description or a drawing.
+            string prompt = HatsuLibrary.WeaponPrompt(designed);
+            StringAssert.Contains("drawing", prompt);
+            StringAssert.Contains("weapon = look", prompt);
+        }
+
+        [Test]
         public void AiReply_ImportsTheLuaBlock()
         {
             string reply = "You're an Emitter.\n\n```lua\nhatsu = { name = \"Spark\", type = \"emitter\", description = \"A shot.\", cost = 30 }\n" +

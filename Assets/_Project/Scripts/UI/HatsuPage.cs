@@ -82,6 +82,20 @@ namespace HunterAwakening
 
         string draft;
         string status;
+        readonly WeaponSketchPad sketchPad = new WeaponSketchPad();
+        string weaponsFor;
+        bool hasWeapon;
+
+        /// <summary>Whether the draft conjures a weapon (worked out once per change).</summary>
+        bool DraftHasWeapon()
+        {
+            if (!ReferenceEquals(weaponsFor, draft))
+            {
+                weaponsFor = draft;
+                hasWeapon = WeaponSketch.FindWeapons(draft).Count > 0;
+            }
+            return hasWeapon;
+        }
         Vector2 codeScroll, refScroll;
 
         public void Draw(Rect area, GameSession session)
@@ -90,6 +104,11 @@ namespace HunterAwakening
             var hunter = p.Hunter;
             var runtime = session.Player != null ? session.Player.GetComponent<HatsuRuntime>() : null;
             draft ??= hunter.hatsuSource;
+            if (sketchPad.Open)
+            {
+                sketchPad.Draw(area);
+                return;
+            }
 
             GUILayout.BeginArea(area);
             GUILayout.BeginHorizontal();
@@ -174,6 +193,16 @@ namespace HunterAwakening
                     status = $"<color=#66dd77>Saved.</color> {meta.name} is ready.";
                 }
                 else status = $"<color=#ff7766>Not saved — fix this first:</color> {WithLine(error, draft)}";
+            }
+            if (DraftHasWeapon() && GUILayout.Button("Draw its weapon", GUILayout.Width(140), GUILayout.Height(30)))
+            {
+                GUIUtility.keyboardControl = 0;
+                sketchPad.Begin(draft, (script, line) =>
+                {
+                    if (script == null) return;
+                    draft = script;
+                    status = line;
+                });
             }
             if (GUILayout.Button("Discard changes", GUILayout.Width(140), GUILayout.Height(30)))
             {

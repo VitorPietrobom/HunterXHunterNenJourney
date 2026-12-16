@@ -408,7 +408,7 @@ namespace HunterAwakening
                 if (design.outline.Count < 3) { error = "a weapon's outline needs at least 3 points { along, across }"; return null; }
                 for (int i = 0; i < design.outline.Count; i++)
                     design.outline[i] = new Vector2(Mathf.Clamp(design.outline[i].x, -0.5f, 3f), Mathf.Clamp(design.outline[i].y, -1f, 1f));
-                if (HatsuConstruct.Extrude(design.outline, 0.02f) == null)
+                if (WeaponSketch.CrossesItself(design.outline) || HatsuConstruct.Extrude(design.outline, 0.02f) == null)
                 {
                     error = "the weapon's outline mustn't cross itself (go round the shape once, in order)";
                     return null;
