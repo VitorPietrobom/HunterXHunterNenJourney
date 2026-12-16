@@ -66,9 +66,24 @@ namespace HunterAwakening
 
         class AuraSilhouettePass : ScriptableRenderPass
         {
-            Material composite;
-            readonly List<(Renderer renderer, Material material, int submesh)> draws = new List<(Renderer, Material, int)>();
-            Vector2 radiusUV;
+            /// <summary>
+            /// One aura on screen: its body's draws and how far its glow reaches. Each is masked, blurred and composited
+            /// on its own, so one fighter's aura size never leaks into another's (a single shared blur used the largest).
+            /// </summary>
+            class Group
+            {
+                public readonly List<(Renderer renderer, Material material, int submesh)> draws = new List<(Renderer, Material, int)>();
+                public Vector2 radiusUV;
+                public float radiusPx;
+            }
+
+            /// <summary>More auras than this on screen share the last group's pass (at the largest of their reaches).</summary>
+            const int MaxGroups = 6;
+
+            Shader shader;
+            readonly List<Material> composites = new List<Material>();
+            readonly List<Group> groups = new List<Group>();
+            int used;
 
             public static AuraSilhouettePass Create()
             {
@@ -76,17 +91,22 @@ namespace HunterAwakening
                 if (shader == null) return null;
                 return new AuraSilhouettePass
                 {
-                    composite = CoreUtils.CreateEngineMaterial(shader),
+                    shader = shader,
                     renderPassEvent = RenderPassEvent.AfterRenderingTransparents,
                     requiresIntermediateTexture = true,
                 };
             }
 
-            /// <summary>Gathers this frame's bodies and works out how far the aura reaches on screen.</summary>
+            Material Composite(int index)
+            {
+                while (composites.Count <= index) composites.Add(CoreUtils.CreateEngineMaterial(shader));
+                return composites[index];
+            }
+
+            /// <summary>Gathers this frame's bodies and works out how far each aura reaches on screen.</summary>
             public void Prepare(Camera camera, List<IAuraSilhouetteSource> list)
             {
-                draws.Clear();
-                float radiusPx = 0f;
+                used = 0;
                 float pixelsHigh = camera.pixelHeight;
                 float tanHalf = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
                 foreach (var s in list)
@@ -95,8 +115,17 @@ namespace HunterAwakening
                     float distance = Vector3.Dot(s.SilhouetteCenter - camera.transform.position, camera.transform.forward);
                     if (distance < 0.3f) continue;
                     float pixelsPerMetre = pixelsHigh / (2f * distance * tanHalf);
+                    Group g;
+                    if (used < MaxGroups)
+                    {
+                        if (groups.Count <= used) groups.Add(new Group());
+                        g = groups[used++];
+                        g.draws.Clear();
+                        g.radiusPx = 0f;
+                    }
+                    else g = groups[used - 1];
                     // The blur's reach: the visible band comes out at roughly half of it.
-                    radiusPx = Mathf.Max(radiusPx, s.SilhouetteReach * 2.2f * pixelsPerMetre);
+                    g.radiusPx = Mathf.Max(g.radiusPx, s.SilhouetteReach * 2.2f * pixelsPerMetre);
                     float a = Mathf.Clamp01(s.SilhouetteStrength);
                     Color c = s.SilhouetteColor;
                     s.SilhouetteMaterial.SetColor("_Color", new Color(c.r * a, c.g * a, c.b * a, a));
@@ -105,11 +134,14 @@ namespace HunterAwakening
                         if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                         int count = r is SkinnedMeshRenderer smr && smr.sharedMesh != null ? smr.sharedMesh.subMeshCount
                                   : r.GetComponent<MeshFilter>() is MeshFilter mf && mf.sharedMesh != null ? mf.sharedMesh.subMeshCount : 1;
-                        for (int i = 0; i < count; i++) draws.Add((r, s.SilhouetteMaterial, i));
+                        for (int i = 0; i < count; i++) g.draws.Add((r, s.SilhouetteMaterial, i));
                     }
                 }
-                radiusPx = Mathf.Min(radiusPx, pixelsHigh * 0.3f);
-                radiusUV = new Vector2(radiusPx / Mathf.Max(1f, camera.pixelWidth), radiusPx / Mathf.Max(1f, pixelsHigh));
+                for (int i = 0; i < used; i++)
+                {
+                    float px = Mathf.Min(groups[i].radiusPx, pixelsHigh * 0.3f);
+                    groups[i].radiusUV = new Vector2(px / Mathf.Max(1f, camera.pixelWidth), px / Mathf.Max(1f, pixelsHigh));
+                }
             }
 
             class MaskData { public List<(Renderer renderer, Material material, int submesh)> draws; }
@@ -117,7 +149,7 @@ namespace HunterAwakening
 
             public override void RecordRenderGraph(RenderGraph graph, ContextContainer frameData)
             {
-                if (draws.Count == 0 || composite == null) return;
+                if (used == 0 || shader == null) return;
                 var resources = frameData.Get<UniversalResourceData>();
                 var cameraData = frameData.Get<UniversalCameraData>();
                 if (resources.isActiveTargetBackBuffer) return;
@@ -127,34 +159,41 @@ namespace HunterAwakening
                 desc.depthBufferBits = 0;
                 desc.msaaSamples = 1;
                 desc.graphicsFormat = GraphicsFormat.R8G8B8A8_UNorm;
-                TextureHandle mask = UniversalRenderer.CreateRenderGraphTexture(graph, desc, "_AuraMask", true, FilterMode.Bilinear);
                 var half = desc;
                 half.width = Mathf.Max(1, desc.width / 2);
                 half.height = Mathf.Max(1, desc.height / 2);
-                TextureHandle blurX = UniversalRenderer.CreateRenderGraphTexture(graph, half, "_AuraBlurX", false, FilterMode.Bilinear);
-                TextureHandle blurY = UniversalRenderer.CreateRenderGraphTexture(graph, half, "_AuraBlurY", false, FilterMode.Bilinear);
 
-                composite.SetVector("_AuraRadius", radiusUV);
-                composite.SetFloat("_AuraTime", Time.time);
-                composite.SetFloat("_AuraOpacity", 0.85f);
-
-                using (var builder = graph.AddRasterRenderPass<MaskData>("Aura silhouette mask", out var data))
+                for (int gi = 0; gi < used; gi++)
                 {
-                    data.draws = draws;
-                    builder.SetRenderAttachment(mask, 0, AccessFlags.Write);
-                    builder.AllowPassCulling(false);
-                    builder.SetRenderFunc((MaskData d, RasterGraphContext ctx) =>
+                    var group = groups[gi];
+                    if (group.draws.Count == 0) continue;
+                    var composite = Composite(gi);
+                    composite.SetVector("_AuraRadius", group.radiusUV);
+                    composite.SetFloat("_AuraTime", Time.time);
+                    composite.SetFloat("_AuraOpacity", 0.85f);
+
+                    TextureHandle mask = UniversalRenderer.CreateRenderGraphTexture(graph, desc, "_AuraMask", true, FilterMode.Bilinear);
+                    TextureHandle blurX = UniversalRenderer.CreateRenderGraphTexture(graph, half, "_AuraBlurX", false, FilterMode.Bilinear);
+                    TextureHandle blurY = UniversalRenderer.CreateRenderGraphTexture(graph, half, "_AuraBlurY", false, FilterMode.Bilinear);
+
+                    using (var builder = graph.AddRasterRenderPass<MaskData>("Aura silhouette mask", out var data))
                     {
-                        foreach (var (renderer, material, submesh) in d.draws)
-                            if (renderer != null) ctx.cmd.DrawRenderer(renderer, material, submesh, 0);
-                    });
+                        data.draws = group.draws;
+                        builder.SetRenderAttachment(mask, 0, AccessFlags.Write);
+                        builder.AllowPassCulling(false);
+                        builder.SetRenderFunc((MaskData d, RasterGraphContext ctx) =>
+                        {
+                            foreach (var (renderer, material, submesh) in d.draws)
+                                if (renderer != null) ctx.cmd.DrawRenderer(renderer, material, submesh, 0);
+                        });
+                    }
+                    Blit(graph, "Aura blur across", mask, mask, blurX, 0, composite);
+                    Blit(graph, "Aura blur up", blurX, mask, blurY, 1, composite);
+                    Blit(graph, "Aura composite", blurY, mask, resources.activeColorTexture, 2, composite);
                 }
-                Blit(graph, "Aura blur across", mask, mask, blurX, 0);
-                Blit(graph, "Aura blur up", blurX, mask, blurY, 1);
-                Blit(graph, "Aura composite", blurY, mask, resources.activeColorTexture, 2);
             }
 
-            void Blit(RenderGraph graph, string name, TextureHandle source, TextureHandle mask, TextureHandle target, int shaderPass)
+            void Blit(RenderGraph graph, string name, TextureHandle source, TextureHandle mask, TextureHandle target, int shaderPass, Material composite)
             {
                 using var builder = graph.AddRasterRenderPass<BlitData>(name, out var data);
                 data.source = source;
