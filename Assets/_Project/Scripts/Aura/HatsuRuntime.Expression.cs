@@ -186,15 +186,18 @@ namespace HunterAwakening
                 };
                 bool raised = kind == HatsuFx.Kind.Burst || kind == HatsuFx.Kind.Sparkle || kind == HatsuFx.Kind.Light;
                 spec.at = Point(opts, 0f);
+                // A body part ('right_hand') is already at the right height: no lift unless asked.
+                var anchorAt = ResolveAnchor(OptValue(opts, "at"));
+                bool onBone = IsBone(anchorAt) || (anchorAt == null && IsBone(spec.follow));
+                float defaultLift = raised && !onBone ? 1f : 0f;
                 // Ground effects (rings, pillars, rain, vortices, waves, fountains) stand on the ground even when aimed at
                 // something floating; the rest start where their anchor is.
                 bool grounded = kind == HatsuFx.Kind.Ring || kind == HatsuFx.Kind.Pillar || kind == HatsuFx.Kind.Rain
                                 || kind == HatsuFx.Kind.Vortex || kind == HatsuFx.Kind.Wave || kind == HatsuFx.Kind.Fountain;
-                var anchorAt = ResolveAnchor(OptValue(opts, "at"));
                 float baseY = !grounded && anchorAt != null && anchorAt.GetComponent<HatsuConstruct>() != null ? anchorAt.position.y - (raised ? 1f : 0f)
                     : anchorAt != null && !grounded ? anchorAt.position.y : transform.position.y;
-                spec.at.y = baseY + Opt(opts, "lift", raised ? 1f : 0f);
-                if (spec.follow != null && OptValue(opts, "at").IsNil()) spec.at = spec.follow.position + Vector3.up * Opt(opts, "lift", raised ? 1f : 0f);
+                spec.at.y = baseY + Opt(opts, "lift", defaultLift);
+                if (spec.follow != null && OptValue(opts, "at").IsNil()) spec.at = spec.follow.position + Vector3.up * Opt(opts, "lift", defaultLift);
                 if (kind == HatsuFx.Kind.Trail && spec.follow == null) spec.follow = ResolveAnchor(OptValue(opts, "at")) ?? transform;
                 var to = PointOf(OptValue(opts, "to"));
                 if (to.HasValue)

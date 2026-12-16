@@ -573,13 +573,16 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow, and up to x1.5 more as the player masters it), where 1 power = one heavy punch.
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
+- Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
+- The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
 - Keep every loop bounded: a script that runs too long is stopped.
 
 THE NEN API
 {Reference}
 
 COMMON MISTAKES TO AVOID
-- A foe table is a snapshot from the moment you sensed it: inside nen.after / nen.every / touch callbacks, call nen.refresh(foe) to get its current position and hp (nil once it has fallen).
+- A foe table is a snapshot from the moment you sensed it: after a nen.wait and inside nen.after / nen.every / touch callbacks, call nen.refresh(foe) to get its current position and hp (nil once it has fallen).
+- Use only the nen functions listed: the game rejects a script that calls one that doesn't exist (it tells you the closest real one).
 - Every nen function may return nil (no foe in range, too many conjured things): check before using the result.
 - It is Lua 5.2: no `continue`, `!=` is `~=`, strings join with `..`, tables start at 1, `#list` is the length.
 - Only call nen.cancel() inside an ability's activate (it refunds the use); passives and timers can just return.
@@ -665,7 +668,16 @@ hatsu.techniques = {                  -- up to 3 more abilities, on keys 1 2 3 (
 PASSIVES (optional, paid from a small reserve: 3 power, refills 0.25/s)
   hatsu.on_hit(foe, info)   -- you hit someone: info = { damage, heavy, ren, guarded, guard_broken, ambush, technique }
   hatsu.on_hurt(amount, foe)  hatsu.on_kill(foe)  hatsu.on_parry()  hatsu.on_dodge()  hatsu.on_tick(dt) (every 0.5 s)
+  hatsu.on_attack(info)  -- you throw a punch: info = { heavy, name }
+  hatsu.on_charge(progress, name)  -- while you hold a charge (5 times a second): build it up with sound and light
 Lua globals keep their values between uses (within a session); nen.store / nen.recall survive saving.
+
+SEQUENCES  nen.wait(seconds) pauses the function it's in (an ability, a passive or any callback) and carries on later:
+           write a move top to bottom, wind-up, wait, strike, wait, finisher. <= 10 s a wait, 60 s a sequence, 16 waiting
+           at once. Foes may move or fall while you wait: nen.refresh(foe) after waiting. nen.cancel() only refunds
+           before the first wait.
+ANCHORS    anywhere a foe, an object or 'me' goes you can name a body part: 'right_hand' 'left_hand' 'right_elbow'
+           'left_elbow' 'head' 'chest' 'hips' 'right_knee' 'left_knee' 'right_foot' 'left_foot'.
 
 SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.target() -> lock-on target or nil
         nen.enemies(radius) / nen.ahead(range, half_angle) / nen.enemies_near(foe|object|x, z, radius) -> list, nearest first
@@ -674,11 +686,14 @@ SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.targ
         nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, level, type, name }
         nen.stat('strength' | 'max_output' | 'control_precision' | ...) -> value
         nen.power_left()   nen.time() -> seconds (game time)   nen.distance(a, b) ('me', foe or object)
+        nen.angle_to(foe | object | {x, z}) -> degrees from where you face (+ = right): feed it to any `angle`
+        nen.cooldown(slot) -> seconds left (0 = V, 1-3 = techniques)
         nen.mastery() -> 0-100, how well you've mastered your Hatsu (it grows with use; unlock tricks at milestones)
 HIT     nen.strike(foe, power, { stagger, knockback }) -> damage   (1 power = a heavy punch)
         nen.burst(x, z, radius, power, { stagger, knockback }) -> foes hit
         nen.beam({ range, width, power, angle | target, color, stagger, knockback }) -> foes hit (a line)
-        nen.projectile({ angle | target, power, speed, range, size, color, stagger, knockback, on_hit = function(foe, point) })
+        nen.projectile({ angle | target, from = 'right_hand' | object, power, speed, range, size, color, stagger, knockback,
+                         on_hit = function(foe, point) })      (beam takes `from` too)
         nen.dot(foe, power, seconds) -> power reserved (damage over time, +20%)
 BIND    nen.stagger(foe, s)  nen.root(foe, s)  nen.slow(foe, factor 0.2-1, s)  nen.expose(foe, 1-1.6, s) (takes more)
         nen.weaken(foe, 0.4-1, s) (deals less)  nen.push(foe, x, z, force) (negative pulls)  nen.pull(foe, force)
@@ -687,7 +702,10 @@ BIND    nen.stagger(foe, s)  nen.root(foe, s)  nen.slow(foe, factor 0.2-1, s)  n
 CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20), lift,
                       at = foe | object | 'me' | x, z | ahead, follow = 'me' | foe | object, side, orbit = radius, orbit_speed,
                       speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
-                      on_end = function(obj) }) -> obj { object, x, z, kind }
+                      on_end = function(obj) }) -> obj { object, x, y, z, kind, seconds_left, size, held }
+          HELD: follow = 'right_hand' (or any body part) holds it there, pointing along the limb: a conjured sword, a
+                lantern, a crown on the 'head'. grip = metres to slide it out along the limb; pitch / yaw / roll turn it.
+                Give it touch = function(foe, obj) and it's a real weapon: it strikes whatever your swings reach.
           shapes: sphere, cube, ring, pillar, blade, disc, spear (points along its travel), spikes (erupt from the ground),
                   dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
           YOUR OWN SHAPES (instead of shape):
@@ -697,13 +715,16 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                         x, y, z, size | width, height, length, pitch, yaw, roll, color }, ... }   up to 24 pieces
           pulse (0.05-0.6) + pulse_rate: breathes in and out   trail = true | { color, width, seconds }
         nen.zone({ radius, ... same options }) -> a ring on the ground (use every + on_tick for what's inside)
-        nen.tether(a, b, { color, width, seconds })   nen.move(obj, x, z | foe, seconds)   nen.launch(obj, foe | angle, speed)
-        nen.where(obj) -> obj or nil   nen.remove(obj)
+        nen.tether(a, b, { color, width, seconds })  (a chain from 'left_hand' to a foe)   nen.move(obj, x, z | foe, seconds)   nen.launch(obj, foe | angle, speed)
+        nen.where(obj) -> obj or nil   nen.remove(obj)   nen.objects() -> your live objects, oldest first
+        nen.morph(obj, { color, parts_color, size (x as conjured, 0.1-6), over (seconds to grow into it), glow, spin,
+                         pulse, pulse_rate, seconds (left to live) })   reshape it as the fight goes: grow it, recolour it
 SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per power)  nen.buff({ damage, speed, defense, seconds })
         nen.dash(metres)  nen.blink(foe | object [, behind] | x, z | metres) (<=10 m, 0.5 power)  nen.face(foe | object)
         nen.spend(aura) -> true/false (pay more aura for more power this use)
         nen.cancel() -> inside activate: the use fizzled, refund its aura and cooldown
-TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)   (timers and conjured things spend the power of the use that made them)
+TIME    nen.wait(seconds) (see SEQUENCES)   nen.after(seconds, fn)   nen.every(seconds, times, fn)
+          (timers, sequences and conjured things spend the power of the use that made them)
 MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, default])   (saved with the game)
 SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
         nen.title(text, { sub, color, seconds })  a big ability-name card across the screen, anime style
@@ -739,8 +760,8 @@ MOVE    nen.pose(name [, seconds])  one of hatsu.poses, or a built-in: 'thrust' 
             muscles = { ['Left Arm Down-Up'] = 0.5 }  (any Unity humanoid muscle by name)
           A crouch = both knees bent + both legs forward + lift = -0.4. A flinch, a dodge or a new pose cuts it short.
 LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow, up to x1.5 more as it's mastered);
-        24 conjured things at once; 64 timers;
-        a call that runs too long is stopped.";
+        24 conjured things at once; 64 timers; 16 waiting sequences;
+        a call that runs too long is stopped; a nen.name the API doesn't have is caught when you import the script.";
 
         /// <summary>A Hatsu that shows off its own look and sound: a custom shape, synthesized sounds, a melody, a keyframed pose, effects and a title card.</summary>
         public const string ExpressiveExample =
@@ -809,13 +830,15 @@ function hatsu.activate(power)
   nen.title('Tidebell', { sub = 'three tolls', color = '#9fd8ff' })
   nen.aura({ color = '#9fd8ff', size = 1.4, seconds = 4, flare = true })
   nen.sound('shimmer')
-  local rung, count = {}, 0
-  nen.after(0.5, function()
-    nen.every(1.1, 3, function()
-      count = count + 1
-      toll(bell, power, rung, count == 3)
-    end)
-  end)
+  local rung = {}
+  nen.wait(0.5)
+  for i = 1, 3 do
+    toll(bell, power, rung, i == 3)
+    if i < 3 then
+      nen.morph(bell, { size = 1 + i * 0.15, over = 0.3 }) -- it swells with each toll
+      nen.wait(1.1)
+    end
+  end
 end
 
 hatsu.techniques = {
@@ -829,6 +852,11 @@ hatsu.techniques = {
       for _, foe in ipairs(foes) do nen.pull(foe, 6) end
     end },
 }
+
+-- While you charge V, the bell's motif rises in your hand.
+function hatsu.on_charge(progress, name)
+  nen.effect('sparkle', { at = 'right_hand', size = 0.3 + progress * 0.5, color = '#9fd8ff', count = 6 })
+end
 
 -- A passive grace note: a little two-note chime now and then when you land a hit.
 function hatsu.on_hit(foe, info)

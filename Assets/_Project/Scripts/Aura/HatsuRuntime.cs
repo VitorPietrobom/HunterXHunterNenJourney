@@ -90,7 +90,7 @@ namespace HunterAwakening
             public int ticks;
         }
 
-        static readonly string[] HookNames = { "on_hit", "on_hurt", "on_kill", "on_parry", "on_dodge", "on_tick" };
+        static readonly string[] HookNames = { "on_hit", "on_hurt", "on_kill", "on_parry", "on_dodge", "on_tick", "on_attack", "on_charge" };
 
         PlayerContext player;
         Script script;
@@ -107,7 +107,7 @@ namespace HunterAwakening
         bool canRefund;
         Ability firing;
         /// <summary>Game time for nen.after / nen.every: it stops while the game is paused.</summary>
-        float clock, nextTick;
+        float clock, nextTick, nextChargeHook;
         Use current = new Use();
         readonly Use passive = new Use { power = PassiveCap };
         bool striking;
@@ -159,6 +159,7 @@ namespace HunterAwakening
                 player.Combat.Hurt += OnHurt;
                 player.Combat.Parried += OnParried;
                 player.Combat.PerfectDodged += OnDodged;
+                player.Combat.AttackStarted += OnAttack;
             }
         }
 
@@ -181,6 +182,7 @@ namespace HunterAwakening
                 player.Combat.Hurt -= OnHurt;
                 player.Combat.Parried -= OnParried;
                 player.Combat.PerfectDodged -= OnDodged;
+                player.Combat.AttackStarted -= OnAttack;
             }
             ClearWorld();
         }
@@ -193,6 +195,7 @@ namespace HunterAwakening
             hooks.Clear();
             timers.Clear();
             dots.Clear();
+            sequences.Clear();
             ClearWorld();
             chargingSlot = -1;
             LastError = null;
@@ -256,6 +259,8 @@ namespace HunterAwakening
                 error = e.DecoratedMessage ?? e.Message;
                 return false;
             }
+            error = CheckApiNames(source);
+            if (error != null) return false;
             var hatsu = script.Globals.Get("hatsu");
             if (hatsu.Type != DataType.Table)
             {
@@ -374,41 +379,25 @@ namespace HunterAwakening
         /// <summary>Runs a Lua function as a coroutine with a step budget: a runaway loop is stopped, not hung on.</summary>
         static bool RunGuarded(Script script, DynValue fn, out string error, params DynValue[] args)
         {
-            error = null;
-            try
+            var state = Resume(NewGuardedCoroutine(script, fn), args, out error);
+            if (state == RunState.Waiting)
             {
-                var co = script.CreateCoroutine(fn);
-                co.Coroutine.AutoYieldCounter = StepBudget;
-                co.Coroutine.Resume(args);
-                if (co.Coroutine.State != CoroutineState.Dead)
-                {
-                    error = "The Hatsu ran too long (an endless loop?) and was stopped.";
-                    return false;
-                }
-                return true;
-            }
-            catch (InterpreterException e)
-            {
-                error = e.DecoratedMessage ?? e.Message;
+                error = "The script paused (coroutine.yield) while it was loading: only abilities, passives and callbacks can wait.";
                 return false;
             }
+            return state == RunState.Done;
         }
 
-        /// <summary>Calls into the script with a given pool of power to spend.</summary>
+        /// <summary>
+        /// Calls into the script with a given pool of power to spend. The call runs as a sequence: if it waits
+        /// (nen.wait), it carries on later with the same power.
+        /// </summary>
         bool Call(Use use, DynValue fn, params DynValue[] args)
         {
             if (script == null || fn == null || fn.Type != DataType.Function) return false;
             // A callback from a script that has since been replaced (Save & use while a shot was in flight): drop it.
             if (fn.Function.OwnerScript != script) return false;
-            var saved = current;
-            current = use ?? new Use();
-            try
-            {
-                if (RunGuarded(script, fn, out var error, args)) return true;
-                Fail(error);
-                return false;
-            }
-            finally { current = saved; }
+            return Drive(new Sequence { co = NewGuardedCoroutine(script, fn), use = use ?? new Use(), started = clock }, args);
         }
 
         void Fail(string error)
@@ -426,6 +415,7 @@ namespace HunterAwakening
             if (GameSession.Instance == null) return;
             clock += Time.deltaTime;
             RunTimers();
+            RunSequences();
             RunDots();
             if (!Active) return;
 
@@ -444,6 +434,11 @@ namespace HunterAwakening
                 player.Motor.MoveMultiplier = 0.3f;
                 if (blocked) chargingSlot = -1;
                 else if (!Held(input, chargingSlot)) Release();
+                else if (hooks.ContainsKey("on_charge") && clock >= nextChargeHook)
+                {
+                    nextChargeHook = clock + 0.2f;
+                    Hook("on_charge", DynValue.NewNumber(Charge), DynValue.NewString(abilities[chargingSlot].name ?? ""));
+                }
                 return;
             }
             if (blocked || player.Combat.IsAttacking) return;
@@ -494,6 +489,7 @@ namespace HunterAwakening
             {
                 chargingSlot = slot;
                 chargeStart = Time.time;
+                nextChargeHook = clock;
                 ImpactEffects.ChantBeat(0);
                 return;
             }
@@ -600,6 +596,15 @@ namespace HunterAwakening
         {
             if (script == null || !hooks.ContainsKey("on_hurt")) return;
             Hook("on_hurt", DynValue.NewNumber(amount), attacker != null ? DynValue.NewTable(Handle(script, attacker)) : DynValue.Nil);
+        }
+
+        void OnAttack(PlayerCombat.AttackSpec spec)
+        {
+            if (script == null || !hooks.ContainsKey("on_attack") || spec == null) return;
+            var info = new Table(script);
+            info["heavy"] = spec.heavy;
+            info["name"] = spec.name ?? "";
+            Hook("on_attack", DynValue.NewTable(info));
         }
 
         void OnParried() => Hook("on_parry");
@@ -716,7 +721,11 @@ namespace HunterAwakening
         /// <summary>"me", an opponent or a conjured object, as a transform (for tethers and following).</summary>
         Transform ResolveAnchor(DynValue v)
         {
-            if (v.Type == DataType.String && v.String == "me") return transform;
+            if (v.Type == DataType.String)
+            {
+                string name = v.String.Trim().ToLowerInvariant();
+                return name == "me" ? transform : Bone(name);
+            }
             var e = Resolve(v);
             if (e != null) return e.transform;
             var c = ResolveObject(v);
@@ -729,7 +738,11 @@ namespace HunterAwakening
             t["object"] = c.Id;
             t["x"] = c.transform.position.x;
             t["z"] = c.transform.position.z;
+            t["y"] = c.transform.position.y - transform.position.y;
             t["kind"] = c.Kind.ToString().ToLowerInvariant();
+            t["seconds_left"] = c.LifeLeft;
+            t["size"] = c.Size;
+            t["held"] = c.Attached;
             return t;
         }
 
@@ -875,7 +888,8 @@ namespace HunterAwakening
                             || shape == HatsuConstruct.Shape.Spikes || shape == HatsuConstruct.Shape.Dome;
             float lift = Mathf.Clamp(Opt(opts, "lift", grounded ? 0f : 1.1f), -1f, 8f);
             Vector3 at = Point(opts, 1.5f);
-            at.y = transform.position.y + lift;
+            var atAnchor = ResolveAnchor(OptValue(opts, "at"));
+            at.y = IsBone(atAnchor) ? atAnchor.position.y + Opt(opts, "lift", 0f) : transform.position.y + lift;
             float seconds = Mathf.Clamp(Opt(opts, "seconds", 3f), 0.1f, 20f);
             var built = BuildConstruct(opts, shape, at, dims, seconds, out string shapeError);
             if (built == null)
@@ -889,7 +903,15 @@ namespace HunterAwakening
             // Motion: follow / orbit something, fly off, glide to a point, spin.
             var followAnchor = ResolveAnchor(OptValue(opts, "follow"));
             float orbit = Opt(opts, "orbit", 0f);
-            if (orbit > 0f)
+            if (IsBone(followAnchor)) c.transform.position = followAnchor.position; // orbit / hold at the bone's height
+            if (IsBone(followAnchor) && orbit <= 0f)
+            {
+                // Held: a conjured sword in the hand, a crown on the head. It points along the limb.
+                c.Attach(followAnchor, AimFrom(OptValue(opts, "follow").String), transform,
+                    Opt(opts, "grip", shape == HatsuConstruct.Shape.Blade ? dims.z * 0.5f : 0f),
+                    new Vector3(Opt(opts, "pitch", 0f), Opt(opts, "yaw", 0f), Opt(opts, "roll", 0f)));
+            }
+            else if (orbit > 0f)
                 c.Orbit(followAnchor != null ? followAnchor : transform, orbit, Opt(opts, "orbit_speed", 180f), Opt(opts, "angle", 0f));
             else if (followAnchor != null)
             {
@@ -1081,7 +1103,9 @@ namespace HunterAwakening
                     count++;
                 }
                 Vector3 up = Vector3.up * 1.1f;
-                Register(HatsuConstruct.CreateFlashLine(from + up + dir * 0.5f, from + up + dir * range, ParseColor(OptValue(opts, "color")), width * 0.6f));
+                var origin = ResolveAnchor(OptValue(opts, "from"));
+                Vector3 start = origin != null ? origin.position + (IsBone(origin) ? Vector3.zero : up) : from + up + dir * 0.5f;
+                Register(HatsuConstruct.CreateFlashLine(start, from + up + dir * range, ParseColor(OptValue(opts, "color")), width * 0.6f));
                 ImpactEffects.Swing(true);
                 return DynValue.NewNumber(count);
             });
@@ -1196,11 +1220,14 @@ namespace HunterAwakening
                 float angle = Opt(opts, "angle", 0f);
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * transform.forward;
                 var target = Resolve(opts.Table.Get("target"));
-                if (target != null) dir = target.transform.position - transform.position;
+                var fromAnchor = ResolveAnchor(opts.Table.Get("from"));
+                Vector3 origin = fromAnchor == null ? transform.position + transform.forward * 0.6f + Vector3.up * 1.1f
+                    : fromAnchor.position + (IsBone(fromAnchor) ? Vector3.zero : Vector3.up * 1.1f);
+                if (target != null) dir = target.transform.position + Vector3.up * 1.1f - origin;
                 float power = Opt(opts, "power", 1f), stagger = Opt(opts, "stagger", 0.3f), knock = Opt(opts, "knockback", 2f);
                 var onHit = opts.Table.Get("on_hit");
                 var use = current;
-                AuraShot.LaunchCustom(player.Combat, transform.position + transform.forward * 0.6f + Vector3.up * 1.1f, dir, ParseColor(opts.Table.Get("color")),
+                AuraShot.LaunchCustom(player.Combat, origin, dir, ParseColor(opts.Table.Get("color")),
                     Opt(opts, "size", 0.5f), Opt(opts, "speed", 20f), Mathf.Clamp(Opt(opts, "range", 20f), 2f, 40f),
                     (hit, point) =>
                     {
@@ -1229,7 +1256,7 @@ namespace HunterAwakening
                 if (from == null || to == null || LiveConstructs() >= MaxConstructs) return DynValue.Nil;
                 var opts = Arg(a, 2);
                 var c = Register(HatsuConstruct.CreateLine(from, to, ParseColor(OptValue(opts, "color")), Opt(opts, "width", 0.12f),
-                    Mathf.Clamp(Opt(opts, "seconds", 3f), 0.4f, 20f)));
+                    Mathf.Clamp(Opt(opts, "seconds", 3f), 0.4f, 20f), IsBone(from) ? 0f : 1.1f, IsBone(to) ? 0f : 1.1f));
                 return DynValue.NewTable(ObjectHandle(s, c));
             });
             Fn("move", a =>
@@ -1425,6 +1452,8 @@ namespace HunterAwakening
                 return DynValue.Nil;
             });
             AddExpressionApi(s, nen);
+            AddFlowApi(s, nen);
+            GuardUnknownNames(s, nen);
             return nen;
         }
 

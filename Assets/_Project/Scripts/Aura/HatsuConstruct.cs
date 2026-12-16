@@ -9,6 +9,7 @@ namespace HunterAwakening
     /// lives for a while, can follow, orbit, fly or glide to a point, and reports opponents it touches. It has no
     /// collider; the runtime decides what touching does (and pays for it from the use's power).
     /// </summary>
+    [DefaultExecutionOrder(300)] // after HatsuMotion (250), so a held thing sits on the final pose
     public class HatsuConstruct : MonoBehaviour
     {
         public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line, Spear, Spikes, Dome, Star, Fist, Custom }
@@ -36,7 +37,14 @@ namespace HunterAwakening
         Material material;
         Color color;
         Transform lineA, lineB;
+        float liftA = 1.1f, liftB = 1.1f;
         LineRenderer line;
+        // Held on a bone (nen.conjure with follow = 'right_hand'): pointing along the limb, turned by the script.
+        Transform attachBone, attachAim, attachRoot;
+        float attachGrip, attachSpin;
+        Quaternion attachTurn = Quaternion.identity;
+        // nen.morph: size as a multiple of how it was conjured, eased over a while.
+        float sizeFactor = 1f, sizeFrom = 1f, sizeTo = 1f, sizeTime, sizeDuration, baseReach = -1f;
         Light glow;
         readonly Dictionary<EnemyController, float> lastTouch = new Dictionary<EnemyController, float>();
 
@@ -66,7 +74,8 @@ namespace HunterAwakening
             return c;
         }
 
-        public static HatsuConstruct CreateLine(Transform a, Transform b, Color color, float width, float seconds)
+        public static HatsuConstruct CreateLine(Transform a, Transform b, Color color, float width, float seconds,
+            float liftA = 1.1f, float liftB = 1.1f)
         {
             var go = new GameObject("Hatsu tether");
             var c = go.AddComponent<HatsuConstruct>();
@@ -76,6 +85,8 @@ namespace HunterAwakening
             c.born = Time.time;
             c.lineA = a;
             c.lineB = b;
+            c.liftA = liftA;
+            c.liftB = liftB;
             c.line = go.AddComponent<LineRenderer>();
             c.line.positionCount = 2;
             c.line.widthMultiplier = Mathf.Clamp(width, 0.02f, 1.5f);
@@ -397,6 +408,81 @@ namespace HunterAwakening
             if (direction.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(direction);
         }
 
+        /// <summary>
+        /// Holds it on a bone (a hand, the head...): it sits at the bone, pointing from <paramref name="aimFrom"/> through
+        /// the bone (along the forearm for a hand) or the way the body faces, pushed out <paramref name="grip"/> metres
+        /// and turned by <paramref name="euler"/> (pitch, yaw, roll).
+        /// </summary>
+        public void Attach(Transform bone, Transform aimFrom, Transform root, float grip, Vector3 euler)
+        {
+            follow = null;
+            orbitRadius = 0f;
+            velocity = Vector3.zero;
+            glideDuration = 0f;
+            attachBone = bone;
+            attachAim = aimFrom;
+            attachRoot = root;
+            attachGrip = Mathf.Clamp(grip, -3f, 6f);
+            attachTurn = Quaternion.Euler(euler);
+            PlaceOnBone();
+        }
+
+        public bool Attached => attachBone != null;
+
+        void PlaceOnBone()
+        {
+            if (attachBone == null) return;
+            Vector3 dir = attachAim != null ? attachBone.position - attachAim.position : Vector3.zero;
+            if (dir.sqrMagnitude < 1e-6f) dir = attachRoot != null ? attachRoot.forward : attachBone.forward;
+            dir.Normalize();
+            Vector3 up = Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.95f && attachRoot != null ? attachRoot.forward : Vector3.up;
+            var rot = Quaternion.LookRotation(dir, up) * attachTurn * Quaternion.Euler(0f, 0f, attachSpin);
+            transform.SetPositionAndRotation(attachBone.position + rot * Vector3.forward * attachGrip, rot);
+        }
+
+        /// <summary>Seconds it has left before it fades.</summary>
+        public float LifeLeft => Mathf.Max(0f, lifetime - (Time.time - born));
+
+        /// <summary>Lives <paramref name="seconds"/> more from now (0.05-20).</summary>
+        public void SetLifeLeft(float seconds) => lifetime = Time.time - born + Mathf.Clamp(seconds, 0.05f, 20f);
+
+        /// <summary>Its size as a multiple of how it was conjured.</summary>
+        public float Size => sizeFactor;
+
+        /// <summary>Grows or shrinks to <paramref name="factor"/> x its conjured size (0.1-6) over <paramref name="seconds"/>.</summary>
+        public void Resize(float factor, float seconds)
+        {
+            if (Kind == Shape.Line) return;
+            if (baseReach < 0f) baseReach = Reach;
+            sizeFrom = sizeFactor;
+            sizeTo = Mathf.Clamp(factor, 0.1f, 6f);
+            sizeTime = 0f;
+            sizeDuration = Mathf.Max(0f, seconds);
+            if (sizeDuration <= 0f) ApplySize(sizeTo);
+        }
+
+        void ApplySize(float f)
+        {
+            sizeFactor = f;
+            baseScale = Vector3.one * f;
+            Reach = baseReach * f;
+            if (pulse <= 0f) transform.localScale = baseScale;
+            if (glow != null) glow.range = Mathf.Clamp(Reach * 3f, 2f, 10f);
+        }
+
+        /// <summary>A new colour for the body and its light, and/or for every part and trail.</summary>
+        public void SetColor(Color? body, Color? parts)
+        {
+            if (body.HasValue)
+            {
+                color = new Color(body.Value.r, body.Value.g, body.Value.b, 1f);
+                if (glow != null) glow.color = color;
+            }
+            if (!parts.HasValue) return;
+            for (int i = 0; i < partMaterials.Count; i++)
+                partMaterials[i] = (partMaterials[i].material, parts.Value);
+        }
+
         public void End()
         {
             if (ending) return;
@@ -428,7 +514,15 @@ namespace HunterAwakening
 
             if (Kind == Shape.Line) return;
             float dt = Time.deltaTime;
-            if (follow != null)
+            if (sizeDuration > 0f)
+            {
+                sizeTime += dt;
+                float k = Mathf.Clamp01(sizeTime / sizeDuration);
+                ApplySize(Mathf.Lerp(sizeFrom, sizeTo, k * k * (3f - 2f * k)));
+                if (k >= 1f) sizeDuration = 0f;
+            }
+            if (attachBone != null) attachSpin += spin * dt; // placed in LateUpdate, after the pose
+            else if (follow != null)
             {
                 if (orbitRadius > 0f)
                 {
@@ -448,7 +542,7 @@ namespace HunterAwakening
                 transform.position += velocity * dt;
                 Face(velocity);
             }
-            if (spin != 0f) transform.Rotate(0f, spin * dt, 0f, Space.World);
+            if (spin != 0f && attachBone == null) transform.Rotate(0f, spin * dt, 0f, Space.World);
             if (pulse > 0f) transform.localScale = baseScale * (1f + pulse * Mathf.Sin(age * pulseRate * Mathf.PI * 2f));
 
             if (Touched != null)
@@ -468,11 +562,13 @@ namespace HunterAwakening
 
         void LateUpdate()
         {
+            if (attachBone != null && !ending) PlaceOnBone();
+            else if (attachRoot != null && attachBone == null && !ending) End(); // the hand it was held in is gone
             if (line == null) return;
             if (lineA != null && lineB != null)
             {
-                line.SetPosition(0, lineA.position + Vector3.up * 1.1f);
-                line.SetPosition(1, lineB.position + Vector3.up * 1.1f);
+                line.SetPosition(0, lineA.position + Vector3.up * liftA);
+                line.SetPosition(1, lineB.position + Vector3.up * liftB);
             }
             else if (lifetime > 0.35f) End(); // a tether whose end is gone
         }

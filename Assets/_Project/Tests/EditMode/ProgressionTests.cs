@@ -296,6 +296,61 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Hatsu_RejectsUnknownNenNames_WithAHint()
+        {
+            const string typo = "hatsu = { name = 'T' }\nfunction hatsu.activate(p)\n  nen.strik(nen.nearest(5), 1)\nend";
+            Assert.IsFalse(HatsuRuntime.Validate(typo, out _, out var error));
+            StringAssert.Contains("line 3", error);
+            StringAssert.Contains("nen.strike", error, "suggests the closest real name");
+
+            Assert.IsFalse(HatsuRuntime.Validate("hatsu = {}\nfunction hatsu.activate(p) nen.teleport(5) end", out _, out var hinted));
+            StringAssert.Contains("nen.blink", hinted, "an invented name points at the function that does it");
+
+            // Comments, strings and names the script defines itself are fine.
+            const string fine = "-- nen.nothing here\n--[[ nen.nor_here ]]\nhatsu = { name = 'T', description = \"uses nen.magic\" }\n" +
+                                "nen.helper = function() end\nfunction hatsu.activate(p) nen.helper(); nen.wait(0.2); nen.say('nen.x') end";
+            Assert.IsTrue(HatsuRuntime.Validate(fine, out _, out var fineError), fineError);
+        }
+
+        [Test]
+        public void HatsuApi_DocumentedNamesMatchTheRealTable()
+        {
+            var known = new List<string>(HatsuRuntime.KnownApiNames);
+            known.Sort(System.StringComparer.Ordinal);
+            CollectionAssert.AreEqual(known, HatsuRuntime.RegisteredApiNames());
+            foreach (var name in known) StringAssert.Contains("nen." + name, HatsuLibrary.Reference, $"the reference documents nen.{name}");
+        }
+
+        [Test]
+        public void HatsuSequences_PauseAndResume()
+        {
+            var script = new MoonSharp.Interpreter.Script(MoonSharp.Interpreter.CoreModules.Preset_SoftSandbox);
+            script.Globals["wait"] = MoonSharp.Interpreter.DynValue.NewCallback((c, a) =>
+                MoonSharp.Interpreter.DynValue.NewYieldReq(new MoonSharp.Interpreter.DynValue[0]));
+            script.DoString("steps = 0\nfunction seq() steps = 1; wait(); steps = 2; wait(); steps = 3 end\n" +
+                            "function guarded() local ok = pcall(function() wait() end); steps = ok and 10 or -10 end\n" +
+                            "function forever() while true do end end");
+
+            var co = HatsuRuntime.GuardedCoroutine(script, script.Globals.Get("seq"));
+            Assert.AreEqual(HatsuRuntime.RunState.Waiting, HatsuRuntime.Resume(co, null, out _));
+            Assert.AreEqual(1, script.Globals.Get("steps").Number);
+            Assert.AreEqual(HatsuRuntime.RunState.Waiting, HatsuRuntime.Resume(co, null, out _));
+            Assert.AreEqual(HatsuRuntime.RunState.Done, HatsuRuntime.Resume(co, null, out var error), error);
+            Assert.AreEqual(3, script.Globals.Get("steps").Number);
+
+            Assert.AreEqual(HatsuRuntime.RunState.Failed,
+                HatsuRuntime.Resume(HatsuRuntime.GuardedCoroutine(script, script.Globals.Get("forever")), null, out var loopError));
+            StringAssert.Contains("too long", loopError);
+
+            // A wait inside pcall: whatever MoonSharp does with it, it must not hang or count as a pause that never ends.
+            var p = HatsuRuntime.GuardedCoroutine(script, script.Globals.Get("guarded"));
+            var state = HatsuRuntime.Resume(p, null, out var pcallError);
+            if (state == HatsuRuntime.RunState.Waiting) state = HatsuRuntime.Resume(p, null, out pcallError);
+            Debug.Log($"wait inside pcall: {state}, steps = {script.Globals.Get("steps").Number}, error = {pcallError}");
+            Assert.AreNotEqual(HatsuRuntime.RunState.Waiting, state);
+        }
+
+        [Test]
         public void Hatsu_GrowsWithMastery()
         {
             Assert.AreEqual(1f, HatsuRuntime.MasteryFactor(0f), 1e-4);
