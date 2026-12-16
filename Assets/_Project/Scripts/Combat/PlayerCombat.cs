@@ -392,7 +392,8 @@ namespace HunterAwakening
             CurrentWeapon = !ko && !rock && hatsu != null ? hatsu.HeldWeapon : null;
             weaponProfile = CurrentWeapon != null ? HatsuWeapons.ProfileFor(CurrentWeapon.WeaponKind) : null;
             if (weaponProfile == null) CurrentWeapon = null;
-            CurrentWeaponMove = HatsuWeapons.MoveFor(weaponProfile, spec.heavy, comboStep);
+            // Claws keep the punch; everything else swings as itself.
+            CurrentWeaponMove = weaponProfile != null && weaponProfile.fist ? null : HatsuWeapons.MoveFor(weaponProfile, spec.heavy, comboStep);
             float performance = P.Fatigue.PerformanceMultiplier * aura.AttackSpeedMultiplier * (weaponProfile != null ? weaponProfile.speed : 1f);
             // Gathering everything into the fist takes Ko a moment; Rock gathered it during the chant.
             StartupDuration = spec.startup / performance * (ko ? 1.3f : 1f) * (chained ? 0.75f : 1f) // follow-ups come out faster
@@ -402,7 +403,8 @@ namespace HunterAwakening
             recoveryDuration = spec.recovery * masteryCut / performance;
             phaseTimer = StartupDuration;
             P.AddExertion(spec.heavy ? 0.6f : 0.25f);
-            ImpactEffects.Swing(spec.heavy);
+            if (CurrentWeaponMove != null) ImpactEffects.Swing(spec.heavy, weaponProfile.heft); // a lower, fuller whoosh for a heavier weapon
+            else ImpactEffects.Swing(spec.heavy);
             if (spec.heavy && UnityEngine.Random.value < 0.45f) ImpactEffects.PlayerEffort();
             AttackStarted?.Invoke(spec);
         }
@@ -438,11 +440,14 @@ namespace HunterAwakening
             bool scissors = currentIsRock && currentHand == Hand.Scissors;
             if (scissors) BladeSwept?.Invoke(rockCharge);
             var move = CurrentWeapon != null && CurrentWeapon.Alive ? CurrentWeaponMove : null;
+            // Claws on the fist: still a punch, a little longer and a lot sharper.
+            bool clawed = move == null && CurrentWeapon != null && CurrentWeapon.Alive && weaponProfile != null && weaponProfile.fist;
             // A weapon reaches past the fist by most of its length beyond the hand.
             float reach = move != null ? current.range + WeaponReachFactor * Mathf.Max(0f, CurrentWeapon.WeaponReach - weaponProfile.mainHold) * CurrentWeapon.WeaponUnit
+                : clawed ? current.range + WeaponReachFactor * CurrentWeapon.WeaponReach * CurrentWeapon.WeaponUnit
                 : current.range;
             float distance;
-            var target = move != null ? CollectWeaponCut(move, reach, out distance) : TargetInArc(current.range, scissors ? 80f : 60f, out distance);
+            var target = move != null ? CollectWeaponCut(move, reach, out distance) : TargetInArc(reach, scissors ? 80f : 60f, out distance);
             if (target == null)
             {
                 if (NearestEnemy(engageRadius) != null) Tracker?.RegisterWhiff();
@@ -472,7 +477,7 @@ namespace HunterAwakening
                            * StatEffects.HunterLevelDamageFactor(P.HunterLevel)
                            * (aura.RenActive || currentIsKo || currentIsRock ? EnhancerFactor : 1f)
                            * (hatsu != null ? hatsu.DamageMultiplier : 1f)
-                           * (move != null ? weaponProfile.damage : 1f);
+                           * (move != null || clawed ? weaponProfile.damage : 1f);
 
             var hit = new HitInfo { damage = damage, technique = current.technique, heavy = current.heavy, ren = aura.RenActive || currentIsKo || currentIsRock, ambush = ambush };
             if (ambush)
@@ -515,6 +520,7 @@ namespace HunterAwakening
             lastConnected = result != HitResult.Guarded;
             if (comboStep > 0 && lastConnected)
                 DamageNumbers.Callout(target.transform.position + Vector3.up * 2.2f, comboFinisher ? $"{comboStep + 1} HIT FINISHER" : $"{comboStep + 1} HIT");
+            if (clawed) hatsu.WeaponStruck(CurrentWeapon, target);
             if (move != null)
             {
                 // The blade cuts everyone in its path: the first takes the full blow, the rest most of it.
@@ -581,9 +587,15 @@ namespace HunterAwakening
                     ImpactEffects.Blocked(impactPoint);
                     break;
                 default:
-                    HitFeedback.Impact((current.heavy ? 0.08f : 0.04f) + (hit.ren ? 0.03f : 0f), (current.heavy ? 0.3f : 0.15f) + (hit.ren ? 0.15f : 0f));
+                {
+                    // A heavy weapon stops dead in what it hits and shakes the world; a dagger barely catches.
+                    float heft = CurrentWeaponMove != null ? weaponProfile.heft : 0.35f;
+                    float stop = (current.heavy ? 0.08f : 0.04f) * Mathf.Lerp(0.7f, 1.8f, heft) + (hit.ren ? 0.03f : 0f);
+                    float shake = (current.heavy ? 0.3f : 0.15f) * Mathf.Lerp(0.7f, 2f, heft) + (hit.ren ? 0.15f : 0f);
+                    HitFeedback.Impact(stop, shake);
                     ImpactEffects.Hit(impactPoint, current.heavy, hit.ren);
                     break;
+                }
             }
         }
 

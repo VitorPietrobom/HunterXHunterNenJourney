@@ -54,9 +54,10 @@ namespace HunterAwakening
         {
             var anim = player != null && player.Animation != null ? player.Animation.Animator : null;
             var profile = weapon != null ? HatsuWeapons.ProfileFor(weapon.WeaponKind) : null;
-            if (profile == null || anim == null || !anim.isHuman || !anim.enabled)
+            if (profile == null || anim == null || !anim.isHuman || !anim.enabled || profile.fist)
             {
-                weight = 0f;
+                weight = 0f; // claws ride the fist: the punches stay the body's own
+                if (weapon != null && weapon.Alive) weapon.SwingEdge = null;
                 return;
             }
             var combat = player.Combat;
@@ -84,8 +85,17 @@ namespace HunterAwakening
             float k = arm / 0.5f; // offsets were tuned on a 0.5 m arm
             Vector3 Mirror(Vector3 v) => new Vector3(v.x * side, v.y, v.z);
 
-            // Guard: blade up and forward in front of the body.
-            var guard = new Pose { fist = shoulder + Mirror(profile.guardHand) * k, dir = Mirror(profile.guardDir).normalized };
+            // Guard: in front of the chest the way the chest actually faces (fighting stances turn the body side-on), so the
+            // weapon never ends up across the body. Cuts and thrusts below still go where the player faces.
+            var otherUpper = anim.GetBoneTransform(right ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            var chest = Quaternion.identity;
+            if (otherUpper != null)
+            {
+                Vector3 across = root.InverseTransformDirection(upper.position - otherUpper.position) * side; // toward the weapon side
+                across.y = 0f;
+                if (across.sqrMagnitude > 1e-6f) chest = Quaternion.FromToRotation(Vector3.right, across.normalized);
+            }
+            var guard = new Pose { fist = shoulder + chest * Mirror(profile.guardHand) * k, dir = (chest * Mirror(profile.guardDir)).normalized };
             guard.edge = Edge(guard.dir, Vector3.down);
 
             Pose pose = guard;
@@ -98,12 +108,19 @@ namespace HunterAwakening
                 float half = Mathf.Max(0.05f, Mathf.Min(s * 0.45f, 0.09f));
                 float windEnd = s - half;
                 float sweepEnd = s + half;
-                float holdEnd = sweepEnd + combat.RecoveryDuration * 0.35f;
+                // Heavy weapons hang in the follow-through before they're hauled back up.
+                float holdEnd = sweepEnd + combat.RecoveryDuration * (0.25f + 0.4f * profile.heft);
                 float end = s + combat.ActiveDuration + combat.RecoveryDuration;
                 Vector3 pivot = profile.twoHanded ? new Vector3(0f, shoulder.y - 0.05f * k, shoulder.z + 0.05f * k) : shoulder;
                 float reachOut = arm * (profile.twoHanded ? 0.62f : 0.8f);
                 Pose At(float t) => MovePose(move, Mirror, pivot, reachOut, arm, t, profile.edgeSign);
-                if (e < windEnd) pose = Pose.Blend(guard, At(0f), Smooth(e / Mathf.Max(0.01f, windEnd)));
+                // The wind-up draws back past the start of the cut, further the heavier it is, and settles into it.
+                float draw = -0.18f * profile.heft;
+                if (e < windEnd)
+                {
+                    float w = e / Mathf.Max(0.01f, windEnd);
+                    pose = w < 0.75f ? Pose.Blend(guard, At(draw), Smooth(w / 0.75f)) : Pose.Blend(At(draw), At(0f), Smooth((w - 0.75f) / 0.25f));
+                }
                 else if (e < sweepEnd)
                 {
                     float u = (e - windEnd) / Mathf.Max(0.01f, sweepEnd - windEnd);
@@ -156,10 +173,12 @@ namespace HunterAwakening
             if (move.kind == HatsuWeapons.MoveKind.Thrust)
             {
                 Vector3 d = Vector3.Slerp(from, to, t).normalized;
-                return new Pose { fist = pivot + Vector3.forward * Mathf.Lerp(0.15f, 0.85f, t) * arm + Vector3.down * 0.08f * arm, dir = d, edge = Edge(d, Vector3.up) };
+                // (t below 0 is a deeper draw-back before the thrust.)
+                return new Pose { fist = pivot + Vector3.forward * Mathf.Max(0.02f, Mathf.LerpUnclamped(0.15f, 0.85f, t)) * arm + Vector3.down * 0.08f * arm, dir = d, edge = Edge(d, Vector3.up) };
             }
-            Vector3 now = Vector3.Slerp(from, to, t).normalized;
-            Vector3 ahead = Vector3.Slerp(from, to, Mathf.Min(1f, t + 0.03f)) - Vector3.Slerp(from, to, Mathf.Max(0f, t - 0.03f));
+            // t can run a little past 0 (a deeper wind-up) along the same arc.
+            Vector3 now = Vector3.SlerpUnclamped(from, to, t).normalized;
+            Vector3 ahead = Vector3.SlerpUnclamped(from, to, Mathf.Min(1f, t + 0.03f)) - Vector3.SlerpUnclamped(from, to, Mathf.Min(1f, t) - 0.03f);
             return new Pose { fist = pivot + now * reachOut, dir = now, edge = Edge(now, ahead * edgeSign) };
         }
 

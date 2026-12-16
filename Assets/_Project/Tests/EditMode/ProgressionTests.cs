@@ -317,6 +317,26 @@ namespace HunterAwakening.Tests
                 }
                 finally { Object.DestroyImmediate(c.gameObject); }
             }
+            // Any head on any hilt (claws aside) builds, reaches, and is held and swung somehow.
+            foreach (var head in HatsuWeapons.Kinds.Keys)
+                foreach (var hilt in HatsuWeapons.Kinds.Keys)
+                {
+                    string mix = head + "+" + hilt;
+                    bool claws = head != hilt && (head == "claws" || hilt == "claws");
+                    Assert.AreEqual(!claws, HatsuWeapons.IsKind(mix), mix);
+                    if (claws) continue;
+                    var c = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
+                    try
+                    {
+                        Assert.Greater(HatsuWeapons.Build(c, mix, 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white), 0.15f, mix);
+                        var profile = HatsuWeapons.ProfileFor(mix);
+                        Assert.IsNotNull(profile, mix);
+                        Assert.IsNotNull(HatsuWeapons.MoveFor(profile, true, 0), mix);
+                    }
+                    finally { Object.DestroyImmediate(c.gameObject); }
+                }
+            Assert.IsTrue(HatsuWeapons.ProfileFor("claws").fist, "claws ride the fist");
+
             // Every finish builds; a bladed weapon gets glowing edges unless they're turned off.
             foreach (HatsuWeapons.Finish finish in System.Enum.GetValues(typeof(HatsuWeapons.Finish)))
                 foreach (var kind in new[] { "sword", "axe", "scythe", "hammer" })

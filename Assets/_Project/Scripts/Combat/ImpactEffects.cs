@@ -219,6 +219,10 @@ namespace HunterAwakening
         }
 
         public static void Swing(bool heavy) => Play(i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
+
+        /// <summary>A weapon's swing: heft 0 (a dagger's quick hiss) .. 1 (a hammer's deep rush of air).</summary>
+        public static void Swing(bool heavy, float heft) =>
+            Play(i => i.whoosh, (heavy ? 0.35f : 0.2f) * Mathf.Lerp(0.85f, 1.5f, heft), (heavy ? 0.8f : 1.2f) * Mathf.Lerp(1.3f, 0.65f, heft));
         public static void Dodge() => Play(i => i.whoosh, 0.45f, 1f);
 
         // ------------------------------------------------------------------ Voices

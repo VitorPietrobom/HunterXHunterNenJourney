@@ -574,7 +574,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
-- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
+- For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff, twinblade, trident, mace, claws; or mix one weapon's head onto another's handle with weapon = {{ blade = 'katana', handle = 'spear' }}): it is built from proper parts and gripped in the fist. Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
 - Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
 - If the Hatsu tracks anything (charges, stacks, heat, a vow's condition), show it with nen.hud so the player can see it.
 - The body is part of the API: anchors like 'right_hand' and 'head' work wherever a foe or object goes. A conjured weapon held with follow = 'right_hand' and a touch callback strikes whatever the player's own punches reach.
@@ -708,8 +708,12 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                       speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
                       on_end = function(obj) }) -> obj { object, x, y, z, kind, seconds_left, size, held }
           WEAPONS: weapon = 'sword' | 'greatsword' | 'dagger' | 'katana' | 'rapier' | 'spear' | 'axe' | 'hammer' | 'scythe' | 'staff'
+                | 'twinblade' | 'trident' | 'mace' | 'claws'
                 (or { kind = 'sword', length = x0.4-2.5, width = x0.4-3, curve = -0.3-0.3 }) builds a real weapon from parts:
-                grip, pommel, guard and a tapering, ridged blade. blade_color / handle_color / guard_color colour its parts
+                grip, pommel, guard and a tapering, ridged blade. Mix and match: weapon = { blade = 'katana', handle = 'spear' }
+                puts one weapon's head on another's hilt (a naginata; 'axe' on 'spear' is a halberd): held like the handle,
+                swung like the blade. A twinblade's handle carries the head at both ends. Claws are worn on the fist: your
+                punches stay punches, longer and sharper (they don't mix). blade_color / handle_color / guard_color colour its parts
                 (they default to shades of color); size scales the whole thing.
                 finish = 'aura' (glowing Nen, the default) | 'steel' (forged metal) | 'crystal' (clear, sharply outlined) |
                 'dark' (black metal). Every cutting edge carries a thin line of hot aura (edge_color; edge = false for none).

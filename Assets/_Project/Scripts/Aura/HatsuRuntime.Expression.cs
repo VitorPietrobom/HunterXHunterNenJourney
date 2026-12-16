@@ -317,6 +317,13 @@ namespace HunterAwakening
         {
             var w = OptValue(opts, "weapon");
             string kind = w.Type == DataType.String ? w.String : w.Type == DataType.Table ? OptValue(w, "kind").CastToString() : null;
+            if (kind == null && w.Type == DataType.Table)
+            {
+                // Mix and match: { blade = 'katana', handle = 'spear' } puts one weapon's head on another's hilt.
+                string head = (OptValue(w, "blade").CastToString() ?? OptValue(w, "head").CastToString())?.Trim().ToLowerInvariant();
+                string hilt = OptValue(w, "handle").CastToString()?.Trim().ToLowerInvariant();
+                if (head != null || hilt != null) return head == null ? hilt : hilt == null || hilt == head ? head : head + "+" + hilt;
+            }
             if (kind == null)
             {
                 string shape = (OptValue(opts, "shape").CastToString() ?? "").Trim().ToLowerInvariant();
@@ -329,9 +336,13 @@ namespace HunterAwakening
         HatsuConstruct BuildWeapon(DynValue opts, string kind, Vector3 at, Color color, float seconds, out string error)
         {
             error = null;
-            if (!HatsuWeapons.Kinds.ContainsKey(kind))
+            if (!HatsuWeapons.IsKind(kind))
             {
-                error = $"no weapon called \"{kind}\" (try {string.Join(", ", HatsuWeapons.Kinds.Keys)})";
+                string shown = kind.Replace("+", "' on a '");
+                string kinds = string.Join(", ", HatsuWeapons.Kinds.Keys);
+                error = kind.Contains("+") && kind.Contains("claws")
+                    ? "claws only come whole: weapon = 'claws'"
+                    : $"no weapon called '{shown}' (try {kinds})";
                 return null;
             }
             var w = OptValue(opts, "weapon");
