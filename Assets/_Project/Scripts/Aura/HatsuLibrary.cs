@@ -19,71 +19,116 @@ namespace HunterAwakening
             public readonly NenType type;
             public readonly int weight;
             public readonly string trait;
+            /// <summary>What Kite notices about someone who answers this way ("you come alive in a crowd").</summary>
+            public readonly string read;
 
-            public Answer(string text, NenType type, int weight = 2, string trait = null)
+            public Answer(string text, NenType type, int weight = 2, string trait = null, string read = null)
             {
                 this.text = text;
                 this.type = type;
                 this.weight = weight;
                 this.trait = trait;
+                this.read = read;
             }
         }
 
         public readonly struct Question
         {
+            /// <summary>The part of their life it asks about (social life, likes, fears...).</summary>
+            public readonly string topic;
             public readonly string text;
             public readonly Answer[] answers;
 
-            public Question(string text, params Answer[] answers)
+            public Question(string topic, string text, params Answer[] answers)
             {
+                this.topic = topic;
                 this.text = text;
                 this.answers = answers;
             }
         }
 
+        /// <summary>
+        /// A personality interview, never about fighting or powers: social life, what they love and can't stand, friends,
+        /// temper, losing, values, fears and dreams. The Hatsu is read from the whole person — which kind of ability
+        /// (one strong blow, a storm, a binding, something strange), whether it reaches many foes or one, and its vow.
+        /// </summary>
         public static readonly Question[] Interview =
         {
-            new Question("Someone insults a friend of yours, right in front of you. What do you do?",
-                new Answer("Hit him. Right now.", NenType.Enhancer),
-                new Answer("Laugh it off — then make him regret it in a way he'll never see coming.", NenType.Manipulator),
-                new Answer("Out-talk him until he's the joke.", NenType.Transmuter),
-                new Answer("Lose my temper and say something I'll regret.", NenType.Emitter)),
-            new Question("A friend tells you a secret that could hurt someone else. What do you do?",
-                new Answer("Say so, straight out. I'm no good at hiding things.", NenType.Enhancer),
-                new Answer("Keep it, and quietly steer things so nobody gets hurt.", NenType.Manipulator),
-                new Answer("Depends on the secret. And on what's in it for me.", NenType.Transmuter),
-                new Answer("Think it over for days before I decide anything.", NenType.Conjurer)),
-            new Question("Choose something to carry with you forever.",
-                new Answer("Nothing. My hands are enough.", NenType.Enhancer),
-                new Answer("A notebook full of careful plans.", NenType.Conjurer),
-                new Answer("A pack of gum.", NenType.Transmuter),
-                new Answer("A chessboard.", NenType.Manipulator),
-                new Answer("Something nobody else in the world has.", NenType.Specialist, 2)),
-            new Question("Your plan just fell apart. Now what?",
-                new Answer("Push harder. It'll work if I want it enough.", NenType.Enhancer),
-                new Answer("Improvise — this is the fun part.", NenType.Transmuter),
-                new Answer("I already had a backup plan.", NenType.Manipulator),
-                new Answer("Fall back and rebuild it properly.", NenType.Conjurer)),
-            new Question("How would your friends describe you?",
-                new Answer("Honest and stubborn.", NenType.Enhancer),
-                new Answer("Unpredictable. A bit of a liar.", NenType.Transmuter),
-                new Answer("Quick to anger, quick to forgive.", NenType.Emitter),
-                new Answer("Not like anyone else they know.", NenType.Specialist, 3)),
-            new Question("You're at a crowded festival. Where are you?",
-                new Answer("In the middle of it, the loudest one there.", NenType.Emitter, 2, "group"),
-                new Answer("At the edge, watching. I notice everything.", NenType.Conjurer, 2, "single"),
-                new Answer("Working the room. In an hour I know who's who.", NenType.Manipulator, 2, "group"),
-                new Answer("Talking all night with the one strange person nobody else noticed.", NenType.Specialist, 1, "single")),
-            new Question("What would you give up for power?",
-                new Answer("Nothing. Power on my terms, or not at all.", NenType.Enhancer, 1, "vow_none"),
-                new Answer("My safety — I'd only use it when I'm already hurt.", NenType.Specialist, 1, "vow_wounded"),
-                new Answer("Time — I'd wait as long as it takes.", NenType.Conjurer, 1, "vow_time"),
-                new Answer("Freedom — I'd only ever use it one on one.", NenType.Manipulator, 1, "vow_duel")),
-            new Question("Last one. What do you want most?",
-                new Answer("To get stronger. That's all.", NenType.Enhancer, 2, "blow"),
-                new Answer("To be free. Nobody holding me back, ever.", NenType.Emitter, 2, "storm"),
-                new Answer("To protect what's mine, whatever it costs.", NenType.Conjurer, 2, "bind"),
-                new Answer("To never be bored.", NenType.Transmuter, 2, "strange")),
+            new Question("Social life", "It's Friday night and you're free. What sounds best?",
+                new Answer("A big crowd, loud music, everyone I know.", NenType.Emitter, 2, "group", "you come alive in a crowd"),
+                new Answer("One or two close friends and a long talk.", NenType.Conjurer, 2, "single", "you keep your circle small and close"),
+                new Answer("Wherever the fun is. I'll find it anywhere.", NenType.Transmuter, 2, "group", "you go wherever the fun is"),
+                new Answer("Getting everyone together at my place.", NenType.Manipulator, 2, "group", "you're the one who brings people together"),
+                new Answer("A quiet night on my own. I recharge alone.", NenType.Specialist, 2, "single", "you need time to yourself")),
+            new Question("What you love", "What could you happily spend a whole day doing?",
+                new Answer("Training, sport — anything that makes me sweat.", NenType.Enhancer, 2, "blow", "you love pushing your body"),
+                new Answer("Making something: drawing, building, fixing.", NenType.Conjurer, 2, "bind", "you love making things with your hands"),
+                new Answer("Games, puzzles, strategy — working things out.", NenType.Manipulator, 2, null, "you love working things out"),
+                new Answer("Something new. I get bored doing the same thing twice.", NenType.Transmuter, 2, "strange", "you can't stand repeating yourself"),
+                new Answer("Being outside and on the move, music on.", NenType.Emitter, 2, "storm", "you need room to move")),
+            new Question("What you can't stand", "What gets under your skin the most?",
+                new Answer("Liars. Just say what you mean.", NenType.Enhancer, 2, null, "you can't stand dishonesty"),
+                new Answer("Being told what to do.", NenType.Emitter, 2, "storm", "you can't stand being controlled"),
+                new Answer("Things done carelessly, half-right.", NenType.Conjurer, 2, null, "you can't stand carelessness"),
+                new Answer("Boring people. Boring days.", NenType.Transmuter, 2, "strange", "boredom is your real enemy"),
+                new Answer("People who act before they think.", NenType.Manipulator, 2, null, "you think before you move")),
+            new Question("Friends", "A friend tells you a secret that could hurt someone else. What do you do?",
+                new Answer("Say so, straight out. I'm no good at hiding things.", NenType.Enhancer, 2, null, "you can't keep a straight face"),
+                new Answer("Keep it, and quietly steer things so nobody gets hurt.", NenType.Manipulator, 2, null, "you steer things from behind the scenes"),
+                new Answer("Depends on the secret. And on what's in it for me.", NenType.Transmuter, 2, null, "you always keep a card up your sleeve"),
+                new Answer("Think it over for days before I decide anything.", NenType.Conjurer, 2, null, "you weigh everything carefully"),
+                new Answer("Blurt it out the first time I'm upset. I can't hold things in.", NenType.Emitter, 2, null, "you can't hold anything in")),
+            new Question("Temper", "Someone insults a friend of yours, right in front of you. What do you do?",
+                new Answer("Step in. Right now.", NenType.Enhancer, 2, null, "you stand up for your people on the spot"),
+                new Answer("Smile — then make him regret it in a way he'll never see coming.", NenType.Manipulator, 2, null, "you get even, patiently"),
+                new Answer("Out-talk him until he's the joke.", NenType.Transmuter, 2, null, "your tongue is quicker than your fists"),
+                new Answer("Lose my temper and say something I'll regret.", NenType.Emitter, 2, null, "your temper flares fast")),
+            new Question("Losing", "You lose at something you really cared about. Afterwards?",
+                new Answer("I go again until I win. However long it takes.", NenType.Enhancer, 2, "blow", "you never let a loss stand"),
+                new Answer("I go over exactly what went wrong, step by step.", NenType.Conjurer, 2, null, "you learn from every mistake"),
+                new Answer("I'm furious for an hour, then it's gone.", NenType.Emitter, 2, null, "your anger burns hot and fast, then it's gone"),
+                new Answer("I laugh it off. On to the next thing.", NenType.Transmuter, 2, null, "nothing keeps you down for long"),
+                new Answer("Honestly? I'm at my best when I'm already losing.", NenType.Specialist, 1, null, "you're at your best with your back to the wall")),
+            new Question("Who you are", "How would your friends describe you?",
+                new Answer("Honest and stubborn.", NenType.Enhancer, 2, null, "you're honest and stubborn"),
+                new Answer("Unpredictable. A bit of a liar.", NenType.Transmuter, 2, null, "you're impossible to predict"),
+                new Answer("Quick to anger, quick to forgive.", NenType.Emitter, 2, null, "you forgive as fast as you flare up"),
+                new Answer("Serious. Always paying attention.", NenType.Conjurer, 2, null, "you notice everything"),
+                new Answer("Calm. Always a few steps ahead.", NenType.Manipulator, 2, null, "you're always a few steps ahead"),
+                new Answer("Not like anyone else they know.", NenType.Specialist, 3, null, "you're like nobody else")),
+            new Question("Plans", "Your plan just fell apart. Now what?",
+                new Answer("Push harder. It'll work if I want it enough.", NenType.Enhancer, 2, null, "you push through"),
+                new Answer("Improvise — this is the fun part.", NenType.Transmuter, 2, null, "you love improvising"),
+                new Answer("I already had a backup plan.", NenType.Manipulator, 2, null, "you always have a backup plan"),
+                new Answer("Fall back and rebuild it properly.", NenType.Conjurer, 2, null, "you'd rather rebuild it properly"),
+                new Answer("Forget the plan and charge in.", NenType.Emitter, 2, null, "you'd rather charge in than wait"),
+                new Answer("Plans never were my thing. I follow my gut.", NenType.Specialist, 1, null, "you trust your gut over any plan")),
+            new Question("What you'd never do", "Which of these would you never do?",
+                new Answer("Gang up on someone. If it comes to it, it's one on one.", NenType.Enhancer, 1, "vow_duel", "you believe in a fair fight"),
+                new Answer("Rush something that matters.", NenType.Conjurer, 1, "vow_time", "you'd rather wait than do it badly"),
+                new Answer("Give up on someone I love, however bad it gets.", NenType.Specialist, 1, "vow_wounded", "you hold on hardest when it hurts"),
+                new Answer("Follow a rule just because it's a rule.", NenType.Transmuter, 1, "vow_none", "you live by your own rules"),
+                new Answer("Break a promise.", NenType.Manipulator, 1, "vow_none", "your word is everything")),
+            new Question("Fears", "What scares you the most?",
+                new Answer("Being trapped. Tied down.", NenType.Emitter, 2, "storm", "being caged is your worst fear"),
+                new Answer("Losing the people I love.", NenType.Conjurer, 2, "bind", "you'd do anything to keep your people safe"),
+                new Answer("Being too weak when it matters.", NenType.Enhancer, 2, "blow", "you're afraid of being too weak"),
+                new Answer("A life where nothing ever changes.", NenType.Transmuter, 2, "strange", "a life without surprises scares you"),
+                new Answer("Not being in control.", NenType.Manipulator, 2, "bind", "you need to be in control")),
+            new Question("Keepsakes", "Choose something to carry with you forever.",
+                new Answer("Nothing. My hands are enough.", NenType.Enhancer, 2, null, "you travel light"),
+                new Answer("A notebook full of careful plans.", NenType.Conjurer, 2, null, "you plan everything"),
+                new Answer("A pack of gum.", NenType.Transmuter, 2, null, "you're a little odd, in a good way"),
+                new Answer("A chessboard.", NenType.Manipulator, 2, null, "you think in moves"),
+                new Answer("A ticket to anywhere.", NenType.Emitter, 2, "storm", "you're always ready to leave"),
+                new Answer("Something nobody else in the world has.", NenType.Specialist, 2, null, "you want what nobody else has")),
+            new Question("Dreams", "Years from now, what would make you proudest?",
+                new Answer("Being the strongest version of myself.", NenType.Enhancer, 2, "blow", "you want to be the strongest you can be"),
+                new Answer("Having seen the whole world.", NenType.Emitter, 2, "storm", "you want to see everything"),
+                new Answer("Keeping the people I love safe.", NenType.Conjurer, 2, "bind", "you live for your people"),
+                new Answer("A life full of stories nobody believes.", NenType.Transmuter, 2, "strange", "you want a life worth telling"),
+                new Answer("Building something that outlasts me.", NenType.Manipulator, 2, null, "you think long-term"),
+                new Answer("Being remembered as one of a kind.", NenType.Specialist, 2, null, "you want to be one of a kind")),
         };
 
         public static Color TypeColor(NenType type) => type switch
@@ -111,12 +156,34 @@ namespace HunterAwakening
         {
             var score = new Dictionary<NenType, int>();
             traits = new HashSet<string>();
+            // Traits are read from the whole person: the kind of ability is the leaning that comes up most (ties go to
+            // the later answer), it reaches many foes only if they're more crowd than close circle, and the vow is what
+            // they said they'd never do.
+            var leaning = new Dictionary<string, int>();
+            int crowd = 0;
+            string vow = null, kind = null;
             for (int q = 0; q < Interview.Length && q < picks.Count; q++)
             {
                 var a = Interview[q].answers[Mathf.Clamp(picks[q], 0, Interview[q].answers.Length - 1)];
                 score[a.type] = (score.TryGetValue(a.type, out int s) ? s : 0) + a.weight;
-                if (a.trait != null) traits.Add(a.trait);
+                switch (a.trait)
+                {
+                    case null: break;
+                    case "group": crowd++; break;
+                    case "single": crowd--; break;
+                    default:
+                        if (a.trait.StartsWith("vow_")) vow = a.trait;
+                        else
+                        {
+                            leaning[a.trait] = (leaning.TryGetValue(a.trait, out int n) ? n : 0) + 1;
+                            if (kind == null || leaning[a.trait] >= leaning[kind]) kind = a.trait;
+                        }
+                        break;
+                }
             }
+            if (crowd > 0) traits.Add("group");
+            if (vow != null) traits.Add(vow);
+            if (kind != null) traits.Add(kind);
             // Ties go to the type of the latest answer among them, not to whichever type was counted first.
             NenType best = NenType.Enhancer;
             int bestScore = -1;
@@ -131,6 +198,30 @@ namespace HunterAwakening
                 }
             }
             return best;
+        }
+
+        /// <summary>
+        /// What Kite saw in them, in a sentence or two: the answers that point to their type first, then the rest of the
+        /// picture (so the type reads as coming from who they are).
+        /// </summary>
+        public static string Reading(IList<int> picks, NenType type)
+        {
+            var toType = new List<string>();
+            var rest = new List<string>();
+            for (int q = 0; q < Interview.Length && q < picks.Count; q++)
+            {
+                var a = Interview[q].answers[Mathf.Clamp(picks[q], 0, Interview[q].answers.Length - 1)];
+                if (string.IsNullOrEmpty(a.read)) continue;
+                (a.type == type ? toType : rest).Add(a.read);
+            }
+            var shown = new List<string>();
+            for (int i = 0; i < toType.Count && shown.Count < 3; i++) shown.Add(toType[i]);
+            for (int i = 0; i < rest.Count && shown.Count < 4; i++) shown.Add(rest[i]);
+            if (shown.Count == 0) return "";
+            string list = shown.Count == 1 ? shown[0]
+                : string.Join(", ", shown.GetRange(0, shown.Count - 1)) + " and " + shown[shown.Count - 1];
+            string article = "AEIOU".IndexOf(type.ToString()[0]) >= 0 ? "an" : "a";
+            return char.ToUpperInvariant(list[0]) + list.Substring(1) + $". That's {article} {type} if I ever saw one.";
         }
 
         static readonly Dictionary<NenType, (string[] first, string[] second)> Names = new Dictionary<NenType, (string[], string[])>
@@ -545,24 +636,36 @@ end
         /// decides their Nen type and writes their Hatsu as a script for this game (imported back on the creator or the
         /// dashboard's Hatsu page). Self-contained: the rules, the API and a worked example.
         /// </summary>
+        /// <summary>An Enhancer's answers (the first answer to everything, but a quiet Friday night): the prompt's simple example.</summary>
+        static int[] ExamplePicks
+        {
+            get
+            {
+                var picks = new int[Interview.Length];
+                picks[0] = 1;
+                return picks;
+            }
+        }
+
         public static string AiPrompt(HunterProfile hunter)
         {
             string name = string.IsNullOrWhiteSpace(hunter.name) ? "the player" : hunter.name;
             var example = new HunterProfile { custom = true, name = "Example" };
-            Author(example, new[] { 0, 0, 0, 0, 0, 3, 0, 0 });
+            Author(example, ExamplePicks);
             return
 $@"You are Kite, the Hunter from Hunter x Hunter, and you are about to interview a new Hunter named {name} for the game ""Hunter: Awakening"". Your job: find out who they are, decide their Nen type, and design an original Hatsu (Nen ability) for them — then write it as a Lua script the game will run.
 
 THE INTERVIEW
 - Stay in character as Kite: calm, direct, a little dry, genuinely curious.
 - Ask open questions, ONE at a time, and wait for each answer. Ask between 6 and 10 in total.
-- Adapt: build each question on their previous answers. This is a PERSONALITY interview: explore how they think, what they care about, how they treat friends and strangers, how they handle losing, boredom and anger, what they would never do, and what they would sacrifice for something they want. Use everyday situations, not battles.
+- Adapt: build each question on their previous answers. This is a PERSONALITY interview about their whole life, not about fighting. Over the interview, touch most of these: their social life (a crowd or a few close friends, the role they play in a group, how they make friends), what they love doing and what they can't stand, their habits and little quirks, how they treat friends and strangers, what makes them angry, what scares them, how they handle losing and boredom, what they value and would never do, and what they dream about. One question can cover two of these. Use everyday situations, not battles, and follow up when an answer is interesting.
 - Do NOT ask how they fight, what weapon or style they prefer, or what ability, power or Nen type they want. Do not ask variations of those either. A person's Nen comes from who they are, not from what they wish for.
 - Do not show a menu of options and do not mention Nen types during the questions.
+- They never pick their ability, not even at the end: do not ask what power they'd like or offer abilities to choose from. You design it from who they are.
 - Decide the type from their personality alone, weighing ALL their answers (not just the last ones), with the Hunter x Hunter personality chart: Enhancers are simple, determined and honest; Transmuters whimsical, unpredictable, a bit deceptive; Emitters quick-tempered and impulsive but quick to forgive; Conjurers high-strung, serious and observant; Manipulators logical, argumentative and go at their own pace; Specialists individualistic and charismatic (rare).
 
 THE RESULT
-When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu around that type and their personality: its name, what it does, and a vow (a restriction that makes it stronger) that fits who they are — the vow must be enforced by the code. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
+When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part. Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
 THE SCRIPT FORMAT (Lua 5.2, run in a sandbox)
 The script must define a global table `hatsu`. Give it any mix of: a main ability `hatsu.activate(power)` (key V), up to three more `hatsu.techniques` (keys 1, 2, 3), and passive reactions (`hatsu.on_hit`, `on_hurt`, `on_kill`, `on_parry`, `on_dodge`, `on_tick`). A real Hatsu can be a whole fighting style: a main move, a couple of follow-ups, and something that reacts on its own.

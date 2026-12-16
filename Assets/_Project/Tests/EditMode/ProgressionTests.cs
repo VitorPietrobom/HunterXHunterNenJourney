@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -230,6 +231,37 @@ namespace HunterAwakening.Tests
                 Assert.AreEqual(hunter.hatsuName, meta.name);
             }
             Assert.GreaterOrEqual(types.Count, 5, "the interview reaches most of the six types");
+        }
+
+        [Test]
+        public void Interview_IsAboutThePersonNotTheirPowers()
+        {
+            var topics = new System.Collections.Generic.HashSet<string>();
+            foreach (var q in HatsuLibrary.Interview)
+            {
+                topics.Add(q.topic);
+                foreach (var text in new[] { q.text }.Concat(q.answers.Select(a => a.text)))
+                    foreach (var word in new[] { "power", "fight", "weapon", "abilit", "hatsu", "nen" })
+                        StringAssert.DoesNotContain(word, text.ToLowerInvariant(), $"'{text}' asks about powers, not the person");
+                foreach (var a in q.answers) Assert.IsFalse(string.IsNullOrEmpty(a.read), $"Kite reads something into '{a.text}'");
+            }
+            Assert.GreaterOrEqual(topics.Count, 10, "it covers many parts of their life");
+
+            // The kind of Hatsu comes from the whole person: a crowd-lover's reaches many; a quiet one's doesn't.
+            int Find(int q, string start) => System.Array.FindIndex(HatsuLibrary.Interview[q].answers, a => a.text.StartsWith(start));
+            var picks = new System.Collections.Generic.List<int>(new int[HatsuLibrary.Interview.Length]);
+            picks[0] = Find(0, "A big crowd");
+            HatsuLibrary.ScoreType(picks, out var traits);
+            Assert.IsTrue(traits.Contains("group"), "a crowd-lover's Hatsu reaches many");
+            picks[0] = Find(0, "One or two");
+            HatsuLibrary.ScoreType(picks, out traits);
+            Assert.IsFalse(traits.Contains("group"), "a small circle's Hatsu stays on one");
+            Assert.IsTrue(traits.Contains("vow_duel"), "the vow comes from what they'd never do");
+
+            var type = HatsuLibrary.ScoreType(picks, out _);
+            string reading = HatsuLibrary.Reading(picks, type);
+            StringAssert.Contains(type.ToString(), reading, "Kite names the type he read");
+            Assert.Greater(reading.Length, 40, "and says what he saw");
         }
 
         [Test]

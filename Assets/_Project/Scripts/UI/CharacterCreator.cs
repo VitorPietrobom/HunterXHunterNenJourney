@@ -276,7 +276,7 @@ namespace HunterAwakening
                 "<b>Kite:</b> \"The water shows what kind of Nen user you are — but your aura only answers truthfully if you know " +
                 "who you are. So first, a few questions. Answer honestly. What comes out of this is yours alone: your type, and " +
                 "the ability you'll build from it.\"", HudGui.Wrap);
-            if (GUI.Button(new Rect(x, r.yMax - 96f, w, 36), "Kite's interview (8 questions)", HudGui.PrimaryButton))
+            if (GUI.Button(new Rect(x, r.yMax - 96f, w, 36), $"Kite's interview ({HatsuLibrary.Interview.Length} questions about you)", HudGui.PrimaryButton))
             {
                 picks.Clear();
                 page = Page.Interview;
@@ -301,7 +301,8 @@ namespace HunterAwakening
             int q = picks.Count;
             var question = HatsuLibrary.Interview[q];
             var r = Card(700f, Mathf.Max(420f, 220f + question.answers.Length * 52f), 0.6f);
-            GUI.Label(new Rect(r.x, r.y + 14, r.width, 18), $"KITE'S INTERVIEW  ·  {q + 1} / {HatsuLibrary.Interview.Length}", HudGui.Eyebrow);
+            GUI.Label(new Rect(r.x, r.y + 14, r.width, 18),
+                $"KITE'S INTERVIEW  ·  {question.topic.ToUpperInvariant()}  ·  {q + 1} / {HatsuLibrary.Interview.Length}", HudGui.Eyebrow);
             var nameStyle = new GUIStyle(HudGui.Header);
             GUI.Label(new Rect(r.x + 28, r.y + 44, 200, 24), "Kite", nameStyle);
             var text = new GUIStyle(HudGui.Wrap) { fontSize = 17 };
@@ -455,7 +456,15 @@ namespace HunterAwakening
             Header(r, $"{profile.name.ToUpperInvariant()}'S NEN", $"{profile.nenType}");
             float x = r.x + 26f, y = r.y + 84f, half = (r.width - 70f) / 2f;
 
-            // Left: the reading and the Hatsu.
+            // Left: what Kite saw in them, the reading and the Hatsu.
+            string reading = picks.Count >= HatsuLibrary.Interview.Length ? HatsuLibrary.Reading(picks, profile.nenType) : "";
+            if (reading.Length > 0)
+            {
+                GUI.Label(new Rect(x, y, half, 20), "WHAT KITE SAW", HudGui.Section);
+                float readH = HudGui.Wrap.CalcHeight(new GUIContent($"<i>“{reading}”</i>"), half);
+                GUI.Label(new Rect(x, y + 20, half, readH), $"<i>“{reading}”</i>", HudGui.Wrap);
+                y += 30f + readH;
+            }
             GUI.Label(new Rect(x, y, half, 20), "WATER DIVINATION", HudGui.Section);
             GUI.Label(new Rect(x, y + 20, half, 40), $"<i>{HatsuLibrary.Divination(profile.nenType)}</i>  You are a{(profile.nenType == NenType.Enhancer ? "n" : "")} <b>{profile.nenType}</b>.", HudGui.Wrap);
             y += 74f;
