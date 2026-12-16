@@ -317,6 +317,26 @@ namespace HunterAwakening.Tests
                 }
                 finally { Object.DestroyImmediate(c.gameObject); }
             }
+            // Every finish builds; a bladed weapon gets glowing edges unless they're turned off.
+            foreach (HatsuWeapons.Finish finish in System.Enum.GetValues(typeof(HatsuWeapons.Finish)))
+                foreach (var kind in new[] { "sword", "axe", "scythe", "hammer" })
+                {
+                    int Parts(bool edge)
+                    {
+                        var c = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
+                        try
+                        {
+                            var look = new HatsuWeapons.Look { finish = finish, noEdge = !edge };
+                            Assert.Greater(HatsuWeapons.Build(c, kind, 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white, look), 0f);
+                            foreach (var r in c.GetComponentsInChildren<MeshRenderer>()) Assert.IsNotNull(r.sharedMaterial, $"{kind} {finish} is painted");
+                            return c.GetComponentsInChildren<MeshFilter>().Length;
+                        }
+                        finally { Object.DestroyImmediate(c.gameObject); }
+                    }
+                    if (kind == "hammer") Assert.AreEqual(Parts(false), Parts(true), "a hammer has no edge");
+                    else Assert.Greater(Parts(true), Parts(false), $"{kind} {finish} has a glowing edge");
+                }
+
             var none = HatsuConstruct.CreateCustom(null, Vector3.zero, Vector3.one, Color.cyan, 5f);
             Assert.Less(HatsuWeapons.Build(none, "banana", 1f, HatsuWeapons.Tuning.Default, Color.cyan, Color.gray, Color.white), 0f);
             Object.DestroyImmediate(none.gameObject);

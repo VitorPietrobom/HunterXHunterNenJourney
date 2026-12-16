@@ -141,7 +141,10 @@ namespace HunterAwakening
             {
                 Vector3 origin = placedFist + placedDir * weapon.GripOffset;
                 float reach = weapon.WeaponReach * unit;
-                streak.Add(new Sample { a = origin + placedDir * reach * 0.3f, b = origin + placedDir * reach, time = Time.time });
+                // A heavy blow leaves a wider, brighter streak.
+                bool heavy = move == profile.heavy;
+                streak.Add(new Sample { a = origin + placedDir * reach * (heavy ? 0.12f : 0.3f), b = origin + placedDir * reach * (heavy ? 1.08f : 1f),
+                    time = Time.time, heavy = heavy });
                 streakColor = weapon.Tint;
             }
         }
@@ -227,6 +230,7 @@ namespace HunterAwakening
         {
             public Vector3 a, b;
             public float time;
+            public bool heavy;
         }
 
         const float StreakLife = 0.16f;
@@ -242,7 +246,7 @@ namespace HunterAwakening
 
         void DrawStreak()
         {
-            streak.RemoveAll(s => Time.time - s.time > StreakLife);
+            streak.RemoveAll(s => Time.time - s.time > (s.heavy ? StreakLife * 1.6f : StreakLife));
             while (streak.Count > MaxSamples) streak.RemoveAt(0);
             if (streak.Count < 2)
             {
@@ -266,11 +270,15 @@ namespace HunterAwakening
             tris.Clear();
             for (int i = 0; i < streak.Count; i++)
             {
-                float fade = 1f - (Time.time - streak[i].time) / StreakLife;
-                verts.Add(streak[i].a);
-                verts.Add(streak[i].b);
-                colors.Add(new Color(streakColor.r, streakColor.g, streakColor.b, 0.1f * fade));
-                colors.Add(new Color(Mathf.Lerp(streakColor.r, 1f, 0.4f), Mathf.Lerp(streakColor.g, 1f, 0.4f), Mathf.Lerp(streakColor.b, 1f, 0.4f), 0.85f * fade * fade));
+                var sample = streak[i];
+                float life = sample.heavy ? StreakLife * 1.6f : StreakLife;
+                float fade = Mathf.Clamp01(1f - (Time.time - sample.time) / life);
+                float hot = sample.heavy ? 0.5f : 0.4f;
+                verts.Add(sample.a);
+                verts.Add(sample.b);
+                colors.Add(new Color(streakColor.r, streakColor.g, streakColor.b, (sample.heavy ? 0.25f : 0.1f) * fade));
+                colors.Add(new Color(Mathf.Lerp(streakColor.r, 1f, hot), Mathf.Lerp(streakColor.g, 1f, hot), Mathf.Lerp(streakColor.b, 1f, hot),
+                    (sample.heavy ? 1f : 0.85f) * fade * fade));
                 if (i == 0) continue;
                 int n = i * 2;
                 tris.AddRange(new[] { n - 2, n - 1, n, n - 1, n + 1, n });

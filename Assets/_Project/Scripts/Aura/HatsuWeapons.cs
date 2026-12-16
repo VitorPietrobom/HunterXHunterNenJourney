@@ -165,12 +165,35 @@ namespace HunterAwakening
         }
 
         /// <summary>
+        /// What it's made of: aura (glowing Nen, the default), steel (forged metal with a glowing edge), crystal (clear,
+        /// with a sharp bright outline) or dark (black metal with a burning edge).
+        /// </summary>
+        public enum Finish { Aura, Steel, Crystal, Dark }
+
+        public static readonly Dictionary<string, Finish> Finishes = new Dictionary<string, Finish>
+        {
+            ["aura"] = Finish.Aura, ["steel"] = Finish.Steel, ["metal"] = Finish.Steel, ["crystal"] = Finish.Crystal,
+            ["glass"] = Finish.Crystal, ["dark"] = Finish.Dark, ["shadow"] = Finish.Dark,
+        };
+
+        /// <summary>The finish, and the glowing line along the cutting edges (on unless turned off).</summary>
+        public struct Look
+        {
+            public Finish finish;
+            public bool noEdge;
+            public Color? edgeColor;
+        }
+
+        /// <summary>
         /// Builds <paramref name="kind"/> onto a construct (made with no body of its own) at <paramref name="scale"/>.
         /// Returns how far it reaches from the grip, in metres, or a negative number for an unknown kind.
         /// </summary>
-        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard)
+        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard) =>
+            Build(c, kind, scale, t, blade, handle, guard, default);
+
+        public static float Build(HatsuConstruct c, string kind, float scale, Tuning t, Color blade, Color handle, Color guard, Look look)
         {
-            var b = new Builder(c, scale, blade, handle, guard);
+            var b = new Builder(c, scale, blade, handle, guard, look);
             float L = t.length, W = t.width;
             switch (kind)
             {
@@ -229,6 +252,11 @@ namespace HunterAwakening
                         new Vector2(z - 0.17f, 0.19f * W),
                     }, 0.025f, b.blade);
                     b.Box(new Vector3(0f, -0.07f, z), new Vector3(0.04f, 0.07f, 0.07f), b.guard); // the back spike
+                    b.Edge(new[]
+                    {
+                        new Vector2(z + 0.18f, 0.2f * W), new Vector2(z + 0.1f, 0.27f * W), new Vector2(z, 0.29f * W),
+                        new Vector2(z - 0.12f, 0.26f * W), new Vector2(z - 0.17f, 0.19f * W),
+                    }, 0.016f);
                     return z + 0.2f;
                 }
                 case "hammer":
@@ -254,6 +282,11 @@ namespace HunterAwakening
                         new Vector2(top - 0.28f, -0.6f * W), new Vector2(top - 0.16f, -0.42f * W),
                         new Vector2(top - 0.1f, -0.22f * W), new Vector2(top - 0.08f, -0.02f),
                     }, 0.02f, b.blade);
+                    b.Edge(new[]
+                    {
+                        new Vector2(top - 0.38f, -0.78f * W), new Vector2(top - 0.28f, -0.6f * W), new Vector2(top - 0.16f, -0.42f * W),
+                        new Vector2(top - 0.1f, -0.22f * W), new Vector2(top - 0.08f, -0.02f),
+                    }, 0.013f);
                     return top + 0.1f;
                 }
                 case "staff":
@@ -268,71 +301,196 @@ namespace HunterAwakening
             }
         }
 
-        /// <summary>Places the parts at one scale and keeps the three colours to hand.</summary>
+        /// <summary>A colour and how it's drawn: one for each role a part plays (blade, handle, guard, edge).</summary>
+        struct Paint
+        {
+            public Color color;
+            public HatsuConstruct.PartLook look;
+
+            public Paint(Color color, HatsuConstruct.PartLook look)
+            {
+                this.color = color;
+                this.look = look;
+            }
+        }
+
+        /// <summary>Places the parts at one scale, painted for the chosen finish.</summary>
         class Builder
         {
             readonly HatsuConstruct c;
             readonly float s;
-            public readonly Color blade, handle, guard;
+            public readonly Paint blade, handle, guard, fuller, edge;
+            readonly bool edges;
 
-            public Builder(HatsuConstruct c, float scale, Color blade, Color handle, Color guard)
+            public Builder(HatsuConstruct c, float scale, Color blade, Color handle, Color guard, Look look)
             {
                 this.c = c;
                 s = scale;
-                this.blade = blade;
-                this.handle = handle;
-                this.guard = guard;
+                edges = !look.noEdge;
+                const HatsuConstruct.PartLook Glow = HatsuConstruct.PartLook.Glow, Metal = HatsuConstruct.PartLook.Metal,
+                    Matte = HatsuConstruct.PartLook.Matte, Crystal = HatsuConstruct.PartLook.Crystal;
+                var steel = new Color(0.72f, 0.74f, 0.78f);
+                Color edgeColor = look.edgeColor ?? Color.Lerp(blade, Color.white, 0.55f);
+                switch (look.finish)
+                {
+                    case Finish.Steel:
+                        this.blade = new Paint(Color.Lerp(steel, blade, 0.15f), Metal);
+                        this.guard = new Paint(Color.Lerp(steel, guard, 0.45f) * 0.85f, Metal);
+                        this.handle = new Paint(Color.Lerp(new Color(0.16f, 0.11f, 0.08f), handle, 0.3f), Matte);
+                        fuller = new Paint(Color.Lerp(steel, blade, 0.15f) * 0.75f, Metal);
+                        edgeColor = look.edgeColor ?? blade; // the aura runs along the edge of the steel
+                        break;
+                    case Finish.Dark:
+                        this.blade = new Paint(Color.Lerp(new Color(0.05f, 0.05f, 0.07f), blade, 0.08f), Metal);
+                        this.guard = new Paint(Color.Lerp(new Color(0.1f, 0.1f, 0.12f), guard, 0.2f), Metal);
+                        this.handle = new Paint(new Color(0.04f, 0.035f, 0.04f), Matte);
+                        fuller = new Paint(Color.Lerp(blade, Color.black, 0.6f), Glow); // a faint vein of aura down the middle
+                        edgeColor = look.edgeColor ?? blade;
+                        break;
+                    case Finish.Crystal:
+                        this.blade = new Paint(Color.Lerp(blade, Color.white, 0.15f), Crystal);
+                        this.guard = new Paint(guard, Crystal);
+                        this.handle = new Paint(handle, Glow);
+                        fuller = new Paint(Color.Lerp(blade, Color.white, 0.3f), Crystal);
+                        break;
+                    default:
+                        this.blade = new Paint(blade, Glow);
+                        this.guard = new Paint(guard, Glow);
+                        this.handle = new Paint(handle, Glow);
+                        fuller = this.guard;
+                        break;
+                }
+                edge = new Paint(edgeColor, HatsuConstruct.PartLook.Edge);
             }
 
+            void Add(string shape, Mesh mesh, Vector3 at, Vector3 size, Vector3 euler, Paint paint) =>
+                c.AddPart(shape, mesh, at, size, euler, paint.color, paint.look);
+
             /// <summary>A rod along Z from <paramref name="z0"/> to <paramref name="z1"/>.</summary>
-            public void Cylinder(float z0, float z1, float diameter, Color color) =>
-                c.AddPart("cylinder", null, new Vector3(0f, 0f, (z0 + z1) * 0.5f) * s, new Vector3(diameter, z1 - z0, diameter) * s,
-                    new Vector3(90f, 0f, 0f), color);
+            public void Cylinder(float z0, float z1, float diameter, Paint paint) =>
+                Add("cylinder", null, new Vector3(0f, 0f, (z0 + z1) * 0.5f) * s, new Vector3(diameter, z1 - z0, diameter) * s,
+                    new Vector3(90f, 0f, 0f), paint);
 
             /// <summary>A thin band round the grip (the wrapping).</summary>
             public void Ring(float z, float diameter) => Cylinder(z - 0.006f, z + 0.006f, diameter, guard);
 
-            public void Ball(float z, float diameter, Color color) => Ball(new Vector3(0f, 0f, z), diameter, color);
+            public void Ball(float z, float diameter, Paint paint) => Ball(new Vector3(0f, 0f, z), diameter, paint);
 
-            public void Ball(Vector3 at, float diameter, Color color) =>
-                c.AddPart("sphere", null, at * s, Vector3.one * diameter * s, Vector3.zero, color);
+            public void Ball(Vector3 at, float diameter, Paint paint) => Add("sphere", null, at * s, Vector3.one * diameter * s, Vector3.zero, paint);
 
-            public void Box(Vector3 at, Vector3 size, Color color) => c.AddPart("cube", null, at * s, size * s, Vector3.zero, color);
+            public void Box(Vector3 at, Vector3 size, Paint paint) => Add("cube", null, at * s, size * s, Vector3.zero, paint);
 
             /// <summary>A round guard facing along the blade (a tsuba).</summary>
-            public void Disc(float z, float diameter, Color color) =>
-                c.AddPart("disc", null, new Vector3(0f, 0f, z) * s, new Vector3(diameter, 1f, diameter) * s, new Vector3(90f, 0f, 0f), color);
+            public void Disc(float z, float diameter, Paint paint) =>
+                Add("disc", null, new Vector3(0f, 0f, z) * s, new Vector3(diameter, 1f, diameter) * s, new Vector3(90f, 0f, 0f), paint);
 
             /// <summary>A round face looking along ±Y (a hammer's striking face).</summary>
-            public void DiscAcross(Vector3 at, float diameter, Color color) =>
-                c.AddPart("disc", null, at * s, new Vector3(diameter, 1f, diameter) * s, Vector3.zero, color);
+            public void DiscAcross(Vector3 at, float diameter, Paint paint) =>
+                Add("disc", null, at * s, new Vector3(diameter, 1f, diameter) * s, Vector3.zero, paint);
 
             /// <summary>A loop in the plane of the edges, round the hand (a rapier's knuckle guard).</summary>
-            public void Torus(float z, float diameter, Color color) =>
-                c.AddPart("ring", null, new Vector3(0f, 0f, z) * s, new Vector3(diameter * 0.5f, 1f, diameter * 0.5f) * s,
-                    new Vector3(0f, 0f, 90f), color);
+            public void Torus(float z, float diameter, Paint paint) =>
+                Add("ring", null, new Vector3(0f, 0f, z) * s, new Vector3(diameter * 0.5f, 1f, diameter * 0.5f) * s,
+                    new Vector3(0f, 0f, 90f), paint);
 
             /// <summary>A flat shape drawn with x along the weapon (Z) and y across it (Y), thickened along X.</summary>
-            public void Outline(Vector2[] points, float depth, Color color)
+            public void Outline(Vector2[] points, float depth, Paint paint)
             {
                 var mesh = HatsuConstruct.Extrude(points, depth);
-                if (mesh != null) c.AddPart(null, mesh, Vector3.zero, Vector3.one * s, new Vector3(0f, -90f, 0f), color);
+                if (mesh != null) Add(null, mesh, Vector3.zero, Vector3.one * s, new Vector3(0f, -90f, 0f), paint);
+            }
+
+            /// <summary>A glowing line along a cutting edge drawn like an outline (x along the weapon, y across it).</summary>
+            public void Edge(Vector2[] points, float radius)
+            {
+                if (!edges) return;
+                var line = new List<Vector3>();
+                foreach (var p in points) line.Add(new Vector3(0f, p.y, p.x));
+                EdgeAlong(line, radius, Vector3.zero);
+            }
+
+            void EdgeAlong(List<Vector3> line, float radius, Vector3 at)
+            {
+                var mesh = TubeMesh(line, radius);
+                if (mesh != null) Add(null, mesh, at * s, Vector3.one * s, Vector3.zero, edge);
             }
 
             /// <summary>The groove down the middle of a straight blade, so its ridge reads from any side.</summary>
             public void Fuller(float z, float length, float thickness, float curve)
             {
                 if (Mathf.Abs(curve) > 0.001f) return; // a bent blade would leave a straight groove behind
-                Box(new Vector3(0f, 0f, z + length * 0.5f), new Vector3(thickness * 1.1f, 0.01f, length), guard);
+                Box(new Vector3(0f, 0f, z + length * 0.5f), new Vector3(thickness * 1.1f, 0.01f, length), fuller);
             }
 
             /// <summary>A blade from <paramref name="z"/>: returns where its point ends.</summary>
             public float Blade(float z, float length, float width, float thickness, float tip, float taper, float curve)
             {
-                var mesh = BladeMesh(length, width, thickness, Mathf.Min(tip, length * 0.5f), taper, curve);
-                c.AddPart(null, mesh, new Vector3(0f, 0f, z) * s, Vector3.one * s, Vector3.zero, blade);
+                tip = Mathf.Min(tip, length * 0.5f);
+                var mesh = BladeMesh(length, width, thickness, tip, taper, curve);
+                Add(null, mesh, new Vector3(0f, 0f, z) * s, Vector3.one * s, Vector3.zero, blade);
+                if (edges)
+                {
+                    // Both edges as one line: up one side to the point and back down the other.
+                    var line = BladeEdge(length, width, tip, taper, curve, -1f);
+                    var upper = BladeEdge(length, width, tip, taper, curve, 1f);
+                    upper.RemoveAt(upper.Count - 1); // the point is already there
+                    upper.Reverse();
+                    line.AddRange(upper);
+                    EdgeAlong(line, Mathf.Clamp(width * 0.06f, 0.0025f, 0.008f), new Vector3(0f, 0f, z));
+                }
                 return z + length;
             }
+        }
+
+        /// <summary>Points along one edge of a <see cref="BladeMesh"/> (side +1 or -1), from its base to its point.</summary>
+        static List<Vector3> BladeEdge(float length, float width, float tip, float taper, float curve, float side)
+        {
+            int segments = Mathf.Abs(curve) > 0.001f ? 8 : 2;
+            float body = length - tip;
+            var pts = new List<Vector3>();
+            for (int i = 0; i <= segments; i++)
+            {
+                float z = body * i / segments;
+                float w = Mathf.Lerp(1f, taper, (float)i / segments) * width * 0.5f;
+                pts.Add(new Vector3(0f, curve * length * (z / length) * (z / length) + w * side, z));
+            }
+            pts.Add(new Vector3(0f, curve * length, length));
+            return pts;
+        }
+
+        /// <summary>A thin four-sided tube along a line (a glowing edge), its ends closed.</summary>
+        public static Mesh TubeMesh(List<Vector3> line, float radius)
+        {
+            if (line == null || line.Count < 2) return null;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < line.Count; i++)
+            {
+                Vector3 a = line[Mathf.Max(0, i - 1)], b = line[Mathf.Min(line.Count - 1, i + 1)];
+                Vector3 along = (b - a).sqrMagnitude > 1e-10f ? (b - a).normalized : Vector3.forward;
+                Vector3 side = Vector3.Cross(along, Vector3.right);
+                if (side.sqrMagnitude < 1e-6f) side = Vector3.Cross(along, Vector3.up);
+                side.Normalize();
+                Vector3 across = Vector3.Cross(side, along).normalized;
+                verts.Add(line[i] + side * radius);
+                verts.Add(line[i] + across * radius);
+                verts.Add(line[i] - side * radius);
+                verts.Add(line[i] - across * radius);
+            }
+            for (int i = 0; i < line.Count - 1; i++)
+                for (int k = 0; k < 4; k++)
+                {
+                    int a = i * 4 + k, b = i * 4 + (k + 1) % 4, c = a + 4, d = b + 4;
+                    tris.AddRange(new[] { a, c, b, b, c, d });
+                }
+            int last = (line.Count - 1) * 4;
+            tris.AddRange(new[] { 0, 1, 2, 0, 2, 3, last, last + 2, last + 1, last, last + 3, last + 2 });
+            var mesh = new Mesh { name = "Hatsu edge" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static readonly Dictionary<string, Mesh> bladeCache = new Dictionary<string, Mesh>();

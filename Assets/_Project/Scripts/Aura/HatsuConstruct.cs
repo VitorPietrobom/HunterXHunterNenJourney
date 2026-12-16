@@ -14,7 +14,29 @@ namespace HunterAwakening
     {
         public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line, Spear, Spikes, Dome, Star, Fist, Custom }
 
-        static Material baseMaterial;
+        static Material baseMaterial, litMaterial;
+
+        /// <summary>
+        /// How a part is drawn. Glow is aura (additive, brighter toward the silhouette); Edge is a hot thin line; Crystal
+        /// is mostly clear with a sharp bright outline; Metal and Matte are solid, lit surfaces (a forged weapon).
+        /// </summary>
+        public enum PartLook { Glow, Edge, Crystal, Metal, Matte }
+
+        struct PartMaterial
+        {
+            public Material material;
+            public Color color;
+            public bool solid;
+        }
+
+        /// <summary>One piece of a construct, kept for assembling it piece by piece and breaking it apart.</summary>
+        class Piece
+        {
+            public Transform t;
+            public Vector3 scale, position, velocity, spin;
+            public float order;
+            public bool edge;
+        }
         static Mesh ringMesh, coneMesh, starMesh, domeMesh;
 
         public int Id { get; set; }
@@ -29,7 +51,12 @@ namespace HunterAwakening
         float spin;
         float pulse, pulseRate;
         Vector3 baseScale = Vector3.one;
-        readonly List<(Material material, Color color)> partMaterials = new List<(Material, Color)>();
+        readonly List<PartMaterial> partMaterials = new List<PartMaterial>();
+        readonly List<Piece> pieces = new List<Piece>();
+        // nen.conjure { weapon = ... }: it forges itself piece by piece from the grip, and shatters when it ends.
+        float assembleSeconds;
+        bool summonFxPending, shatters;
+        float endedAt;
         Vector3 glideFrom, glideTo;
         float glideTime, glideDuration;
         float born, lifetime;
@@ -530,7 +557,12 @@ namespace HunterAwakening
             }
             if (!parts.HasValue) return;
             for (int i = 0; i < partMaterials.Count; i++)
-                partMaterials[i] = (partMaterials[i].material, parts.Value);
+            {
+                if (partMaterials[i].solid) continue; // forged metal keeps its own colour; its glow takes the new one
+                var pm = partMaterials[i];
+                pm.color = parts.Value;
+                partMaterials[i] = pm;
+            }
         }
 
         public void End()
@@ -542,14 +574,21 @@ namespace HunterAwakening
             Touched = null;
             Ticked = null;
             ended?.Invoke();
-            Destroy(gameObject, 0.25f);
+            endedAt = Time.time;
+            if (shatters && pieces.Count > 0)
+            {
+                Shatter();
+                Destroy(gameObject, ShatterSeconds + 0.05f);
+            }
+            else Destroy(gameObject, 0.25f);
         }
 
         void Update()
         {
             if (ending)
             {
-                Fade(0f);
+                if (shatters && pieces.Count > 0) TickShatter();
+                else Fade(0f);
                 return;
             }
             float age = Time.time - born;
@@ -558,9 +597,13 @@ namespace HunterAwakening
                 End();
                 return;
             }
-            // Fade in over 0.15 s and out over the last 0.3 s; a short pulse keeps it alive-looking.
-            float alpha = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((lifetime - age) / 0.3f) * (0.85f + 0.15f * Mathf.Sin(age * 9f));
+            // Fade in over 0.15 s and out over the last 0.3 s; a short pulse keeps it alive-looking. Something that
+            // assembles itself shows up piece by piece instead, and breaks apart instead of fading.
+            float alpha = assembleSeconds > 0f
+                ? 0.9f + 0.1f * Mathf.Sin(age * 9f)
+                : Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((lifetime - age) / 0.3f) * (0.85f + 0.15f * Mathf.Sin(age * 9f));
             Fade(alpha);
+            if (assembleSeconds > 0f) TickAssemble(age);
 
             if (Kind == Shape.Line) return;
             float dt = Time.deltaTime;
@@ -614,6 +657,11 @@ namespace HunterAwakening
         {
             if (attachBone != null && !ending) PlaceOnBone();
             else if (attachRoot != null && attachBone == null && !ending) End(); // the hand it was held in is gone
+            if (summonFxPending && !ending)
+            {
+                summonFxPending = false; // now it sits where it was conjured (in the hand, if held)
+                SummonFx();
+            }
             if (line == null) return;
             if (lineA != null && lineB != null)
             {
@@ -629,10 +677,11 @@ namespace HunterAwakening
             var c = color;
             c.a = alpha;
             material.SetColor("_Color", c);
-            foreach (var (m, pc) in partMaterials)
+            foreach (var pm in partMaterials)
             {
-                if (m == null) continue;
-                m.SetColor("_Color", new Color(pc.r, pc.g, pc.b, alpha));
+                if (pm.material == null) continue;
+                if (pm.solid) pm.material.SetColor("_BaseColor", pm.color);
+                else pm.material.SetColor("_Color", new Color(pm.color.r, pm.color.g, pm.color.b, alpha));
             }
             if (glow != null) glow.intensity = 1.5f * alpha;
             if (ending && alpha <= 0f && line != null) line.enabled = false;
@@ -654,7 +703,7 @@ namespace HunterAwakening
         void OnDestroy()
         {
             if (material != null) Destroy(material);
-            foreach (var (m, _) in partMaterials) if (m != null) Destroy(m);
+            foreach (var pm in partMaterials) if (pm.material != null) Destroy(pm.material);
         }
 
         // ------------------------------------------------------------------ Custom shapes (nen.conjure with profile / outline / parts)
@@ -695,7 +744,10 @@ namespace HunterAwakening
         /// Adds one piece to the construct: a primitive by name (sphere, cube, cylinder, cone, ring, disc, star, dome)
         /// or a mesh, placed, sized and turned in the construct's own frame, in its own colour.
         /// </summary>
-        public void AddPart(string shape, Mesh mesh, Vector3 localPosition, Vector3 size, Vector3 euler, Color partColor)
+        public void AddPart(string shape, Mesh mesh, Vector3 localPosition, Vector3 size, Vector3 euler, Color partColor) =>
+            AddPart(shape, mesh, localPosition, size, euler, partColor, PartLook.Glow);
+
+        public void AddPart(string shape, Mesh mesh, Vector3 localPosition, Vector3 size, Vector3 euler, Color partColor, PartLook look)
         {
             GameObject body;
             if (mesh != null) body = MeshBody("Part", mesh);
@@ -726,14 +778,171 @@ namespace HunterAwakening
             body.transform.localPosition = localPosition;
             body.transform.localRotation = Quaternion.Euler(euler);
             body.transform.localScale = size;
-            var m = NewMaterial(partColor);
-            partMaterials.Add((m, partColor));
+            var m = PartMaterialFor(look, partColor, out bool solid);
+            partMaterials.Add(new PartMaterial { material = m, color = partColor, solid = solid });
+            pieces.Add(new Piece { t = body.transform, scale = size, position = localPosition, edge = look == PartLook.Edge });
             var r = body.GetComponent<MeshRenderer>();
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             float reach = new Vector2(localPosition.x, localPosition.z).magnitude + Mathf.Max(size.x, size.z) * 0.5f;
             Reach = Mathf.Max(Reach, reach);
+        }
+
+        static Material PartMaterialFor(PartLook look, Color color, out bool solid)
+        {
+            solid = look == PartLook.Metal || look == PartLook.Matte;
+            if (!solid)
+            {
+                var g = NewMaterial(color);
+                if (look == PartLook.Edge)
+                {
+                    g.SetFloat("_Intensity", 3.2f);
+                    g.SetFloat("_Rim", 0.6f);
+                }
+                else if (look == PartLook.Crystal)
+                {
+                    // Faint inside, bright only right at the silhouette: clear glass with a lit outline.
+                    g.SetFloat("_Intensity", 0.9f);
+                    g.SetFloat("_Rim", 3.5f);
+                }
+                return g;
+            }
+            if (litMaterial == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                litMaterial = new Material(shader);
+            }
+            var m = new Material(litMaterial);
+            m.SetColor("_BaseColor", color);
+            m.SetColor("_Color", color);
+            m.SetFloat("_Metallic", look == PartLook.Metal ? 0.85f : 0f);
+            m.SetFloat("_Smoothness", look == PartLook.Metal ? 0.8f : 0.3f);
+            return m;
+        }
+
+        // ------------------------------------------------------------------ Forging and shattering (weapons)
+
+        const float ShatterSeconds = 0.6f;
+
+        /// <summary>
+        /// From now on it forges itself over <paramref name="seconds"/>, piece by piece from one end to the other
+        /// (the order of the parts along Z, glowing edges last), with a flare of light, sparks and a ring; and when it
+        /// ends it breaks into pieces that fly apart and burn out instead of fading.
+        /// </summary>
+        public void Assemble(float seconds)
+        {
+            assembleSeconds = Mathf.Clamp(seconds, 0.05f, 2f);
+            shatters = true;
+            summonFxPending = Application.isPlaying;
+            var order = new List<Piece>(pieces);
+            order.Sort((a, b) => (a.position.z + (a.edge ? 100f : 0f)).CompareTo(b.position.z + (b.edge ? 100f : 0f)));
+            for (int i = 0; i < order.Count; i++) order[i].order = order.Count > 1 ? (float)i / (order.Count - 1) : 0f;
+            if (Application.isPlaying) TickAssemble(0f);
+        }
+
+        void TickAssemble(float age)
+        {
+            float k = age / assembleSeconds;
+            if (k >= 1.6f) return; // settled long ago
+            foreach (var p in pieces)
+            {
+                if (p.t == null) continue;
+                // Each piece pops in over the last part of the window, a little past full size and back.
+                float start = p.order * 0.65f;
+                float u = Mathf.Clamp01((k - start) / 0.35f);
+                float pop = u <= 0f ? 0f : 1f + 0.25f * Mathf.Sin(u * Mathf.PI) * (1f - u * 0.5f);
+                p.t.localScale = p.scale * (u >= 1f ? 1f : Mathf.Min(u * 1.6f, 1f) * pop);
+            }
+            if (glow != null) glow.intensity *= 1f + 2.5f * Mathf.Clamp01(1f - k);
+        }
+
+        void SummonFx()
+        {
+            if (!Application.isPlaying) return;
+            Vector3 grip = transform.position;
+            float size = Mathf.Clamp(Reach, 0.3f, 3f);
+            Vector3 mid = grip + transform.forward * Reach * 0.5f;
+            HatsuFx.Play(new HatsuFx.Spec { kind = HatsuFx.Kind.Burst, at = grip, color = Color.Lerp(color, Color.white, 0.5f), color2 = color,
+                size = 0.35f * size, count = 24, particle = "spark", seconds = -1f });
+            HatsuFx.Play(new HatsuFx.Spec { kind = HatsuFx.Kind.Sparkle, at = mid, follow = transform, color = Color.Lerp(color, Color.white, 0.3f),
+                size = 0.5f * size, count = 14, seconds = 0.6f });
+            HatsuSound.Play(ForgeSound(), 0.55f, Mathf.Clamp(1.2f / Mathf.Sqrt(size), 0.7f, 1.6f), grip);
+        }
+
+        void Shatter()
+        {
+            var rng = new System.Random(Id * 31 + (int)(Time.time * 100f));
+            float R() => (float)rng.NextDouble() * 2f - 1f;
+            foreach (var p in pieces)
+            {
+                if (p.t == null) continue;
+                // Out from the weapon's line and a little along it, tumbling.
+                Vector3 local = p.t.localPosition;
+                Vector3 away = new Vector3(local.x, local.y, 0f);
+                if (away.sqrMagnitude < 1e-4f) away = new Vector3(R(), R(), 0f);
+                Vector3 v = away.normalized * (0.8f + 0.6f * (float)rng.NextDouble()) + new Vector3(R(), R(), R()) * 0.9f + Vector3.forward * 0.4f * R();
+                p.velocity = transform.TransformDirection(v) * 1.6f;
+                p.spin = new Vector3(R(), R(), R()) * 540f;
+                p.t.localScale = p.scale;
+            }
+            Vector3 mid = transform.position + transform.forward * Reach * 0.5f;
+            float size = Mathf.Clamp(Reach, 0.3f, 3f);
+            HatsuFx.Play(new HatsuFx.Spec { kind = HatsuFx.Kind.Burst, at = mid, color = Color.Lerp(color, Color.white, 0.4f), color2 = color,
+                size = 0.4f * size, count = 30, particle = "spark", seconds = -1f });
+            if (HatsuSound.TryPreset("glass", out var glass)) HatsuSound.Play(HatsuSound.Synth(glass), 0.35f, Mathf.Clamp(1.3f / Mathf.Sqrt(size), 0.7f, 1.8f), mid);
+        }
+
+        void TickShatter()
+        {
+            float k = Mathf.Clamp01((Time.time - endedAt) / ShatterSeconds);
+            float dt = Time.deltaTime;
+            foreach (var p in pieces)
+            {
+                if (p.t == null) continue;
+                p.velocity += Physics.gravity * 0.35f * dt;
+                p.velocity *= 1f - 2.5f * dt;
+                p.t.position += p.velocity * dt;
+                p.t.Rotate(p.spin * dt, Space.Self);
+                p.t.localScale = p.scale * (1f - k * k);
+            }
+            Fade(1f - k);
+        }
+
+        static AudioClip forgeSound;
+
+        /// <summary>A bright shimmer that rises and rings: steel being called out of the air.</summary>
+        static AudioClip ForgeSound()
+        {
+            if (forgeSound != null) return forgeSound;
+            var rise = HatsuSound.Voice.Default;
+            rise.wave = HatsuSound.Wave.Saw;
+            rise.pitch = 260f;
+            rise.to = 1100f;
+            rise.length = 0.22f;
+            rise.attack = 0.02f;
+            rise.release = 0.1f;
+            rise.volume = 0.35f;
+            var air = HatsuSound.Voice.Default;
+            air.wave = HatsuSound.Wave.Noise;
+            air.pitch = 3000f;
+            air.to = 7000f;
+            air.length = 0.25f;
+            air.attack = 0.05f;
+            air.release = 0.15f;
+            air.volume = 0.3f;
+            var ring = HatsuSound.Voice.Default;
+            ring.pitch = 1320f;
+            ring.length = 0.7f;
+            ring.attack = 0.003f;
+            ring.release = 0.6f;
+            ring.volume = 0.5f;
+            ring.delay = 0.2f;
+            ring.harmonics = 0.4f;
+            ring.chord = new[] { 0f, 7f, 12f };
+            forgeSound = HatsuSound.Synth(new[] { rise, air, ring });
+            return forgeSound;
         }
 
         /// <summary>A glowing trail behind it as it moves.</summary>
@@ -744,7 +953,7 @@ namespace HunterAwakening
             tr.widthMultiplier = Mathf.Clamp(width, 0.02f, 3f);
             tr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
             var m = NewMaterial(trailColor);
-            partMaterials.Add((m, trailColor));
+            partMaterials.Add(new PartMaterial { material = m, color = trailColor });
             tr.sharedMaterial = m;
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }

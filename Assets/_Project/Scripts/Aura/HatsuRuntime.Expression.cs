@@ -346,8 +346,25 @@ namespace HunterAwakening
             var guard = Pick("guard_color", Color.Lerp(color, Color.white, 0.45f));
             var blade = Pick("blade_color", color);
             float scale = Mathf.Clamp(Opt(opts, "size", 1f), 0.2f, 6f);
+            // finish / edge / edge_color may sit on the options or inside weapon = { ... }.
+            DynValue Either(string key) => !OptValue(w, key).IsNil() ? OptValue(w, key) : OptValue(opts, key);
+            var look = new HatsuWeapons.Look();
+            var finish = Either("finish");
+            if (!finish.IsNil())
+            {
+                string name = finish.Type == DataType.String ? finish.String.Trim().ToLowerInvariant() : "";
+                if (!HatsuWeapons.Finishes.TryGetValue(name, out look.finish))
+                {
+                    error = $"no finish called \"{finish.ToPrintString()}\" (try aura, steel, crystal, dark)";
+                    return null;
+                }
+            }
+            var edge = Either("edge");
+            if (edge.Type == DataType.Boolean) look.noEdge = !edge.Boolean;
+            if (!Either("edge_color").IsNil()) look.edgeColor = ParseColor(Either("edge_color"));
             var c = HatsuConstruct.CreateCustom(null, at, Vector3.one, color, seconds);
-            float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard);
+            float reach = HatsuWeapons.Build(c, kind, scale, tuning, blade, handle, guard, look);
+            if (!OptValue(opts, "instant").CastToBool()) c.Assemble(0.32f); // forges itself from the grip out, and shatters at the end
             c.Reach = Mathf.Max(0.3f, reach * scale * 0.8f);
             c.WeaponKind = kind;
             c.WeaponScale = scale;
