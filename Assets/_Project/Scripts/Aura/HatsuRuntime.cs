@@ -454,6 +454,11 @@ namespace HunterAwakening
         static bool Pressed(InputReader input, int slot) => slot == 0 ? input.HatsuPressed : input.TechniquePressed(slot - 1);
         static bool Held(InputReader input, int slot) => slot == 0 ? input.HatsuHeld : input.TechniqueHeld(slot - 1);
 
+        /// <summary>Hatsu mastery a slot needs: the main ability (V) none, techniques 1–3 more and more. Practice ignores it.</summary>
+        public static float RequiredMastery(int slot) =>
+            slot <= 0 ? 0f : MasteryMilestones.HatsuTechniqueMastery[Mathf.Min(slot, MasteryMilestones.HatsuTechniqueMastery.Length) - 1];
+        public bool SlotUnlocked(int slot) => HatsuPractice.Current != null || P.GetMastery(TechniqueId.Jajanken) >= RequiredMastery(slot);
+
         /// <summary>What an ability costs now (Signature Move makes every Hatsu cheaper).</summary>
         public float CostOf(Ability a) => a.cost * (P.HasBreakthrough(Breakthroughs.SignatureMove) ? Breakthroughs.SignatureCostFactor : 1f);
 
@@ -471,9 +476,14 @@ namespace HunterAwakening
                 session.PushNotice("Zetsu has sealed your aura — release it first (Z).", 2f);
                 return;
             }
+            if (!SlotUnlocked(slot))
+            {
+                session.PushNotice($"{a.name} isn't within your reach yet: master your Hatsu further ({P.GetMastery(TechniqueId.Jajanken):0} / {RequiredMastery(slot):0} mastery).", 2.5f);
+                return;
+            }
             if (player.Aura.Current < CostOf(a))
             {
-                session.PushNotice($"Not enough aura for {a.name} ({CostOf(a):0} needed). Rest at the bench.", 2f);
+                session.PushNotice($"Not enough aura for {a.name} ({CostOf(a):0} needed). Rest or sleep to recover it.", 2f);
                 return;
             }
             if (a.charge > 0f)

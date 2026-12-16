@@ -24,11 +24,16 @@ namespace HunterAwakening
         public const float JajankenScissors = 50f;
 
         // Unlock thresholds for the advanced applications (checked by AuraController).
+        public const float ZetsuUnlockTenMastery = 8f;
+        public const float GyoUnlockTenMastery = 15f;
+        public const float GyoUnlockRenMastery = 12f;
         public const float KenUnlockTenMastery = 25f;
         public const float KenUnlockRenMastery = 25f;
         public const float KoUnlockRenMastery = 40f;
         public const double KoUnlockMaxOutput = 18;
         public const float JajankenUnlockRenMastery = 50f;
+        /// <summary>Hatsu mastery each extra technique (keys 1, 2, 3) needs: a Hatsu grows into a fighting style.</summary>
+        public static readonly float[] HatsuTechniqueMastery = { 15f, 35f, 60f };
 
         public readonly struct Milestone
         {

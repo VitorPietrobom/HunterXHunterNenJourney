@@ -94,7 +94,8 @@ namespace HunterAwakening
                 new Entry("Zetsu — press Z",
                     "Seal your aura completely. Opponents lose track of you beyond a few metres, and your next strike is an <b>ambush</b> that " +
                     "ignores guard and staggers. Standing still in Zetsu slowly brings your aura back. But with no aura around you, every hit lands harder.",
-                    Aura, "Awaken your aura first."),
+                    p => p.KnowsInsight(AuraController.ZetsuInsight),
+                    $"Steady your Ten first: Ten mastery {MasteryMilestones.ZetsuUnlockTenMastery:0}."),
                 new Entry("Ren — hold R",
                     "Push out more aura than usual. Strikes hit much harder, guard-break and knock back, and weaker opponents hesitate. " +
                     "Ren drains aura quickly and can break under pressure. Train output at the Ren Circle.",
@@ -112,7 +113,8 @@ namespace HunterAwakening
                 new Entry("Gyo — hold G",
                     "Focus aura into the eyes. You see hidden aura (the Gyo Stones drill), and in a fight Gyo reads an opponent's timing: " +
                     "the exact moment a wind-up lands, and when the next one can start.",
-                    Aura, "Awaken your aura first."),
+                    p => p.KnowsInsight(AuraController.GyoInsight),
+                    $"Ten mastery {MasteryMilestones.GyoUnlockTenMastery:0} and Ren mastery {MasteryMilestones.GyoUnlockRenMastery:0}."),
                 new Entry("Ken — Ten + Ren",
                     "Hold Ren while Ten is up: a rooted, all-round defence far sturdier than either alone, with steadier Ren.",
                     p => p.KnowsInsight(AuraController.KenInsight),
@@ -143,7 +145,8 @@ namespace HunterAwakening
             new Chapter("Your Hatsu", NenSeen,
                 new Entry("The ability", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Gon's Hatsu is Jajanken (next chapter). A created Hunter's is written by Kite's interview at their first Water Divination.",
                     p => $"<b>{p.Hunter.hatsuName}</b> ({p.Hunter.nenType}). {p.Hunter.hatsuDescription}\n" +
-                         "Learned with Ko and Ren mastery 50; then <b>V</b> uses it, <b>1 2 3</b> its techniques, and its passives react on their own. " +
+                         "Learned with Ko and Ren mastery 50; then <b>V</b> uses it and its passives react on their own. Its techniques open up as you master it: " +
+                         "<b>1</b> at Hatsu mastery 15, <b>2</b> at 35, <b>3</b> at 60. " +
                          "Before that, <b>Tab → Hatsu → Practice</b> lets you try it on straw dummies for 90 s."),
                 new Entry("It's code — change it", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Only for created Hunters, once their Nen is revealed.",
                     p => "Your Hatsu is a Lua script, run safely inside the game. Open the dashboard (Tab → Hatsu) to read it, change numbers, " +

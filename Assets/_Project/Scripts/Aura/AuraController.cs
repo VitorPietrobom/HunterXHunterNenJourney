@@ -72,6 +72,11 @@ namespace HunterAwakening
         float Scaled(float full) => 1f + (full - 1f) * Output;
 
         public const string KenInsight = "technique:ken";
+        public const string ZetsuInsight = "technique:zetsu";
+        public const string GyoInsight = "technique:gyo";
+        /// <summary>Zetsu comes once Ten is steady; Gyo once Ten and Ren both are. Ken, Ko and the Hatsu follow.</summary>
+        public bool ZetsuUnlocked => P.KnowsInsight(ZetsuInsight);
+        public bool GyoUnlocked => P.KnowsInsight(GyoInsight);
         public const string KoInsight = "technique:ko";
         public bool KenUnlocked => P.KnowsInsight(KenInsight);
         public bool KoUnlocked => P.KnowsInsight(KoInsight);
@@ -178,8 +183,18 @@ namespace HunterAwakening
             return TrySpend(StatEffects.KoAuraCost(P.GetMastery(TechniqueId.Ko)));
         }
 
+        bool gyoLockShown;
+
         void CheckAdvancedUnlocks()
         {
+            // Saves from before these were gated keep what they had already used.
+            if (!ZetsuUnlocked && (P.GetMastery(TechniqueId.Zetsu) > 0f || P.GetMastery(TechniqueId.Ten) >= MasteryMilestones.ZetsuUnlockTenMastery))
+                P.UnlockInsight(ZetsuInsight, "Zetsu", "Press Z to close your aura nodes: you vanish from senses and your aura slowly returns while you stand still, but every hit lands harder.",
+                    announce: P.GetMastery(TechniqueId.Zetsu) <= 0f);
+            if (!GyoUnlocked && (P.GetMastery(TechniqueId.Gyo) > 0f ||
+                                 (P.GetMastery(TechniqueId.Ten) >= MasteryMilestones.GyoUnlockTenMastery && P.GetMastery(TechniqueId.Ren) >= MasteryMilestones.GyoUnlockRenMastery)))
+                P.UnlockInsight(GyoInsight, "Gyo", "Hold G to gather aura in your eyes: read hidden aura and your opponent's attacks.",
+                    announce: P.GetMastery(TechniqueId.Gyo) <= 0f);
             if (!KenUnlocked && P.GetMastery(TechniqueId.Ten) >= MasteryMilestones.KenUnlockTenMastery
                              && P.GetMastery(TechniqueId.Ren) >= MasteryMilestones.KenUnlockRenMastery)
                 P.UnlockInsight(KenInsight, "Ken", "Hold Ren (R) while Ten (T) is up: a rooted stance far sturdier than either alone, with steadier Ren.");
@@ -228,6 +243,8 @@ namespace HunterAwakening
             if (SuppressRen && ZetsuActive) EndZetsu("Zetsu released — physical drills train the body, not the aura.");
             if (!blocked && input.ZetsuPressed && SuppressRen)
                 session.PushNotice("Zetsu is unavailable during physical drills.", 2f);
+            else if (!blocked && input.ZetsuPressed && !ZetsuUnlocked)
+                session.PushNotice($"You can't close your aura yet. Steady your Ten first (Ten mastery {MasteryMilestones.ZetsuUnlockTenMastery:0}).", 2.5f);
             else if (!blocked && input.ZetsuPressed)
             {
                 ZetsuActive = !ZetsuActive;
@@ -251,7 +268,10 @@ namespace HunterAwakening
             RenActive = !blocked && input.RenHeld && Current > 1f && !RenBroken && !SuppressRen && !ZetsuActive;
             if (RenActive && !renWasActive) ImpactEffects.RenRaise(RenPresence);
             renWasActive = RenActive;
-            GyoActive = !blocked && input.GyoHeld && Current > 1f && !ZetsuActive;
+            if (input.GyoHeld && !GyoUnlocked && !blocked && !gyoLockShown)
+                session.PushNotice($"Your aura won't gather in your eyes yet (Ten mastery {MasteryMilestones.GyoUnlockTenMastery:0} and Ren mastery {MasteryMilestones.GyoUnlockRenMastery:0}).", 2.5f);
+            gyoLockShown = input.GyoHeld && !GyoUnlocked;
+            GyoActive = !blocked && GyoUnlocked && input.GyoHeld && Current > 1f && !ZetsuActive;
 
             float powerPerSecond = 0f;
             if (TenActive) powerPerSecond += StatEffects.TenDrain(P.GetMastery(TechniqueId.Ten)) * Output;

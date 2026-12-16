@@ -361,7 +361,8 @@ namespace HunterAwakening
                 string key = i == 0 ? "V" : i.ToString();
                 float cd = a.CooldownRemaining;
                 bool affordable = player.Aura.Current >= hatsu.CostOf(a);
-                string state = cd > 0f ? $"<color=#9aa4b2>{cd:0.0}s</color>" : affordable ? $"<color=#{hex}>ready</color>" : "<color=#ff7766>aura</color>";
+                string state = !hatsu.SlotUnlocked(i) ? $"<color=#9aa4b2>mastery {HatsuRuntime.RequiredMastery(i):0}</color>"
+                    : cd > 0f ? $"<color=#9aa4b2>{cd:0.0}s</color>" : affordable ? $"<color=#{hex}>ready</color>" : "<color=#ff7766>aura</color>";
                 GUI.Label(chip, $"<size=11><b><color=#ffc552>{key}</color></b> {Short(a.name)} · {state}</size>", HudGui.Center);
                 x += chipW + gap;
             }
