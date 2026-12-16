@@ -39,7 +39,8 @@ namespace HunterAwakening
             runner = player;
             float distance = Vector3.Distance(transform.position, target.transform.position);
             float speed = StatEffects.RunSpeed(Progression.GetAttribute(AttributeId.Speed));
-            // The straight line is shorter than the streets: allow for that, but keep it a run.
+            // Measured on the village: the walking routes are 0.8–1.0x the straight line, so 1.35x plus 6 s is a
+            // comfortable run and an easy sprint (the sprint earns the tip).
             limit = timeLeft = distance * 1.35f / speed + 6f;
             pay = Mathf.RoundToInt(40f + distance * 1.6f);
             Active = this;
@@ -67,6 +68,49 @@ namespace HunterAwakening
                 Finish(false, $"Too slow: {target.DisplayName} gave up waiting. No pay this time.");
         }
 
+        /// <summary>
+        /// Where to run: a marker over the villager's head while they're on screen, or an arrow at the screen's edge
+        /// pointing the way when they're not.
+        /// </summary>
+        void DrawMarker()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 head = target.transform.position + Vector3.up * 2.3f;
+            Vector3 sp = cam.WorldToScreenPoint(head);
+            float d = Vector3.Distance(runner.transform.position, target.transform.position);
+            var gold = new Color(1f, 0.82f, 0.35f);
+            bool onScreen = sp.z > 0f && sp.x > 0f && sp.x < Screen.width && sp.y > 0f && sp.y < Screen.height;
+            if (onScreen)
+            {
+                float y = Screen.height - sp.y;
+                var r = new Rect(sp.x - 70f, y - 40f, 140f, 36f);
+                GUI.Label(r, $"<color=#ffd15a><size=20>▼</size></color>\n<size=11>{target.DisplayName} · {d:0} m</size>", CenteredLabel);
+                return;
+            }
+            // Off screen (or behind): pin an arrow to the edge in the target's direction.
+            Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
+            Vector2 dir = new Vector2(sp.x, sp.y) - centre;
+            if (sp.z < 0f) dir = -dir;
+            if (dir.sqrMagnitude < 1f) dir = Vector2.down;
+            dir.Normalize();
+            float margin = 46f;
+            float scale = Mathf.Min((centre.x - margin) / Mathf.Max(0.001f, Mathf.Abs(dir.x)), (centre.y - margin) / Mathf.Max(0.001f, Mathf.Abs(dir.y)));
+            Vector2 edge = centre + dir * scale;
+            Vector2 gui = new Vector2(edge.x, Screen.height - edge.y);
+            float angle = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
+            var old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angle, gui);
+            GUI.color = gold;
+            GUI.Label(new Rect(gui.x - 14f, gui.y - 14f, 28f, 28f), "<size=24>►</size>", CenteredLabel);
+            GUI.color = Color.white;
+            GUI.matrix = old;
+            GUI.Label(new Rect(gui.x - 60f, gui.y + 12f, 120f, 18f), $"<size=11>{d:0} m</size>", CenteredLabel);
+        }
+
+        static GUIStyle centered;
+        static GUIStyle CenteredLabel => centered ??= new GUIStyle(HudGui.Label) { alignment = TextAnchor.MiddleCenter, richText = true, wordWrap = false };
+
         void Finish(bool success, string notice)
         {
             if (notice != null) Session?.PushNotice(notice, 4f);
@@ -84,6 +128,7 @@ namespace HunterAwakening
         void OnGUI()
         {
             if (!Running || Session.InputBlocked || runner == null) return;
+            DrawMarker();
             float w = 300f;
             var r = new Rect((Screen.width - w) / 2f, 70f, w, 46f);
             HudGui.Panel(r);

@@ -273,7 +273,8 @@ namespace HunterAwakening
 
             // Walking or running off cancels a standing gesture (a frozen punch sliding along reads as a glitch).
             if (gestureTimer > 0f && groundSpeed > 1.5f && gesture != Gesture.Leap && gesture != Gesture.Evade) gestureTimer = 0f;
-            if (gestureTimer > 0f && !combat.IsAttacking && hitTimer <= 0f && !motor.IsDodging)
+            // Blocking, attacking, flinching and dodging all outrank a gesture (it resumes if time is left).
+            if (gestureTimer > 0f && !combat.IsAttacking && !combat.IsBlocking && hitTimer <= 0f && !motor.IsDodging)
             {
                 var gs = GestureState(gesture);
                 if (gesture == Gesture.Kneel) return gs;
