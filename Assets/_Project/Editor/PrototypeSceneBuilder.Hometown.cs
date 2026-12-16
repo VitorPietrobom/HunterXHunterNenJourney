@@ -412,7 +412,7 @@ namespace HunterAwakening.EditorTools
             dock.AddComponent<AreaSpawn>().SetId(AreaSpawn.Dock);
 
             // A fishing spot on the pier's side, looking out over the water.
-            var fishing = Empty("Fishing Spot", root.transform, new Vector3(1.3f, deckY + 1.05f, -PierLength * 0.45f), 90f, local: true);
+            var fishing = Empty("Fishing Spot", root.transform, new Vector3(1.3f, deckY + 0.13f, -PierLength * 0.45f), 90f, local: true);
             var spot = fishing.AddComponent<FishingSpot>();
             SetString(spot, "displayName", "Fishing Spot");
             SetFloat(spot, "interactRadius", 2.2f);

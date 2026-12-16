@@ -44,6 +44,8 @@ namespace HunterAwakening
         Vector3 bobberRest;
 
         public override bool IsBusy => phase != Phase.Idle;
+        /// <summary>The spot itself sits on the deck (the player is placed there); its label floats above.</summary>
+        public override Vector3 Position => transform.position + Vector3.up * 1f;
 
         public override string GetPrompt() => phase switch
         {

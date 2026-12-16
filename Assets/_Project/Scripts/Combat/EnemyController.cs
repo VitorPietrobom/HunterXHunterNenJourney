@@ -317,7 +317,9 @@ namespace HunterAwakening
         {
             get
             {
-                if (beastFlag < 0) beastFlag = GetComponent<Quadruped>() != null || GetComponent<BeastAnimator>() != null ? 1 : 0;
+                // Wolves, swamp beasts and Chimera Ants (insects) snarl and yelp rather than shout.
+                if (beastFlag < 0) beastFlag = GetComponent<Quadruped>() != null || GetComponent<BeastAnimator>() != null
+                                               || GetComponent<CreatureAnimator>() != null ? 1 : 0;
                 return beastFlag == 1;
             }
         }
@@ -337,6 +339,7 @@ namespace HunterAwakening
         /// <summary>0 effort (winding up), 1 pain, 2 going down. Pain is rate-limited so combos don't turn into a choir.</summary>
         void Speak(int kind)
         {
+            if (dummy) return; // straw doesn't shout
             if (kind == 1 && Time.time - lastVoice < 0.45f) return;
             lastVoice = Time.time;
             switch (kind)
