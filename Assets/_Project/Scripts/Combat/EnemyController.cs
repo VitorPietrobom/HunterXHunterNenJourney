@@ -309,6 +309,44 @@ namespace HunterAwakening
             if (adapted) PatternRead?.Invoke();
         }
 
+        // ------------------------------------------------------------------ Voice
+
+        float lastVoice = -10f;
+        int beastFlag = -1;
+        bool IsBeast
+        {
+            get
+            {
+                if (beastFlag < 0) beastFlag = GetComponent<Quadruped>() != null || GetComponent<BeastAnimator>() != null ? 1 : 0;
+                return beastFlag == 1;
+            }
+        }
+
+        /// <summary>Each opponent keeps one voice: from its name, deeper the more presence it has.</summary>
+        float VoicePitch
+        {
+            get
+            {
+                int h = 17;
+                foreach (char c in displayName ?? "") h = h * 31 + c;
+                float spread = 0.88f + (Mathf.Abs(h) % 1000) / 1000f * 0.3f;
+                return Mathf.Clamp(spread - presence * 0.006f, 0.72f, 1.2f);
+            }
+        }
+
+        /// <summary>0 effort (winding up), 1 pain, 2 going down. Pain is rate-limited so combos don't turn into a choir.</summary>
+        void Speak(int kind)
+        {
+            if (kind == 1 && Time.time - lastVoice < 0.45f) return;
+            lastVoice = Time.time;
+            switch (kind)
+            {
+                case 0: ImpactEffects.Effort(VoicePitch, IsBeast); break;
+                case 1: ImpactEffects.Pain(VoicePitch, IsBeast); break;
+                default: ImpactEffects.Down(VoicePitch, IsBeast); break;
+            }
+        }
+
         public HitResult ReceiveHit(HitInfo hit, out float dealt)
         {
             dealt = 0f;
@@ -356,6 +394,8 @@ namespace HunterAwakening
 
             dealt = health.TakeDamage(damage);
             flashTimer = 0.08f;
+            if (health.IsDead) Speak(2);
+            else if (result != HitResult.Guarded && dealt > 0f) Speak(1);
             if (result != HitResult.Guarded && dealt > 0f) hitFlash.Flash();
             if (health.IsDead)
             {
@@ -471,6 +511,7 @@ namespace HunterAwakening
             }
             // The tell: a sharp glint and a ring on the fist that's about to come at you.
             else ImpactEffects.Tell(fist, attackDamage >= 30f && !followUp);
+            if (power || UnityEngine.Random.value < (IsBeast ? 0.7f : 0.5f)) Speak(0);
         }
 
         bool OtherIsWindingUp()

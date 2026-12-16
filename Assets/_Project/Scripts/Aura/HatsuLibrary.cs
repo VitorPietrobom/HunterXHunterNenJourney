@@ -680,7 +680,8 @@ CONJURE nen.conjure({ shape, size | width, height, length, color, seconds (<=20)
                       at = foe | object | 'me' | x, z | ahead, follow = 'me' | foe | object, side, orbit = radius, orbit_speed,
                       speed, angle | target, spin, glow (0.1-4), touch = function(foe, obj), every, on_tick = function(foes_inside, obj),
                       on_end = function(obj) }) -> obj { object, x, z, kind }
-          shapes: sphere, cube, ring, pillar, blade, disc     colors: '#rrggbb' or { r, g, b }
+          shapes: sphere, cube, ring, pillar, blade, disc, spear (points along its travel), spikes (erupt from the ground),
+                  dome (a half-sphere on the ground), star (a flat four-point star; give it spin), fist     colors: '#rrggbb' or { r, g, b }
         nen.zone({ radius, ... same options }) -> a ring on the ground (use every + on_tick for what's inside)
         nen.tether(a, b, { color, width, seconds })   nen.move(obj, x, z | foe, seconds)   nen.launch(obj, foe | angle, speed)
         nen.where(obj) -> obj or nil   nen.remove(obj)
@@ -691,7 +692,9 @@ SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per 
 TIME    nen.after(seconds, fn)   nen.every(seconds, times, fn)   (timers and conjured things spend the power of the use that made them)
 MEMORY  nen.store(key, number | string | boolean | nil)   nen.recall(key [, default])   (saved with the game)
 SHOW    nen.say(text)  nen.callout(text [, foe | object])  nen.flash([foe | x, z])  nen.shake(0-1)  nen.slowmo(scale, seconds)
-        nen.sound('surge' | 'whoosh' | 'drum' | 'boom')
+        nen.sound('surge' | 'whoosh' | 'drum' | 'boom' | 'crack' | 'chime' | 'clang' | 'shout')
+        nen.pose(name, seconds) the Hunter's body: 'thrust' | 'jab' | 'slam' (palms to the ground) | 'brace' (guard up) |
+                 'focus' (fist drawn back) | 'leap' | 'evade' | 'kneel'  -- give every ability a pose that sells it
 LIMITS  each use can deal about cost/10 power in total (x1.25 with a vow, up to x1.5 more as it's mastered);
         24 conjured things at once; 64 timers;
         a call that runs too long is stopped.";

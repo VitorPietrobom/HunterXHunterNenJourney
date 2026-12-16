@@ -11,10 +11,10 @@ namespace HunterAwakening
     /// </summary>
     public class HatsuConstruct : MonoBehaviour
     {
-        public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line }
+        public enum Shape { Sphere, Cube, Ring, Pillar, Blade, Disc, Line, Spear, Spikes, Dome, Star, Fist }
 
         static Material baseMaterial;
-        static Mesh ringMesh;
+        static Mesh ringMesh, coneMesh, starMesh, domeMesh;
 
         public int Id { get; set; }
         public Shape Kind { get; private set; }
@@ -133,6 +133,69 @@ namespace HunterAwakening
                     body.transform.localScale = new Vector3(size.x * 0.12f, size.y * 0.25f, size.x);
                     Reach = size.x * 0.5f;
                     break;
+                case Shape.Spear:
+                    // A long cone pointing forward (+Z), the way it flies.
+                    body = MeshBody("Spear", ConeMesh());
+                    body.transform.localScale = new Vector3(size.x * 0.22f, size.x * 0.22f, Mathf.Max(size.z, size.x) * 1.4f);
+                    body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Reach = Mathf.Max(size.z, size.x) * 0.5f;
+                    break;
+                case Shape.Spikes:
+                {
+                    // A cluster of cones bursting up out of the ground, tallest in the middle.
+                    body = new GameObject("Spikes");
+                    var rng = new System.Random(Id * 7919 + (int)(Time.time * 1000f));
+                    int count = 7;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / (count - 1) + (float)rng.NextDouble() * 0.5f;
+                        float rad = i == 0 ? 0f : size.x * (0.25f + 0.25f * (float)rng.NextDouble());
+                        float h = size.y * (i == 0 ? 1.2f : 0.55f + 0.4f * (float)rng.NextDouble());
+                        var spike = MeshBody("Spike", ConeMesh());
+                        spike.transform.SetParent(body.transform, false);
+                        spike.transform.localPosition = new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
+                        spike.transform.localScale = new Vector3(size.x * 0.22f, h, size.x * 0.22f);
+                        spike.transform.localRotation = Quaternion.Euler(Mathf.Cos(a) * 14f * (rad > 0 ? 1 : 0), 0f, -Mathf.Sin(a) * 14f * (rad > 0 ? 1 : 0));
+                        spike.GetComponent<MeshRenderer>().sharedMaterial = material;
+                    }
+                    body.AddComponent<MeshRenderer>(); // keeps the shared setup below uniform (no mesh: draws nothing)
+                    Reach = size.x * 0.6f;
+                    break;
+                }
+                case Shape.Dome:
+                    body = MeshBody("Dome", DomeMesh());
+                    body.transform.localScale = new Vector3(size.x, size.y * 0.5f, size.x);
+                    Reach = size.x * 0.5f;
+                    break;
+                case Shape.Star:
+                    body = MeshBody("Star", StarMesh());
+                    body.transform.localScale = new Vector3(size.x, 1f, size.x);
+                    Reach = size.x * 0.5f;
+                    break;
+                case Shape.Fist:
+                {
+                    // A palm and four knuckles: reads as a giant aura fist from any angle.
+                    body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    body.name = "Fist";
+                    body.transform.localScale = new Vector3(size.x * 0.8f, size.x * 0.7f, size.x * 0.75f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var k = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        Destroy(k.GetComponent<Collider>());
+                        k.transform.SetParent(body.transform, false);
+                        k.transform.localPosition = new Vector3(-0.36f + i * 0.24f, 0.18f - Mathf.Abs(i - 1.5f) * 0.05f, 0.42f);
+                        k.transform.localScale = Vector3.one * 0.34f;
+                        k.GetComponent<MeshRenderer>().sharedMaterial = material;
+                    }
+                    var thumb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Destroy(thumb.GetComponent<Collider>());
+                    thumb.transform.SetParent(body.transform, false);
+                    thumb.transform.localPosition = new Vector3(-0.46f, -0.15f, 0.25f);
+                    thumb.transform.localScale = new Vector3(0.28f, 0.28f, 0.42f);
+                    thumb.GetComponent<MeshRenderer>().sharedMaterial = material;
+                    Reach = size.x * 0.5f;
+                    break;
+                }
                 case Shape.Cube:
                     body = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     body.transform.localScale = size;
@@ -157,6 +220,99 @@ namespace HunterAwakening
             glow.color = color;
             glow.range = Mathf.Clamp(Reach * 3f, 2f, 10f);
             glow.intensity = 1.5f;
+        }
+
+        static GameObject MeshBody(string name, Mesh mesh)
+        {
+            var go = new GameObject(name);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>();
+            return go;
+        }
+
+        /// <summary>A cone: base radius 0.5 at y = 0, tip at y = 1.</summary>
+        static Mesh ConeMesh()
+        {
+            if (coneMesh != null) return coneMesh;
+            const int segments = 20;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
+                var p0 = new Vector3(Mathf.Cos(a0) * 0.5f, 0f, Mathf.Sin(a0) * 0.5f);
+                var p1 = new Vector3(Mathf.Cos(a1) * 0.5f, 0f, Mathf.Sin(a1) * 0.5f);
+                int b = verts.Count;
+                verts.Add(p0); verts.Add(Vector3.up); verts.Add(p1);
+                tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+                b = verts.Count;
+                verts.Add(p0); verts.Add(p1); verts.Add(Vector3.zero);
+                tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+            }
+            coneMesh = new Mesh { name = "Nen cone" };
+            coneMesh.SetVertices(verts);
+            coneMesh.SetTriangles(tris, 0);
+            coneMesh.RecalculateNormals();
+            coneMesh.RecalculateBounds();
+            return coneMesh;
+        }
+
+        /// <summary>A flat four-point star, radius 0.5, lying in the XZ plane (both faces).</summary>
+        static Mesh StarMesh()
+        {
+            if (starMesh != null) return starMesh;
+            const int points = 4;
+            var verts = new List<Vector3> { Vector3.zero };
+            for (int i = 0; i < points * 2; i++)
+            {
+                float a = i * Mathf.PI / points;
+                float r = i % 2 == 0 ? 0.5f : 0.14f;
+                verts.Add(new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+            }
+            var tris = new List<int>();
+            for (int i = 0; i < points * 2; i++)
+            {
+                int a = 1 + i, b = 1 + (i + 1) % (points * 2);
+                tris.Add(0); tris.Add(b); tris.Add(a);
+                tris.Add(0); tris.Add(a); tris.Add(b);
+            }
+            starMesh = new Mesh { name = "Nen star" };
+            starMesh.SetVertices(verts);
+            starMesh.SetTriangles(tris, 0);
+            starMesh.RecalculateNormals();
+            starMesh.RecalculateBounds();
+            return starMesh;
+        }
+
+        /// <summary>A half-sphere of radius 0.5 sitting on y = 0 (height 0.5 before scaling; scaled y by 2 reads as radius).</summary>
+        static Mesh DomeMesh()
+        {
+            if (domeMesh != null) return domeMesh;
+            const int rings = 10, segments = 28;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int r = 0; r <= rings; r++)
+            {
+                float phi = r * Mathf.PI * 0.5f / rings;
+                for (int s = 0; s <= segments; s++)
+                {
+                    float th = s * Mathf.PI * 2f / segments;
+                    verts.Add(new Vector3(Mathf.Cos(phi) * Mathf.Cos(th), Mathf.Sin(phi) * 2f, Mathf.Cos(phi) * Mathf.Sin(th)) * 0.5f);
+                }
+            }
+            for (int r = 0; r < rings; r++)
+                for (int s = 0; s < segments; s++)
+                {
+                    int a = r * (segments + 1) + s, b = a + segments + 1;
+                    tris.Add(a); tris.Add(b); tris.Add(a + 1);
+                    tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
+                }
+            domeMesh = new Mesh { name = "Nen dome" };
+            domeMesh.SetVertices(verts);
+            domeMesh.SetTriangles(tris, 0);
+            domeMesh.RecalculateNormals();
+            domeMesh.RecalculateBounds();
+            return domeMesh;
         }
 
         /// <summary>A flat ring (annulus) on the ground, radius 1, for zones.</summary>

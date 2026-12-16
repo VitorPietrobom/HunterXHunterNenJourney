@@ -385,6 +385,7 @@ namespace HunterAwakening
             phaseTimer = StartupDuration;
             P.AddExertion(spec.heavy ? 0.6f : 0.25f);
             ImpactEffects.Swing(spec.heavy);
+            if (spec.heavy && UnityEngine.Random.value < 0.45f) ImpactEffects.PlayerEffort();
             AttackStarted?.Invoke(spec);
         }
 

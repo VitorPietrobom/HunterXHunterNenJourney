@@ -36,15 +36,37 @@ The first playable vertical slice exists: three area scenes (built by **Hunter A
 
 ## 🎮 Playtest feedback (Dec 2026)
 
-- [ ] 🔥 **Nen shows up before discovery**: enemies in the training grounds use Nen, so a new player sees it at once. Keep rivals Nen-free until `Quests.NenKnown`.
-- [ ] 🔥 **Water divination is wrong**: a Conjurer's glass gave Manipulator. Check the result maps to the player's own category.
-- [ ] 🔥 **The Hatsu interview is biased**: it keeps asking how you fight and ends by asking which ability you want. Ask about personality and values, and infer the ability.
-- [ ] ⭐ **More to do early**, and the **Pro Hunter licence should be hard**: a real exam with failure, not a natural next step.
-- [ ] ⭐ **Lock each Nen ability behind something**: a Nen level, a quest or an encounter.
-- [ ] ⭐ **Aura should grow with power**: a thin layer at low output and size, a towering aura only at high values.
-- [ ] ⭐ **Night is too dark.** Add a **bench** for a short rest and a **bed** that skips to morning.
-- [ ] ⭐ **Nen abilities look samey**: few shapes and animations. Ideas: per-ability clips (charge, throw, channel), projectile and beam and area shapes, and per-category VFX.
-- [ ] ⭐ **Sound**: real impact sounds, enemy sounds and grunts, maybe voice lines (e.g. generated with ElevenLabs).
+- [x] ✅ **Nen shows up before discovery**: rival auras stay hidden until `Quests.NenKnown`.
+- [x] ✅ **Water divination is wrong**: the glass was right; the bias came from the AI interview, which pushed Manipulator. Fixed with the interview below. An existing save can change its type on the dashboard's Hatsu page.
+- [x] ✅ **The Hatsu interview is biased**: it now asks about personality only (a secret, a festival, what you want most, what you'd carry forever). The AI is told never to ask about fighting or abilities, and must explain which answers point to the type. Ties go to the latest answer.
+- [x] ✅ **The Pro Hunter licence is hard**:
+  - The bar is 28 in Strength, Speed and Endurance, plus a win over the Street Scrapper.
+  - The marathon is tighter, the Wilds are shorter and meaner, and the Seasoned Examinee is much tougher.
+  - Failing locks the booth for 4 training sessions.
+- [x] ✅ **More to do early**:
+  - Pier fishing: strike on the bite, then a reel-in game. Five fish, including a night-only Moon Eel.
+  - An odd-jobs delivery board in the plaza, timed to your speed, with tips.
+  - Two side quests for them.
+- [x] ✅ **Each Nen ability is locked behind something**:
+  - Zetsu needs Ten mastery 8. Gyo needs Ten 15 and Ren 12.
+  - The Hatsu's techniques open at mastery 15, 35 and 60.
+- [x] ✅ **Aura grows with power**: a thin layer at low output, a towering aura only at high power × output.
+- [x] ✅ **Night is too dark**: a brighter moon and ambient light.
+  - The bench is a short rest (60% health, 40% aura).
+  - The new bed sleeps to 07:00 and fully restores you.
+- [x] ✅ **Nen abilities look samey**, first pass:
+  - New construct shapes: spear, spikes, dome, star, fist.
+  - `nen.pose(...)` plays a body gesture: thrust, jab, slam, brace, focus, leap, evade, kneel.
+  - More `nen.sound` cues.
+  - The AI prompt now asks every ability to use a pose.
+  - Still to do: dedicated cast/throw/channel clips from Mixamo, and per-category VFX (Transmuter crackle, Conjurer materialise, Emitter trails).
+- [x] ✅ **Sound**, first pass:
+  - Hits layer a contact smack over the thud.
+  - Opponents shout on wind-ups, grunt when hit and groan when they go down. Each has its own voice pitch.
+  - Beasts snarl and yelp.
+  - The Hunter shouts on some heavy swings.
+  - All synthesised, no assets.
+  - Still to do: recorded or ElevenLabs voice lines. This needs an ElevenLabs account and API key; lines could be generated once and saved as assets.
 - [ ] ◻️ **Character looks clumsy**: see *Player model & animation*.
 
 ---

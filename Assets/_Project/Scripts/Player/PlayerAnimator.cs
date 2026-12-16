@@ -140,6 +140,51 @@ namespace HunterAwakening
             player.Motor.Dodged -= OnDodged;
         }
 
+        // ------------------------------------------------------------------ Gestures (Hatsu: nen.pose)
+
+        /// <summary>The body moves a Hatsu can ask for, built from the clips the character already has.</summary>
+        public enum Gesture { None, Thrust, Jab, Slam, Brace, Focus, Leap, Evade, Kneel }
+
+        Gesture gesture;
+        float gestureTimer, gestureDuration;
+
+        /// <summary>
+        /// Plays a gesture over <paramref name="seconds"/> (it overrides locomotion, not attacks, hits or dodges).
+        /// Thrust and Jab punch through; Slam drops into a crouch with the palms down; Brace raises the guard and holds;
+        /// Focus draws the fist back and holds it cocked; Leap is a tuck jump; Evade a sidestep; Kneel sits.
+        /// </summary>
+        public void PlayGesture(Gesture g, float seconds)
+        {
+            gesture = g;
+            gestureDuration = gestureTimer = Mathf.Clamp(seconds, 0.2f, 4f);
+            if (g == Gesture.None) { gestureTimer = 0f; return; }
+            Enter(GestureState(g), 0f, true);
+        }
+
+        static State GestureState(Gesture g) => g switch
+        {
+            Gesture.Thrust or Gesture.Focus => State.PunchHeavy,
+            Gesture.Jab => State.PunchLight,
+            Gesture.Slam => State.Squat,
+            Gesture.Brace => State.Block,
+            Gesture.Leap => State.Jump,
+            Gesture.Evade => State.Dodge,
+            _ => State.SitIdle,
+        };
+
+        /// <summary>How far through its clip a gesture plays (then holds there until its time is up).</summary>
+        float GestureEnd(Gesture g) => g switch
+        {
+            Gesture.Thrust => heavyEnd,
+            Gesture.Jab => lightEnd,
+            Gesture.Slam => 0.45f, // the bottom of the squat
+            Gesture.Brace => blockHold,
+            Gesture.Focus => rockHold,
+            Gesture.Leap => jumpLanding,
+            Gesture.Evade => dodgeEnd,
+            _ => 1f,
+        };
+
         /// <summary>Plays one squat rep over the given duration (lift drill).</summary>
         public void PlayRep(float duration)
         {
@@ -194,6 +239,7 @@ namespace HunterAwakening
 
             hitTimer -= dt;
             dodgeTimer -= dt;
+            gestureTimer -= dt;
             repTimer -= dt;
             if (airborne)
             {
@@ -223,6 +269,17 @@ namespace HunterAwakening
                     // Between reps the clip is held on its standing frame.
                     playback = repTimer > 0f ? Length(State.Squat) * squatEnd / repDuration : 0f;
                     return State.Squat;
+            }
+
+            if (gestureTimer > 0f && !combat.IsAttacking && hitTimer <= 0f && !motor.IsDodging)
+            {
+                var gs = GestureState(gesture);
+                if (gesture == Gesture.Kneel) return gs;
+                var info = animator.GetCurrentAnimatorStateInfo(0);
+                bool done = info.shortNameHash == Hashes[(int)gs] && info.normalizedTime >= GestureEnd(gesture);
+                // Reach the gesture's key frame in the first ~60% of its time, then hold it.
+                playback = done ? 0f : GestureEnd(gesture) * Length(gs) / Mathf.Max(0.12f, gestureDuration * 0.6f);
+                return gs;
             }
 
             if (combat.IsChargingRock)

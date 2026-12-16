@@ -19,6 +19,8 @@ namespace HunterAwakening
         ParticleSystem sparks;
         AudioSource[] sources;
         int nextSource;
+        AudioClip[] smacks, efforts, pains;
+        AudioClip groan, growl, snarl, yelp;
         AudioClip thud, crack, clang, block, whoosh, hurt, boom, surge, drum, chime, dull, buzz, fanfare, tell, stepSoft, stepWood, stepStone, land, blip, warn, counter, howl;
 
         static readonly Color HitColor = new Color(1f, 0.9f, 0.6f);
@@ -118,6 +120,7 @@ namespace HunterAwakening
                 float env = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((2.4f - t) / 0.6f);
                 return (Mathf.Sin(2f * Mathf.PI * howlPhase) * 0.5f + Mathf.Sin(4f * Mathf.PI * howlPhase) * 0.12f + Noise(rng) * 0.05f) * env;
             });
+            BuildVoices(rng);
             float low = 0f;
             whoosh = Synth("Whoosh", 0.3f, t =>
             {
@@ -137,6 +140,7 @@ namespace HunterAwakening
         {
             Burst(at, ren ? RenColor : HitColor, heavy ? 22 : 12, heavy ? 1.3f : 1f);
             Play(i => i.thud, heavy ? 1f : 0.7f, heavy ? 0.85f : 1.05f);
+            Play(i => Pick(i.smacks), heavy ? 0.75f : 0.55f, heavy ? 0.85f : 1f, 0.1f); // the slap of the contact on top of the body thud
         }
 
         public static void GuardBreak(Vector3 at)
@@ -167,6 +171,8 @@ namespace HunterAwakening
         {
             Burst(at, HurtColor, 10, 0.9f);
             Play(i => i.hurt, 0.8f, 1f);
+            Play(i => Pick(i.smacks), 0.5f, 0.9f, 0.1f);
+            if (UnityEngine.Random.value < 0.6f) Play(i => Pick(i.pains), 0.32f, 1.12f, 0.05f);
         }
 
         public static void Ko(Vector3 at)
@@ -204,6 +210,36 @@ namespace HunterAwakening
 
         public static void Swing(bool heavy) => Play(i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
         public static void Dodge() => Play(i => i.whoosh, 0.45f, 1f);
+
+        // ------------------------------------------------------------------ Voices
+
+        /// <summary>
+        /// A fighter's voice: <paramref name="pitch"/> sets the voice (about 0.8 deep .. 1.25 high); beasts snarl,
+        /// yelp and growl instead of shouting.
+        /// </summary>
+        public static void Effort(float pitch, bool beast)
+        {
+            if (beast) Play(i => i.snarl, 0.5f, pitch, 0.08f);
+            else Play(i => Pick(i.efforts), 0.42f, pitch, 0.05f);
+        }
+
+        public static void Pain(float pitch, bool beast)
+        {
+            if (beast) Play(i => i.yelp, 0.42f, pitch, 0.1f);
+            else Play(i => Pick(i.pains), 0.45f, pitch, 0.05f);
+        }
+
+        public static void Down(float pitch, bool beast)
+        {
+            if (beast) Play(i => i.yelp, 0.55f, pitch * 0.8f, 0.05f);
+            else Play(i => i.groan, 0.5f, pitch, 0.04f);
+        }
+
+        /// <summary>A beast's warning rumble as it squares up.</summary>
+        public static void Growl(float pitch) => Play(i => i.growl, 0.45f, pitch, 0.1f);
+
+        /// <summary>The player's own shout on a heavy swing.</summary>
+        public static void PlayerEffort() => Play(i => Pick(i.efforts), 0.24f, 1.15f, 0.05f);
 
         // ------------------------------------------------------------------ Movement
 
@@ -378,6 +414,94 @@ namespace HunterAwakening
         {
             float k = (to - from) / length;
             return Mathf.Sin(2f * Mathf.PI * (from * t + 0.5f * k * t * t));
+        }
+
+        static AudioClip Pick(AudioClip[] clips) => clips == null || clips.Length == 0 ? null : clips[UnityEngine.Random.Range(0, clips.Length)];
+
+        /// <summary>
+        /// A two-pole resonator: the vocal tract's formant at <paramref name="freq"/>. Running a buzzing glottal source
+        /// through two or three of these turns a sawtooth into a vowel.
+        /// </summary>
+        sealed class Formant
+        {
+            readonly float a1, a2, gain;
+            float y1, y2;
+            public Formant(float freq, float bandwidth)
+            {
+                float r = Mathf.Exp(-Mathf.PI * bandwidth / SampleRate);
+                a1 = 2f * r * Mathf.Cos(2f * Mathf.PI * freq / SampleRate);
+                a2 = -r * r;
+                gain = 1f - r;
+            }
+            public float Step(float x)
+            {
+                float y = gain * x + a1 * y1 + a2 * y2;
+                y2 = y1; y1 = y;
+                return y;
+            }
+        }
+
+        /// <summary>
+        /// One shout: a glottal buzz gliding from <paramref name="f0From"/> to <paramref name="f0To"/> Hz through vowel
+        /// formants, with breath noise and a shaped envelope (fast attack, held, falling away).
+        /// </summary>
+        static AudioClip Vocal(string name, float seconds, float f0From, float f0To, float[] formants, float breath, float attack,
+                               System.Random rng, float rough = 0f)
+        {
+            var bank = new Formant[formants.Length];
+            for (int i = 0; i < formants.Length; i++) bank[i] = new Formant(formants[i], 80f + formants[i] * 0.08f);
+            float phase = 0f, peak = 0f;
+            var data = new float[Mathf.CeilToInt(seconds * SampleRate)];
+            for (int n = 0; n < data.Length; n++)
+            {
+                float t = (float)n / SampleRate, u = t / seconds;
+                float f0 = Mathf.Lerp(f0From, f0To, u * u * (3f - 2f * u)) * (1f + 0.012f * Mathf.Sin(2f * Mathf.PI * 5.5f * t));
+                if (rough > 0f) f0 *= 1f + rough * Noise(rng) * 0.25f;
+                phase += f0 / SampleRate;
+                phase -= Mathf.Floor(phase);
+                float source = (1f - 2f * phase) * 0.6f + Noise(rng) * breath;
+                float env = Mathf.Clamp01(t / attack) * Mathf.Pow(1f - u, 1.6f);
+                if (rough > 0f) env *= 0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 28f * t);
+                float y = 0f;
+                for (int i = 0; i < bank.Length; i++) y += bank[i].Step(source) * (i == 0 ? 1f : 0.55f / i);
+                data[n] = y * env;
+                peak = Mathf.Max(peak, Mathf.Abs(data[n]));
+            }
+            if (peak > 0f) for (int n = 0; n < data.Length; n++) data[n] *= 0.8f / peak;
+            var clip = AudioClip.Create(name, data.Length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        void BuildVoices(System.Random rng)
+        {
+            float[] ah = { 730f, 1090f, 2440f }, uh = { 520f, 1190f, 2390f }, eh = { 530f, 1840f, 2480f }, oh = { 570f, 840f, 2410f };
+            efforts = new[]
+            {
+                Vocal("Effort Hah", 0.26f, 165f, 125f, ah, 0.35f, 0.012f, rng),
+                Vocal("Effort Hyah", 0.34f, 150f, 190f, eh, 0.3f, 0.02f, rng),
+                Vocal("Effort Hup", 0.2f, 140f, 120f, uh, 0.45f, 0.008f, rng),
+            };
+            pains = new[]
+            {
+                Vocal("Pain Ugh", 0.3f, 150f, 95f, uh, 0.4f, 0.01f, rng),
+                Vocal("Pain Agh", 0.26f, 185f, 120f, ah, 0.35f, 0.01f, rng),
+                Vocal("Pain Oof", 0.22f, 135f, 100f, oh, 0.55f, 0.006f, rng),
+            };
+            groan = Vocal("Groan", 0.95f, 130f, 72f, oh, 0.3f, 0.04f, rng);
+            snarl = Vocal("Snarl", 0.38f, 210f, 150f, new[] { 800f, 1500f }, 0.9f, 0.015f, rng, 0.5f);
+            yelp = Vocal("Yelp", 0.26f, 720f, 380f, new[] { 900f, 1700f }, 0.25f, 0.005f, rng);
+            growl = Vocal("Growl", 1.1f, 62f, 55f, new[] { 380f, 900f }, 1.1f, 0.12f, rng, 0.9f);
+
+            // Contact slaps: a short band of noise around 1–2 kHz (the "smack") with a low knock under it.
+            smacks = new AudioClip[3];
+            for (int v = 0; v < smacks.Length; v++)
+            {
+                var band = new Formant(1300f + 450f * v, 900f);
+                float knock = 190f + 50f * v;
+                smacks[v] = Synth("Smack " + v, 0.1f, t => band.Step(Noise(rng)) * 1.0f * Mathf.Exp(-t * 75f)
+                                                           + Mathf.Sin(2f * Mathf.PI * knock * t) * 0.45f * Mathf.Exp(-t * 45f));
+            }
         }
 
         static float Noise(System.Random rng) => (float)(rng.NextDouble() * 2.0 - 1.0);

@@ -831,8 +831,25 @@ namespace HunterAwakening
             return n;
         }
 
+        static readonly Dictionary<string, PlayerAnimator.Gesture> Gestures = new Dictionary<string, PlayerAnimator.Gesture>
+        {
+            ["thrust"] = PlayerAnimator.Gesture.Thrust, ["punch"] = PlayerAnimator.Gesture.Thrust, ["strike"] = PlayerAnimator.Gesture.Thrust,
+            ["jab"] = PlayerAnimator.Gesture.Jab, ["point"] = PlayerAnimator.Gesture.Jab,
+            ["slam"] = PlayerAnimator.Gesture.Slam, ["ground"] = PlayerAnimator.Gesture.Slam, ["crouch"] = PlayerAnimator.Gesture.Slam,
+            ["brace"] = PlayerAnimator.Gesture.Brace, ["guard"] = PlayerAnimator.Gesture.Brace,
+            ["focus"] = PlayerAnimator.Gesture.Focus, ["charge"] = PlayerAnimator.Gesture.Focus, ["windup"] = PlayerAnimator.Gesture.Focus,
+            ["leap"] = PlayerAnimator.Gesture.Leap, ["jump"] = PlayerAnimator.Gesture.Leap,
+            ["evade"] = PlayerAnimator.Gesture.Evade, ["sidestep"] = PlayerAnimator.Gesture.Evade,
+            ["kneel"] = PlayerAnimator.Gesture.Kneel, ["meditate"] = PlayerAnimator.Gesture.Kneel, ["none"] = PlayerAnimator.Gesture.None,
+        };
+
         static readonly Dictionary<string, HatsuConstruct.Shape> Shapes = new Dictionary<string, HatsuConstruct.Shape>
         {
+            ["spear"] = HatsuConstruct.Shape.Spear, ["lance"] = HatsuConstruct.Shape.Spear, ["arrow"] = HatsuConstruct.Shape.Spear, ["needle"] = HatsuConstruct.Shape.Spear,
+            ["spikes"] = HatsuConstruct.Shape.Spikes, ["thorns"] = HatsuConstruct.Shape.Spikes, ["eruption"] = HatsuConstruct.Shape.Spikes,
+            ["dome"] = HatsuConstruct.Shape.Dome, ["barrier"] = HatsuConstruct.Shape.Dome,
+            ["star"] = HatsuConstruct.Shape.Star, ["shuriken"] = HatsuConstruct.Shape.Star,
+            ["fist"] = HatsuConstruct.Shape.Fist, ["hand"] = HatsuConstruct.Shape.Fist,
             ["sphere"] = HatsuConstruct.Shape.Sphere, ["ball"] = HatsuConstruct.Shape.Sphere, ["orb"] = HatsuConstruct.Shape.Sphere,
             ["cube"] = HatsuConstruct.Shape.Cube, ["box"] = HatsuConstruct.Shape.Cube, ["wall"] = HatsuConstruct.Shape.Cube,
             ["ring"] = HatsuConstruct.Shape.Ring, ["zone"] = HatsuConstruct.Shape.Ring,
@@ -850,7 +867,8 @@ namespace HunterAwakening
             float size = Mathf.Clamp(Opt(opts, "size", Opt(opts, "radius", shape == HatsuConstruct.Shape.Ring ? 3f : 1f)), 0.1f, 12f);
             var dims = new Vector3(Mathf.Clamp(Opt(opts, "width", size), 0.1f, 12f), Mathf.Clamp(Opt(opts, "height", size), 0.1f, 8f),
                 Mathf.Clamp(Opt(opts, "length", size), 0.1f, 12f));
-            bool grounded = shape == HatsuConstruct.Shape.Ring || shape == HatsuConstruct.Shape.Disc || shape == HatsuConstruct.Shape.Pillar;
+            bool grounded = shape == HatsuConstruct.Shape.Ring || shape == HatsuConstruct.Shape.Disc || shape == HatsuConstruct.Shape.Pillar
+                            || shape == HatsuConstruct.Shape.Spikes || shape == HatsuConstruct.Shape.Dome;
             float lift = Mathf.Clamp(Opt(opts, "lift", grounded ? 0f : 1.1f), -1f, 8f);
             Vector3 at = Point(opts, 1.5f);
             at.y = transform.position.y + lift;
@@ -1391,6 +1409,13 @@ namespace HunterAwakening
                 HitFeedback.SlowMotion(Mathf.Clamp(Num(a, 0, 0.5f), 0.3f, 1f), Mathf.Clamp(Num(a, 1, 0.4f), 0f, 1f));
                 return DynValue.Nil;
             });
+            Fn("pose", a =>
+            {
+                string name = (Arg(a, 0).CastToString() ?? "").Trim().ToLowerInvariant();
+                if (!Gestures.TryGetValue(name, out var g) || player == null || player.Animation == null) return DynValue.False;
+                player.Animation.PlayGesture(g, Num(a, 1, 0.6f));
+                return DynValue.True;
+            });
             Fn("sound", a =>
             {
                 switch ((Arg(a, 0).CastToString() ?? "").ToLowerInvariant())
@@ -1398,6 +1423,10 @@ namespace HunterAwakening
                     case "whoosh": ImpactEffects.Swing(true); break;
                     case "drum": ImpactEffects.ChantBeat(1); break;
                     case "boom": ImpactEffects.RockThrow(1f); break;
+                    case "crack": ImpactEffects.GuardBreak(transform.position + transform.forward + Vector3.up); break;
+                    case "chime": ImpactEffects.TrainingStep(transform.position + Vector3.up * 1.5f, 4); break;
+                    case "clang": ImpactEffects.Parry(transform.position + transform.forward + Vector3.up); break;
+                    case "shout": ImpactEffects.PlayerEffort(); break;
                     default: ImpactEffects.RenRaise(1f); break; // "surge"
                 }
                 return DynValue.Nil;
