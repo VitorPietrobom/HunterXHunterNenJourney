@@ -16,6 +16,7 @@ Shader "Hidden/HunterAwakening/AuraSilhouette"
 
         float2 _AuraRadius;      // blur reach in UV (x, y)
         float _AuraTime, _AuraOpacity;
+        float _AuraRise;         // 1+: a huge aura towers upward instead of swelling into a blob around the body
         TEXTURE2D_X(_AuraMask);
 
         #define TAPS 20
@@ -41,7 +42,7 @@ Shader "Hidden/HunterAwakening/AuraSilhouette"
                 float x = k / (float)TAPS;
                 float w = exp(-x * x * 2.5);
                 // Reach further up than down: a pixel above the head gathers from the body below it, so the aura rises.
-                float reach = x > 0 ? 1.8 : 0.55;
+                float reach = x > 0 ? 1.8 * max(_AuraRise, 1.0) : 0.55;
                 sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, i.texcoord - float2(0, x * reach * _AuraRadius.y)) * w;
                 weight += w;
             }
@@ -65,7 +66,7 @@ Shader "Hidden/HunterAwakening/AuraSilhouette"
             float n1 = Fbm(p * float2(1.0, 0.55) + float2(0, -_AuraTime * 1.1));
             float n2 = Fbm(p * float2(1.3, 0.6) + float2(5.2, -_AuraTime * 1.5));
             // The edge wavers and drifts upward (sampling a little below and to the side).
-            float2 warp = float2(n1 - 0.5, -abs(n2 - 0.35)) * _AuraRadius * 0.45;
+            float2 warp = float2(n1 - 0.5, -abs(n2 - 0.35) * max(_AuraRise, 1.0)) * _AuraRadius * 0.45;
             float4 field = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + warp);
             float body = SAMPLE_TEXTURE2D_X(_AuraMask, sampler_LinearClamp, uv).a;
 

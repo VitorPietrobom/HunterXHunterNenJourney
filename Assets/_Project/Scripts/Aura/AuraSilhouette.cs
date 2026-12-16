@@ -19,6 +19,8 @@ namespace HunterAwakening
         float SilhouetteStrength { get; }
         /// <summary>How far (metres) the aura stands off the body.</summary>
         float SilhouetteReach { get; }
+        /// <summary>1 or more: how much taller than its reach the aura towers above the head and shoulders.</summary>
+        float SilhouetteRise { get; }
         Vector3 SilhouetteCenter { get; }
     }
 
@@ -74,7 +76,7 @@ namespace HunterAwakening
             {
                 public readonly List<(Renderer renderer, Material material, int submesh)> draws = new List<(Renderer, Material, int)>();
                 public Vector2 radiusUV;
-                public float radiusPx;
+                public float radiusPx, rise;
             }
 
             /// <summary>More auras than this on screen share the last group's pass (at the largest of their reaches).</summary>
@@ -122,10 +124,12 @@ namespace HunterAwakening
                         g = groups[used++];
                         g.draws.Clear();
                         g.radiusPx = 0f;
+                        g.rise = 1f;
                     }
                     else g = groups[used - 1];
                     // The blur's reach: the visible band comes out at roughly half of it.
                     g.radiusPx = Mathf.Max(g.radiusPx, s.SilhouetteReach * 2.2f * pixelsPerMetre);
+                    g.rise = Mathf.Max(g.rise, s.SilhouetteRise);
                     float a = Mathf.Clamp01(s.SilhouetteStrength);
                     Color c = s.SilhouetteColor;
                     s.SilhouetteMaterial.SetColor("_Color", new Color(c.r * a, c.g * a, c.b * a, a));
@@ -170,6 +174,7 @@ namespace HunterAwakening
                     if (group.draws.Count == 0) continue;
                     var composite = Composite(gi);
                     composite.SetVector("_AuraRadius", group.radiusUV);
+                    composite.SetFloat("_AuraRise", group.rise);
                     composite.SetFloat("_AuraTime", Time.time);
                     composite.SetFloat("_AuraOpacity", 0.85f);
 

@@ -85,13 +85,19 @@ namespace HunterAwakening
         readonly List<Renderer> bodyRenderers = new List<Renderer>();
         Material silhouetteMaterial;
         Color silhouetteColor;
-        float silhouetteStrength, silhouetteReach;
+        float silhouetteStrength, silhouetteReach, silhouetteRise = 1f;
+        /// <summary>
+        /// The thickest the glow stands off the body. Past it the outline blurs into one shapeless egg (arms, legs and
+        /// head melt together), so a bigger aura grows upward instead: taller tongues off the head and shoulders.
+        /// </summary>
+        const float MaxSideReach = 0.75f;
 
         public IReadOnlyList<Renderer> SilhouetteRenderers => bodyRenderers;
         public Material SilhouetteMaterial => silhouetteMaterial;
         public Color SilhouetteColor => silhouetteColor;
         public float SilhouetteStrength => isActiveAndEnabled ? silhouetteStrength : 0f;
         public float SilhouetteReach => silhouetteReach;
+        public float SilhouetteRise => silhouetteRise;
         public Vector3 SilhouetteCenter => transform.position + Vector3.up * 1f;
 
         void OnEnable() => AuraSilhouette.Register(this);
@@ -503,7 +509,10 @@ namespace HunterAwakening
                 // One soft shape around the silhouette (AuraSilhouette), in the aura's colour; Ten paler and calmer.
                 silhouetteColor = Color.Lerp(Color.white, color, look == AuraLook.Broken ? 0.85f : calm ? 0.3f : 0.7f);
                 silhouetteStrength = Mathf.Clamp01((current.alpha * sputter + flash * 0.5f) * 1.4f);
-                silhouetteReach = current.thickness + flash * 0.1f;
+                float reach = current.thickness + flash * 0.1f;
+                silhouetteReach = Mathf.Min(reach, MaxSideReach);
+                // The excess goes into height, at a gentler rate (a 1.3 m aura rises ~1.4x, not 1.7x).
+                silhouetteRise = 1f + 0.6f * Mathf.Max(0f, reach / MaxSideReach - 1f);
             }
 
             Color hot = Color.Lerp(color, Color.white, 0.2f);
@@ -658,14 +667,16 @@ namespace HunterAwakening
                     l.flameHeight = 0.01f + 0.07f * presence;
                     // Past a seasoned hunter's size (presence ~5-7) these keep growing, just more slowly, instead of
                     // stopping dead: a 5,000 aura has to read clearly bigger than a 2,000 one.
-                    l.surfaceSize *= Grow(presence, 0.3f, 0.32f, 5f, 0.15f);
+                    l.surfaceSize *= Mathf.Min(Grow(presence, 0.3f, 0.32f, 5f, 0.05f), 2.2f);
                     l.surfaceOut *= Grow(presence, 0.2f, 0.45f, 5f, 0.2f);
+                    l.rise *= Grow(presence, 1f, 0f, 6f, 0.12f); // a huge aura pours upward, not outward
                     l.surfaceRate *= Mathf.Min(Grow(presence, 0.5f, 0.35f, 6f, 0.12f), 4f);
                     l.tendrilRate = 0f; // the aura is one shape: no separate ribbons
                     l.tendrilSpeed *= Mathf.Min(0.8f + 0.1f * presence, 1.3f);
                     l.tendrilWidth *= 0.6f;
-                    l.light *= Mathf.Min(Grow(presence, 0.35f, 0.4f, 7f, 0.12f), 5f);
-                    l.ground *= Mathf.Min(Grow(presence, 0.3f, 0.4f, 7f, 0.12f), 5f);
+                    // Light and the ground pool level off: more washes the hunter and the floor out to white.
+                    l.light *= Mathf.Min(0.35f + 0.4f * presence, 3.2f);
+                    l.ground *= Mathf.Min(0.3f + 0.4f * presence, 3f);
                     break;
                 default: return default; // None (Zetsu) and Gyo: no body aura
             }
