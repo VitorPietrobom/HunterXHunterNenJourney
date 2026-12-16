@@ -103,11 +103,18 @@ namespace HunterAwakening
         public static float RenMovingDrainMultiplier(double sustained) => 1f + 0.5f / (1f + 0.6f * G(sustained));
 
         /// <summary>
-        /// How large the aura burns at full output: 1 at awakening, growing with Max Output, Aura Capacity and Ren mastery
-        /// (about 6 for a hunter in the thousands). The player's output percentage scales it down from there.
+        /// How large the aura burns at full output (visual only): 1 at awakening, growing with Max Output, Aura Capacity
+        /// and Ren mastery. Max Output grows it on a power curve, not a log, so every jump in the thousands still shows:
+        /// about 9 at 2,000, 12.5 at 5,000 and the cap of 16 near 15,000. The output percentage scales it down from there.
         /// </summary>
         public static float AuraPower(double maxOutput, double capacity, float renMastery)
-            => Mathf.Min(1f + 0.6f * G(maxOutput) + 0.2f * G(capacity) + 0.5f * Mathf.Clamp01(renMastery / 100f), 8f);
+        {
+            double over = System.Math.Max(0.0, maxOutput - PlayerState.Baseline) / 10.0;
+            float output = 0.9f * ((float)System.Math.Pow(1.0 + over, 0.4) - 1f);
+            return Mathf.Min(1f + output + 0.2f * G(capacity) + 0.5f * Mathf.Clamp01(renMastery / 100f), MaxAuraPower);
+        }
+
+        public const float MaxAuraPower = 16f;
 
         public static float RenStagger(double maxOutput) => Mathf.Min(0.35f + 0.1f * G(maxOutput), 0.9f);
         public static float RenKnockback(double maxOutput) => Mathf.Min(2.5f + 1.5f * G(maxOutput), 8f);

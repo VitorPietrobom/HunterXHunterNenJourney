@@ -134,7 +134,9 @@ namespace HunterAwakening.Tests
             Assert.Greater(StatEffects.AuraPower(10, 40, 0), StatEffects.AuraPower(10, 10, 0), "Aura Capacity enlarges the aura");
             Assert.Greater(StatEffects.AuraPower(10, 10, 60), StatEffects.AuraPower(10, 10, 0), "Ren mastery enlarges the aura");
             Assert.Greater(StatEffects.AuraPower(2500, 2500, 100), 5f, "a hunter in the thousands burns several times a beginner's size");
-            Assert.LessOrEqual(StatEffects.AuraPower(1e9, 1e9, 1000), 8f);
+            Assert.LessOrEqual(StatEffects.AuraPower(1e9, 1e9, 1000), StatEffects.MaxAuraPower);
+            Assert.Greater(StatEffects.AuraPower(5000, 5000, 100), StatEffects.AuraPower(2000, 2000, 100) * 1.3f,
+                "5,000 must read clearly bigger than 2,000");
         }
 
         [Test]

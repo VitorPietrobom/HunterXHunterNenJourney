@@ -610,6 +610,9 @@ namespace HunterAwakening
             groundGlow.position = new Vector3(transform.position.x, transform.position.y + 0.03f, transform.position.z);
         }
 
+        /// <summary>a + b·p up to the knee, then a gentler <paramref name="tail"/> slope beyond it.</summary>
+        static float Grow(float p, float a, float b, float knee, float tail) => a + b * Mathf.Min(p, knee) + tail * Mathf.Max(0f, p - knee);
+
         static Look TargetLook(AuraLook look, float presence, float strength)
         {
             Look l;
@@ -653,14 +656,16 @@ namespace HunterAwakening
                     // master at full output (presence 8).
                     l.thickness = 0.02f + 0.1f * presence;
                     l.flameHeight = 0.01f + 0.07f * presence;
-                    l.surfaceSize *= Mathf.Min(0.3f + 0.32f * presence, 2f);
-                    l.surfaceOut *= Mathf.Min(0.2f + 0.45f * presence, 2.6f);
-                    l.surfaceRate *= Mathf.Min(0.5f + 0.35f * presence, 2.8f);
+                    // Past a seasoned hunter's size (presence ~5-7) these keep growing, just more slowly, instead of
+                    // stopping dead: a 5,000 aura has to read clearly bigger than a 2,000 one.
+                    l.surfaceSize *= Grow(presence, 0.3f, 0.32f, 5f, 0.15f);
+                    l.surfaceOut *= Grow(presence, 0.2f, 0.45f, 5f, 0.2f);
+                    l.surfaceRate *= Mathf.Min(Grow(presence, 0.5f, 0.35f, 6f, 0.12f), 4f);
                     l.tendrilRate = 0f; // the aura is one shape: no separate ribbons
                     l.tendrilSpeed *= Mathf.Min(0.8f + 0.1f * presence, 1.3f);
                     l.tendrilWidth *= 0.6f;
-                    l.light *= Mathf.Min(0.35f + 0.4f * presence, 3.2f);
-                    l.ground *= Mathf.Min(0.3f + 0.4f * presence, 3.2f);
+                    l.light *= Mathf.Min(Grow(presence, 0.35f, 0.4f, 7f, 0.12f), 5f);
+                    l.ground *= Mathf.Min(Grow(presence, 0.3f, 0.4f, 7f, 0.12f), 5f);
                     break;
                 default: return default; // None (Zetsu) and Gyo: no body aura
             }

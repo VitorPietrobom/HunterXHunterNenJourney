@@ -18,7 +18,7 @@ Shader "Hidden/HunterAwakening/AuraSilhouette"
         float _AuraTime, _AuraOpacity;
         TEXTURE2D_X(_AuraMask);
 
-        #define TAPS 14
+        #define TAPS 20
 
         float4 FragBlurX(Varyings i) : SV_Target
         {

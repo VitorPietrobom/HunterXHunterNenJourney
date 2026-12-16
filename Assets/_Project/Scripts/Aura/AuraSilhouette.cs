@@ -139,7 +139,8 @@ namespace HunterAwakening
                 }
                 for (int i = 0; i < used; i++)
                 {
-                    float px = Mathf.Min(groups[i].radiusPx, pixelsHigh * 0.3f);
+                    // Up to half the screen: a huge aura close to the camera should fill the frame, not stop at a fixed band.
+                    float px = Mathf.Min(groups[i].radiusPx, pixelsHigh * 0.5f);
                     groups[i].radiusUV = new Vector2(px / Mathf.Max(1f, camera.pixelWidth), px / Mathf.Max(1f, pixelsHigh));
                 }
             }
