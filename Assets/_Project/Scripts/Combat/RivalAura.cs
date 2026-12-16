@@ -5,6 +5,7 @@ namespace HunterAwakening
     /// <summary>
     /// A rival's visible aura. During a match it wears a calm shroud in its own colour, and flares into Ren for every
     /// wind-up (so the flare doubles as an attack cue); staggered or beaten, it goes out. Stronger tiers burn larger.
+    /// Hidden entirely until the player has seen Nen (<see cref="Quests.NenKnown"/>).
     /// </summary>
     [RequireComponent(typeof(EnemyController))]
     public class RivalAura : MonoBehaviour, IAuraSource
@@ -53,7 +54,10 @@ namespace HunterAwakening
 
         void Update()
         {
-            if (!enemy.IsActive || enemy.IsDefeated || enemy.IsStaggered) Look = AuraLook.None;
+            // Before the player has seen Nen, rivals fight with fists alone: no shroud, no flare, no glow.
+            var p = GameSession.Instance != null ? GameSession.Instance.Progression : null;
+            bool nenSeen = p != null && Quests.NenKnown(p);
+            if (!nenSeen || !enemy.IsActive || enemy.IsDefeated || enemy.IsStaggered) Look = AuraLook.None;
             else if (enemy.IsTelegraphing) Look = AuraLook.Ren;
             else Look = AuraLook.Ten;
             LookStrength = 1f;

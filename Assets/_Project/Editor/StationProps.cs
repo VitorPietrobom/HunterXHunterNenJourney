@@ -21,6 +21,8 @@ namespace HunterAwakening.EditorTools
         static Material Mossy => Mat("PropMossyRock", new Color(0.42f, 0.45f, 0.42f), 0.1f);
         static Material Cloth => Mat("PropBanner", new Color(0.55f, 0.10f, 0.12f), 0.05f);
         static Material Flag => Mat("PropFlag", new Color(0.92f, 0.90f, 0.85f), 0.05f);
+        static Material Linen => Mat("PropLinen", new Color(0.88f, 0.86f, 0.8f), 0.05f);
+        static Material Blanket => Mat("PropBlanket", new Color(0.22f, 0.32f, 0.52f), 0.05f);
         static Material PadStone => Mat("PropPadStone", new Color(0.34f, 0.35f, 0.38f), 0.2f);
 
         // ------------------------------------------------------------------ Stations
@@ -40,6 +42,21 @@ namespace HunterAwakening.EditorTools
                 Box(t, "Back Post", new Vector3(x, 0.72f, 0.31f), new Vector3(0.08f, 0.6f, 0.08f), DarkWood, Quaternion.Euler(-12f, 0f, 0f));
             }
             Box(t, "Backrest", new Vector3(0f, 0.85f, 0.34f), new Vector3(2.1f, 0.22f, 0.05f), Wood, Quaternion.Euler(-12f, 0f, 0f));
+        }
+
+        /// <summary>A simple wooden bed: frame, mattress, pillow and a folded-back blanket (visual only).</summary>
+        public static void Bed(Transform root)
+        {
+            var t = Holder("Bed", root);
+            Box(t, "Frame", new Vector3(0f, 0.2f, 0f), new Vector3(1.1f, 0.16f, 2.1f), Wood);
+            foreach (float x in new[] { -0.5f, 0.5f })
+                foreach (float z in new[] { -1f, 1f })
+                    Box(t, "Leg", new Vector3(x, 0.07f, z), new Vector3(0.08f, 0.14f, 0.08f), DarkWood);
+            Box(t, "Headboard", new Vector3(0f, 0.55f, 1.03f), new Vector3(1.1f, 0.7f, 0.06f), DarkWood);
+            Box(t, "Mattress", new Vector3(0f, 0.36f, 0f), new Vector3(1f, 0.16f, 2f), Linen);
+            Box(t, "Pillow", new Vector3(0f, 0.48f, 0.78f), new Vector3(0.6f, 0.1f, 0.32f), Linen);
+            Box(t, "Blanket", new Vector3(0f, 0.45f, -0.3f), new Vector3(1.04f, 0.04f, 1.35f), Blanket);
+            Box(t, "Blanket Fold", new Vector3(0f, 0.48f, 0.38f), new Vector3(1.04f, 0.06f, 0.18f), Blanket);
         }
 
         /// <summary>A squat rack: steel uprights with J-hooks on a rubber platform, plus a plate tree.</summary>

@@ -300,7 +300,7 @@ namespace HunterAwakening
         {
             int q = picks.Count;
             var question = HatsuLibrary.Interview[q];
-            var r = Card(700f, 420f, 0.6f);
+            var r = Card(700f, Mathf.Max(420f, 220f + question.answers.Length * 52f), 0.6f);
             GUI.Label(new Rect(r.x, r.y + 14, r.width, 18), $"KITE'S INTERVIEW  ·  {q + 1} / {HatsuLibrary.Interview.Length}", HudGui.Eyebrow);
             var nameStyle = new GUIStyle(HudGui.Header);
             GUI.Label(new Rect(r.x + 28, r.y + 44, 200, 24), "Kite", nameStyle);

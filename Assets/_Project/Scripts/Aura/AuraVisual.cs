@@ -619,13 +619,14 @@ namespace HunterAwakening
                     // Ten stays close to the skin, but a strong hunter's shroud is visibly deeper and denser.
                     l = Ten;
                     // Ten: a translucent veil standing off the skin, deeper for a strong hunter.
-                    l.thickness = 0.06f + 0.02f * presence;
-                    l.flameHeight = 0.02f + 0.01f * presence;
-                    l.surfaceSize *= Mathf.Min(0.8f + 0.2f * presence, 1.6f);
-                    l.surfaceOut *= Mathf.Min(0.7f + 0.3f * presence, 1.8f);
-                    l.surfaceRate *= Mathf.Min(0.8f + 0.2f * presence, 2.2f);
-                    l.light *= 0.7f + 0.3f * presence;
-                    l.ground *= 0.7f + 0.3f * presence;
+                    // A beginner's is a film on the skin; it deepens steadily with power.
+                    l.thickness = 0.015f + 0.03f * presence;
+                    l.flameHeight = 0.006f + 0.012f * presence;
+                    l.surfaceSize *= Mathf.Min(0.45f + 0.3f * presence, 1.6f);
+                    l.surfaceOut *= Mathf.Min(0.3f + 0.4f * presence, 1.8f);
+                    l.surfaceRate *= Mathf.Min(0.6f + 0.25f * presence, 2.2f);
+                    l.light *= Mathf.Min(0.35f + 0.35f * presence, 2.5f);
+                    l.ground *= Mathf.Min(0.3f + 0.35f * presence, 2.5f);
                     break;
                 case AuraLook.Broken:
                     l = Broken;
@@ -634,13 +635,13 @@ namespace HunterAwakening
                     // Ken: wider and denser with power, but always even — no tendrils.
                     l = Ken;
                     // Ken: a broad, dense, even layer all round the body.
-                    l.thickness = 0.14f + 0.06f * presence;
-                    l.flameHeight = 0.03f + 0.02f * presence;
-                    l.surfaceSize *= Mathf.Min(0.7f + 0.25f * presence, 1.8f);
-                    l.surfaceOut *= Mathf.Min(0.6f + 0.3f * presence, 2f);
-                    l.surfaceRate *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
-                    l.light *= 0.7f + 0.3f * presence;
-                    l.ground *= 0.7f + 0.3f * presence;
+                    l.thickness = 0.04f + 0.08f * presence;
+                    l.flameHeight = 0.01f + 0.025f * presence;
+                    l.surfaceSize *= Mathf.Min(0.4f + 0.3f * presence, 1.8f);
+                    l.surfaceOut *= Mathf.Min(0.3f + 0.4f * presence, 2f);
+                    l.surfaceRate *= Mathf.Min(0.5f + 0.35f * presence, 2.5f);
+                    l.light *= Mathf.Min(0.35f + 0.35f * presence, 2.8f);
+                    l.ground *= Mathf.Min(0.3f + 0.35f * presence, 2.8f);
                     break;
                 case AuraLook.Ren:
                     // Ren: the envelope grows almost in step with presence (power × output): a beginner's is a
@@ -648,16 +649,18 @@ namespace HunterAwakening
                     l = Ren;
                     // The aura pours off the body's own outline: it stands further off the skin and its tongues
                     // rise higher in step with presence (power x output).
-                    l.thickness = 0.12f + 0.07f * presence;
-                    l.flameHeight = 0.05f + 0.05f * presence;
-                    l.surfaceSize *= Mathf.Min(0.7f + 0.25f * presence, 1.8f);
-                    l.surfaceOut *= Mathf.Min(0.6f + 0.3f * presence, 2f);
-                    l.surfaceRate *= Mathf.Min(0.7f + 0.3f * presence, 2.5f);
+                    // From a thin layer for a beginner at low output (presence 0.3) to a towering blaze for a
+                    // master at full output (presence 8).
+                    l.thickness = 0.02f + 0.1f * presence;
+                    l.flameHeight = 0.01f + 0.07f * presence;
+                    l.surfaceSize *= Mathf.Min(0.3f + 0.32f * presence, 2f);
+                    l.surfaceOut *= Mathf.Min(0.2f + 0.45f * presence, 2.6f);
+                    l.surfaceRate *= Mathf.Min(0.5f + 0.35f * presence, 2.8f);
                     l.tendrilRate = 0f; // the aura is one shape: no separate ribbons
                     l.tendrilSpeed *= Mathf.Min(0.8f + 0.1f * presence, 1.3f);
                     l.tendrilWidth *= 0.6f;
-                    l.light *= 0.7f + 0.3f * presence;
-                    l.ground *= 0.7f + 0.3f * presence;
+                    l.light *= Mathf.Min(0.35f + 0.4f * presence, 3.2f);
+                    l.ground *= Mathf.Min(0.3f + 0.4f * presence, 3.2f);
                     break;
                 default: return default; // None (Zetsu) and Gyo: no body aura
             }

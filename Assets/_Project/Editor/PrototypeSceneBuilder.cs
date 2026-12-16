@@ -208,6 +208,7 @@ namespace HunterAwakening.EditorTools
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             var before = new HashSet<GameObject>(scene.GetRootGameObjects());
             BuildRestBench(m);
+            BuildBed(new Vector3(3.2f, 0f, 7.4f), 90f);
             BuildGuideBoard(m);
             BuildMentor();
             BuildLiftRack(m, d.lift);
@@ -341,6 +342,19 @@ namespace HunterAwakening.EditorTools
             SetString(rest, "displayName", "Rest Bench");
             SetRef(rest, "seatPoint", seat.transform);
             StationProps.Bench(bench);
+        }
+
+        /// <summary>A bed beside the rest bench: sleep through the night for a full recovery.</summary>
+        static void BuildBed(Vector3 position, float yaw)
+        {
+            var root = Empty("Bed", null, position, yaw);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.25f, 0f);
+            box.size = new Vector3(1.1f, 0.5f, 2.1f);
+            var bed = root.AddComponent<Bed>();
+            SetString(bed, "displayName", "Bed");
+            SetFloat(bed, "interactRadius", 2.4f);
+            StationProps.Bed(root.transform);
         }
 
         static void BuildLiftRack(Materials m, ExerciseDefinition def)

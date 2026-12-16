@@ -21,6 +21,9 @@ namespace HunterAwakening
         public static bool Active { get; private set; }
         /// <summary>0 at night, 1 in full daylight.</summary>
         public static float Daylight { get; private set; } = 1f;
+        /// <summary>Skips the clock forward to the given hour (sleeping in a bed).</summary>
+        public static void SkipTo(float hour) => Hours = ((hour % 24f) + 24f) % 24f;
+        public static bool IsNight => Hours < 5.5f || Hours > 19.5f;
         public static string Clock => $"{(int)Hours:00}:{(int)(Hours % 1f * 60f) / 10 * 10:00}";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -97,16 +100,17 @@ namespace HunterAwakening
             else
             {
                 sun.color = moonColor;
-                sun.intensity = moonIntensity * horizon;
+                // A bright moon: nights read as blue, not black, and even moonrise keeps some light.
+                sun.intensity = moonIntensity * 1.8f * Mathf.Lerp(0.45f, 1f, horizon);
             }
 
-            float lightLevel = Mathf.Lerp(0.5f, 1f, Daylight);
+            float lightLevel = Mathf.Lerp(0.72f, 1f, Daylight);
             RenderSettings.ambientIntensity = ambientIntensity * lightLevel;
-            RenderSettings.ambientSkyColor = Color.Lerp(ambientSky * 0.45f + new Color(0.04f, 0.06f, 0.14f), ambientSky, Daylight);
+            RenderSettings.ambientSkyColor = Color.Lerp(ambientSky * 0.6f + new Color(0.08f, 0.11f, 0.22f), ambientSky, Daylight);
             RenderSettings.ambientEquatorColor = ambientEquator * lightLevel;
             RenderSettings.ambientGroundColor = ambientGround * lightLevel;
             RenderSettings.fogColor = Color.Lerp(nightFog, fogColor, Mathf.Lerp(Daylight, 1f, 0.15f));
-            if (sky != null && skyExposure >= 0f) sky.SetFloat("_Exposure", skyExposure * Mathf.Lerp(0.12f, 1f, Daylight));
+            if (sky != null && skyExposure >= 0f) sky.SetFloat("_Exposure", skyExposure * Mathf.Lerp(0.25f, 1f, Daylight));
 
             // Skybox ambient is captured into probes: refresh now and then, not every frame.
             giTimer -= Time.unscaledDeltaTime;

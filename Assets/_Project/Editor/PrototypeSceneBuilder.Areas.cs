@@ -29,6 +29,7 @@ namespace HunterAwakening.EditorTools
             BuildPier(m, new Vector3(4f, 0f, -16f), 0f, 0.2f, 22f, new[] { new Ferry.Route { area = Areas.Hometown, fare = 0 } });
 
             BuildRestBench(m);
+            BuildBed(new Vector3(3.2f, 0f, 7.4f), 90f);
             var respawn = Empty("RespawnPoint", null, new Vector3(0f, 1f, 4.5f), 180f);
             Empty("Spawn (start)", null, new Vector3(0f, 0f, 0f), 0f).AddComponent<AreaSpawn>().SetId(AreaSpawn.Start);
             BuildWorld(m, d.sparring, d.gyo, respawn.transform);

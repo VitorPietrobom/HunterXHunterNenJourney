@@ -67,7 +67,7 @@ namespace HunterAwakening
                     "<b>[ / ]</b> changes the difficulty. A station that's too easy stops teaching you: raise it."),
                 new Entry("Fatigue and rest",
                     "Every session tires you. Tired training teaches less, and pushing an overloaded body builds strain that can lock a " +
-                    "station until you recover. Sit on the <b>Rest Bench</b> (E) to recover fatigue and heal."),
+                    "station until you recover. Sit on a <b>bench</b> (E) to recover fatigue and heal a little; sleep in a <b>Bed</b> after 18:00 to wake the next morning fully restored."),
                 new Entry("Hunter Level",
                     "Beating opponents gives Hunter XP: chimera ants, the King and arena wins. Each level adds +3% max health and +2% damage, " +
                     "and a level-up refills your health and stamina. Training makes you strong; hunting makes you seasoned.")),
@@ -82,8 +82,8 @@ namespace HunterAwakening
                     "to sense it and hold it. Every Nen technique starts here.",
                     Aura, "Complete 3 training sessions, then meditate at the Meditation Stone."),
                 new Entry("Your aura is a daily budget",
-                    "Your aura doesn't come back on its own. A long rest at the <b>Rest Bench</b> refills it completely (a short sit, " +
-                    "partly). Out in the field, stand still in <b>Zetsu</b> and it slowly returns — while you're hidden but defenceless. " +
+                    "Your aura doesn't come back on its own. A night's sleep in a <b>Bed</b> (from 18:00) refills it completely; a rest on a " +
+                    "<b>bench</b> brings back up to 40%. Out in the field, stand still in <b>Zetsu</b> and it slowly returns — while you're hidden but defenceless. " +
                     "Holding Ten, Ren and Gyo costs little; Ko and Jajanken cost a lot. Plan your fights, and walk back to rest before a big one.\n" +
                     "<b>Aura Capacity</b> makes the pool bigger; <b>Recovery Rate</b> makes resting and Zetsu refill it faster.",
                     Aura, "Awaken your aura first."),

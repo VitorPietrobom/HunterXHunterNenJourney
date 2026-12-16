@@ -3,13 +3,16 @@ using UnityEngine;
 namespace HunterAwakening
 {
     /// <summary>
-    /// In-game rest: fast immediate-fatigue recovery, slow accumulated-fatigue recovery, healing — and the only full
-    /// aura refill (aura has no passive regeneration; see StatEffects.AuraCapacity). Only active time counts.
+    /// A short rest: fast immediate-fatigue recovery, slow accumulated-fatigue recovery, and a partial top-up of health
+    /// and aura (up to <see cref="HealthCap"/> and <see cref="AuraCap"/>; aura has no passive regeneration). A full
+    /// recovery takes a night's sleep in a <see cref="Bed"/>. Only active time counts.
     /// </summary>
     public class RestBench : Interactable
     {
         [SerializeField] Transform seatPoint;
         [SerializeField] float healPerSecond = 15f;
+        /// <summary>How far a bench rest brings health and aura back (fractions of the maximum).</summary>
+        public const float HealthCap = 0.6f, AuraCap = 0.4f;
 
         PlayerContext player;
         bool resting;
@@ -21,7 +24,7 @@ namespace HunterAwakening
         public override bool IsBusy => resting;
 
         public override string GetPrompt() => resting ? "[E] Stand up"
-            : Progression.IsAuraAwakened ? "[E] Rest (refills aura; recovers fatigue, health and stamina)" : "[E] Rest (recovers fatigue, health and stamina)";
+            : Progression.IsAuraAwakened ? "[E] Rest a while (some aura and health back; recovers fatigue and stamina)" : "[E] Rest a while (some health back; recovers fatigue and stamina)";
 
         public override void Interact(PlayerContext ctx)
         {
@@ -59,15 +62,19 @@ namespace HunterAwakening
         {
             if (!resting) return;
             restTime += Time.deltaTime;
-            player.Health.Heal(healPerSecond * Time.deltaTime);
+            float healthRoom = player.Health.Max * HealthCap - player.Health.Current;
+            if (healthRoom > 0f) player.Health.Heal(Mathf.Min(healthRoom, healPerSecond * Time.deltaTime));
             player.Vitals.RestoreFull();
             if (Progression.IsAuraAwakened)
             {
                 var aura = player.Aura;
                 float rate = aura.Capacity / StatEffects.RestRefillSeconds(Progression.GetAttribute(AttributeId.RecoveryRate));
-                bool wasFull = aura.Current >= aura.Capacity;
-                Progression.SetAuraCurrent(aura.Current + rate * Time.deltaTime, aura.Capacity);
-                if (!wasFull && aura.Current >= aura.Capacity) Session.PushNotice("Aura fully restored.", 2f);
+                float cap = aura.Capacity * AuraCap;
+                if (aura.Current < cap)
+                {
+                    Progression.SetAuraCurrent(Mathf.Min(cap, aura.Current + rate * Time.deltaTime), aura.Capacity);
+                    if (aura.Current >= cap) Session.PushNotice("That's all a bench can give. Sleep in a bed to restore your aura fully.", 3.5f);
+                }
             }
             if (!restCounted && Progression.Fatigue.Immediate <= RecoveryTraining.RestDoneFatigue)
             {
@@ -89,7 +96,7 @@ namespace HunterAwakening
             if (!resting || Session.InputBlocked) return;
             var f = Progression.Fatigue;
             string aura = Progression.IsAuraAwakened
-                ? $"Aura {player.Aura.Current:0} / {player.Aura.Capacity:0}{(player.Aura.Current >= player.Aura.Capacity ? " — full" : " — refilling")}\n"
+                ? $"Aura {player.Aura.Current:0} / {player.Aura.Capacity:0}{(player.Aura.Current >= player.Aura.Capacity * AuraCap ? " — a bench rest goes no further; sleep for the rest" : " — refilling")}\n"
                 : "";
             HudGui.DrillPanel("Resting", aura +
                 $"Immediate fatigue {f.Immediate:0} (readiness {HudGui.Pct(f.Readiness)})\n" +
