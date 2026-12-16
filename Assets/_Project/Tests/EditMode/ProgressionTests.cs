@@ -265,6 +265,55 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void WeaponPhoto_TracesADrawingOnPaper()
+        {
+            // A sword drawn in outline on unevenly lit paper, lying on its side (tip to the right), with a gap in the
+            // pen line: a handle, a guard, and a blade with a straight back and a belly bulging below.
+            const int w = 400, h = 300;
+            var lines = new List<(Vector2 a, Vector2 b)>();
+            void Loop(params Vector2[] pts) { for (int k = 0; k < pts.Length; k++) lines.Add((pts[k], pts[(k + 1) % pts.Length])); }
+            Loop(new Vector2(20, 140), new Vector2(80, 140), new Vector2(80, 160), new Vector2(20, 160));
+            Loop(new Vector2(80, 110), new Vector2(90, 110), new Vector2(90, 190), new Vector2(80, 190));
+            lines.Add((new Vector2(90, 165), new Vector2(370, 152)));
+            lines.Add((new Vector2(370, 152), new Vector2(250, 100)));
+            lines.Add((new Vector2(250, 100), new Vector2(160, 134))); // gap to (158, 135)
+            lines.Add((new Vector2(158, 135), new Vector2(90, 135)));
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var q = new Vector2(x + 0.5f, y + 0.5f);
+                bool ink = lines.Any(l =>
+                {
+                    var d = l.b - l.a;
+                    float t = Mathf.Clamp01(Vector2.Dot(q - l.a, d) / d.sqrMagnitude);
+                    return (l.a + d * t - q).sqrMagnitude <= 1.5f * 1.5f;
+                });
+                byte paper = (byte)(170 + 80 * x / w); // a shadow across the page
+                byte v = ink ? (byte)45 : paper;
+                px[y * w + x] = new Color32(v, v, v, 255);
+            }
+            var photo = WeaponPhoto.Prepare(px, w, h);
+            float f = photo.width / (float)w; // the photo is shrunk for tracing; clicks are in its pixels
+            var outline = WeaponPhoto.Trace(photo, new Vector2(90, 150) * f, new Vector2(370, 152) * f, 0.85f, out string problem, out var edge);
+            Assert.IsNotNull(outline, problem);
+            Assert.IsNotNull(edge);
+            Assert.LessOrEqual(outline.Count, 64);
+            float minAlong = outline.Min(p => p.x), maxAlong = outline.Max(p => p.x);
+            float edgeSide = outline.Max(p => p.y), backSide = -outline.Min(p => p.y);
+            Assert.GreaterOrEqual(minAlong, -0.001f, "the handle is cut off at the guard");
+            Assert.That(maxAlong, Is.InRange(0.75f, 0.95f), "the blade is as long as asked");
+            // Tip pointing up, the right side is the cutting edge: here that's the bulging belly (lower in the photo).
+            Assert.Greater(edgeSide, 0.1f);
+            Assert.Less(backSide, 0.08f);
+            Assert.IsFalse(WeaponSketch.CrossesItself(outline));
+
+            // Clicking on bare paper finds nothing.
+            Assert.IsNull(WeaponPhoto.Trace(photo, new Vector2(100, 260) * f, new Vector2(380, 280) * f, 0.85f, out problem, out _));
+            Assert.IsNotEmpty(problem);
+        }
+
+        [Test]
         public void WeaponSketch_DrawsIntoTheScript()
         {
             // A drawn edge, mirrored into a whole symmetric blade that the mesh builder can cut.

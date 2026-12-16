@@ -7,7 +7,8 @@ namespace HunterAwakening
     /// "Draw its weapon" on the Hatsu page: draw the blade with the mouse above a real hilt, pick the handle, and the
     /// drawing is written into the script's weapon (its outline). Mirrored, you draw one edge and the other side
     /// follows; otherwise you go round the whole shape. Details such as teeth or eyes are left to the code (or to
-    /// your own AI, which can work from a description or a photo of a drawing).
+    /// your own AI, which can work from a description or a photo of a drawing). A drawing on paper can be traced from
+    /// a photo too (WeaponPhoto).
     /// </summary>
     public class WeaponSketchPad
     {
@@ -26,6 +27,16 @@ namespace HunterAwakening
         List<Vector2> outline;
         string status;
         System.Action<string, string> done;
+
+        // Tracing a photo of a drawing on paper.
+        bool photoMode;
+        WeaponPhoto.Photo photo;
+        Texture2D photoTex;
+        Vector2? guardPx, tipPx;
+        List<Vector2> edgePx, traced;
+        float length = 0.85f;
+        string pathField = "", photoStatus;
+        List<string> recent;
 
         /// <summary>Opens the pad on the script's weapons; done gets the new script and a line to show (or nulls if cancelled).</summary>
         public void Begin(string script, System.Action<string, string> onDone)
@@ -46,6 +57,7 @@ namespace HunterAwakening
             outline = WeaponSketch.ReadOutline(source, weapons[index]);
             stroke.Clear();
             drawing = false;
+            ClosePhoto();
             status = outline != null ? "This is its blade now. Draw over it to change it." : "Draw its blade above the hilt.";
         }
 
@@ -55,6 +67,15 @@ namespace HunterAwakening
             float h = area.height - 70f;
             float w = h * (2f * AcrossHalf) / (AlongMax - AlongMin);
             var canvas = new Rect(area.x + 24f, area.y + 46f, w, h);
+            if (photoMode)
+            {
+                GUI.Label(new Rect(area.x + 24f, area.y + 12f, area.width - 48f, 24f), "TRACE A DRAWING ON PAPER", HudGui.Header);
+                float pw = (area.width - 48f) * 0.6f;
+                var picture = new Rect(area.x + 24f, area.y + 46f, pw, h);
+                DrawPhoto(picture);
+                DrawPhotoControls(new Rect(picture.xMax + 28f, area.y + 46f, area.xMax - picture.xMax - 52f, h));
+                return;
+            }
             GUI.Label(new Rect(area.x + 24f, area.y + 12f, area.width - 48f, 24f), "DRAW ITS WEAPON", HudGui.Header);
 
             HandleMouse(canvas);
@@ -235,6 +256,9 @@ namespace HunterAwakening
             GUILayout.Space(8);
             if (!string.IsNullOrEmpty(status)) GUILayout.Label(status, HudGui.Wrap);
             GUILayout.FlexibleSpace();
+            GUILayout.Label("<size=12><color=#9aa4b2>Drew it on paper? Photograph it and trace the photo:</color></size>", HudGui.Wrap);
+            if (GUILayout.Button("Trace a photo of my drawing", GUILayout.Height(28))) OpenPhoto();
+            GUILayout.Space(4);
             GUILayout.Label("<size=12><color=#9aa4b2>Teeth, fins, eyes, gems and a round guard are <b>parts</b> in the code (OWN DESIGN in the API) — " +
                             "or describe it, or send a photo of a drawing, to your own AI:</color></size>", HudGui.Wrap);
             if (GUILayout.Button("Copy a prompt to design it with my AI", GUILayout.Height(28)))
@@ -246,6 +270,7 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Cancel", GUILayout.Width(110), GUILayout.Height(32)))
             {
+                ClosePhoto();
                 Open = false;
                 done?.Invoke(null, null);
             }
@@ -260,6 +285,213 @@ namespace HunterAwakening
                 string script = WeaponSketch.Apply(source, weapons[index], handle, outline);
                 Open = false;
                 done?.Invoke(script, "Your drawing is in the code (its weapon's outline) — Save & use, then Practice to see it in your hand.");
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        // ------------------------------------------------------------------ tracing a photo
+
+        void OpenPhoto()
+        {
+            photoMode = true;
+            recent = RecentPictures();
+            if (outline != null)
+            {
+                float top = 0f;
+                foreach (var p in outline) top = Mathf.Max(top, p.x);
+                length = Mathf.Clamp(top, 0.2f, 1.3f);
+            }
+            photoStatus = null;
+        }
+
+        void ClosePhoto()
+        {
+            photoMode = false;
+            photo = null;
+            guardPx = tipPx = null;
+            edgePx = traced = null;
+            if (photoTex != null) Object.Destroy(photoTex);
+            photoTex = null;
+        }
+
+        void LoadPhoto(string path)
+        {
+            path = (path ?? "").Trim().Trim('"');
+            if (path.Length == 0) return;
+            var p = WeaponPhoto.Load(path, out string problem);
+            if (p == null) { photoStatus = $"<color=#ff7766>{problem}</color>"; return; }
+            if (photoTex != null) Object.Destroy(photoTex);
+            photo = p;
+            photoTex = WeaponPhoto.Texture(p);
+            guardPx = tipPx = null;
+            edgePx = traced = null;
+            photoStatus = null;
+        }
+
+        /// <summary>The newest pictures where a photo from a phone usually lands.</summary>
+        static List<string> RecentPictures()
+        {
+            var found = new List<System.IO.FileInfo>();
+            string home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+            var dirs = new List<string>
+            {
+                System.IO.Path.Combine(home, "Downloads"),
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.DesktopDirectory),
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures),
+            };
+            try
+            {
+                string pics = dirs[2];
+                if (System.IO.Directory.Exists(pics)) dirs.AddRange(System.IO.Directory.GetDirectories(pics));
+            }
+            catch (System.Exception) { }
+            foreach (var dir in dirs)
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(dir) || !System.IO.Directory.Exists(dir)) continue;
+                    foreach (var f in new System.IO.DirectoryInfo(dir).GetFiles())
+                    {
+                        string ext = f.Extension.ToLowerInvariant();
+                        if (ext == ".png" || ext == ".jpg" || ext == ".jpeg") found.Add(f);
+                    }
+                }
+                catch (System.Exception) { }
+            }
+            found.Sort((a, b) => b.LastWriteTime.CompareTo(a.LastWriteTime));
+            var list = new List<string>();
+            for (int i = 0; i < found.Count && list.Count < 8; i++) list.Add(found[i].FullName);
+            return list;
+        }
+
+        Rect Fit(Rect r)
+        {
+            float aspect = (float)photo.width / photo.height;
+            float w = r.width, h = w / aspect;
+            if (h > r.height) { h = r.height; w = h * aspect; }
+            return new Rect(r.x + (r.width - w) / 2f, r.y + (r.height - h) / 2f, w, h);
+        }
+
+        Vector2 PhotoToScreen(Rect r, Vector2 px) => new Vector2(r.x + px.x / photo.width * r.width, r.yMax - px.y / photo.height * r.height);
+
+        void DrawPhoto(Rect area)
+        {
+            HudGui.Fill(area, new Color(0.09f, 0.1f, 0.13f));
+            if (photo == null)
+            {
+                GUI.Label(new Rect(area.x + 20f, area.y + area.height / 2f - 40f, area.width - 40f, 80f),
+                    "<color=#9aa4b2>Pick the photo of your drawing on the right.</color>", HudGui.Center);
+                return;
+            }
+            var r = Fit(area);
+            GUI.DrawTexture(r, photoTex, ScaleMode.StretchToFill);
+
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && r.Contains(e.mousePosition))
+            {
+                var px = new Vector2((e.mousePosition.x - r.x) / r.width * photo.width, (r.yMax - e.mousePosition.y) / r.height * photo.height);
+                if (guardPx == null || tipPx != null) { guardPx = px; tipPx = null; edgePx = traced = null; photoStatus = null; }
+                else { tipPx = px; Retrace(); }
+                e.Use();
+            }
+
+            var shown = new Color(0.4f, 1f, 0.55f);
+            if (edgePx != null)
+                for (int i = 0; i < edgePx.Count; i += 2)
+                    Line(PhotoToScreen(r, edgePx[i]), PhotoToScreen(r, edgePx[(i + 2) % edgePx.Count]), shown, 2f);
+            if (guardPx != null)
+            {
+                var g = PhotoToScreen(r, guardPx.Value);
+                if (tipPx != null)
+                {
+                    var t = PhotoToScreen(r, tipPx.Value);
+                    Line(g, t, new Color(1f, 0.85f, 0.3f, 0.7f), 1.5f);
+                    var across = new Vector2(-(t - g).y, (t - g).x).normalized * 40f;
+                    Line(g - across, g + across, new Color(1f, 0.4f, 0.3f), 2f);
+                    Marker(t, new Color(1f, 0.85f, 0.3f));
+                }
+                Marker(g, new Color(1f, 0.4f, 0.3f));
+            }
+        }
+
+        static void Marker(Vector2 at, Color color)
+        {
+            HudGui.Fill(new Rect(at.x - 5f, at.y - 5f, 10f, 10f), Color.black);
+            HudGui.Fill(new Rect(at.x - 3.5f, at.y - 3.5f, 7f, 7f), color);
+        }
+
+        void Retrace()
+        {
+            if (photo == null || guardPx == null || tipPx == null) return;
+            traced = WeaponPhoto.Trace(photo, guardPx.Value, tipPx.Value, length, out string problem, out edgePx);
+            photoStatus = traced != null
+                ? $"<color=#66dd77>Traced</color> — the green line is what I found ({traced.Count} points on the blade). Anything below the red guard line is left to the handle."
+                : $"<color=#ff7766>{problem}</color>";
+        }
+
+        void DrawPhotoControls(Rect r)
+        {
+            GUILayout.BeginArea(r);
+            if (photo == null)
+            {
+                GUILayout.Label("Draw the weapon on white paper with a dark pen or marker, photograph it from above in good light, " +
+                                "and put the photo on this computer (Downloads, Pictures or the Desktop).", HudGui.Wrap);
+                GUILayout.Space(6);
+                GUILayout.Label("NEWEST PICTURES", HudGui.Section);
+                if (recent == null || recent.Count == 0) GUILayout.Label("<size=12><color=#9aa4b2>No PNG or JPG in Downloads, Pictures or the Desktop.</color></size>", HudGui.Wrap);
+                else
+                    foreach (var file in recent)
+                    {
+                        var when = System.IO.File.GetLastWriteTime(file);
+                        if (GUILayout.Button($"{System.IO.Path.GetFileName(file)}   <size=11><color=#9aa4b2>{when:dd MMM HH:mm}</color></size>", GUILayout.Height(24)))
+                            LoadPhoto(file);
+                    }
+                if (GUILayout.Button("Look again", GUILayout.Width(110))) recent = RecentPictures();
+                GUILayout.Space(6);
+                GUILayout.Label("OR ITS PATH", HudGui.Section);
+                pathField = GUILayout.TextField(pathField);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Paste", GUILayout.Width(70))) pathField = GUIUtility.systemCopyBuffer ?? "";
+                if (GUILayout.Button("Open", GUILayout.Width(70))) LoadPhoto(pathField);
+#if UNITY_EDITOR
+                if (GUILayout.Button("Browse…", GUILayout.Width(90)))
+                {
+                    string chosen = UnityEditor.EditorUtility.OpenFilePanel("The photo of your drawing", "", "png,jpg,jpeg");
+                    if (!string.IsNullOrEmpty(chosen)) LoadPhoto(chosen);
+                }
+#endif
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.Label("HOW TO TRACE", HudGui.Section);
+                string step = guardPx == null || tipPx != null && traced == null && edgePx == null
+                    ? "1. Click the photo where the <b>blade meets the guard</b> (the middle of the guard's top)."
+                    : tipPx == null ? "2. Now click the <b>tip</b> of the blade." : "Click again to start over.";
+                GUILayout.Label(step, HudGui.Wrap);
+                GUILayout.Label("<size=12><color=#9aa4b2>The photo can be any way round — the guard and tip tell me which way the blade points. " +
+                                "The edge on the blade's right (tip up) is its cutting edge.</color></size>", HudGui.Wrap);
+                GUILayout.Space(8);
+                GUILayout.Label($"BLADE LENGTH  {length:0.00} m", HudGui.Section);
+                float l = GUILayout.HorizontalSlider(length, 0.2f, 1.3f);
+                if (Mathf.Abs(l - length) > 0.004f) { length = Mathf.Round(l * 100f) / 100f; Retrace(); }
+                GUILayout.Label("<size=12><color=#9aa4b2>dagger ~0.3 · sword ~0.85 · greatsword ~1.2</color></size>", HudGui.Wrap);
+                if (GUILayout.Button("Another photo", GUILayout.Width(130))) { photo = null; if (photoTex != null) Object.Destroy(photoTex); photoTex = null; guardPx = tipPx = null; edgePx = traced = null; recent = RecentPictures(); }
+            }
+            GUILayout.Space(8);
+            if (!string.IsNullOrEmpty(photoStatus)) GUILayout.Label(photoStatus, HudGui.Wrap);
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Back to drawing", GUILayout.Width(140), GUILayout.Height(32))) ClosePhoto();
+            GUI.enabled = traced != null;
+            if (GUILayout.Button("Use this tracing", HudGui.PrimaryButton, GUILayout.Height(32)))
+            {
+                outline = traced;
+                mirrored = false;
+                status = $"<color=#66dd77>Traced from your photo</color> — {outline.Count} points. Pick its handle, then use it (or draw over it).";
+                ClosePhoto();
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
