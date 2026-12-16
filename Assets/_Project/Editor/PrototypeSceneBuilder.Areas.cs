@@ -26,7 +26,7 @@ namespace HunterAwakening.EditorTools
             lake.GetComponent<Renderer>().sharedMaterial = RipplingSea();
             lake.AddComponent<TextureScroll>().Configure(new Vector2(0.02f, 0.012f), new Vector2(-0.015f, 0.025f), 0f);
             Ambience(AmbientSynth.Profile.Woods, 0.45f);
-            BuildPier(m, new Vector3(4f, 0f, -16f), 0f, 0.2f, 22f, new[] { new Ferry.Route { area = Areas.Hometown, fare = 0 } });
+            BuildPier(m, new Vector3(4f, 0f, -16f), 0f, 0.2f, 22f, new[] { new Ferry.Route { area = Areas.Hometown, fare = 0 } }, waterY: 0.04f);
 
             BuildRestBench(m);
             BuildBed(new Vector3(3.2f, 0f, 7.4f), 90f);

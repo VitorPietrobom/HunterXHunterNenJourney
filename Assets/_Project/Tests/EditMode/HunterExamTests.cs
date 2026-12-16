@@ -14,7 +14,7 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
-        public void EntryBar_NeedsAllThreeAttributes()
+        public void EntryBar_NeedsAllThreeAttributesAndAStreetWin()
         {
             var state = PlayerState.CreateNew();
             var config = UnityEngine.ScriptableObject.CreateInstance<ProgressionConfig>();
@@ -24,6 +24,8 @@ namespace HunterAwakening.Tests
             state.Attribute(AttributeId.Speed).value = Quests.ExamSpeed;
             Assert.IsFalse(Quests.ReadyForExam(p), "Endurance is still below the bar");
             state.Attribute(AttributeId.Endurance).value = Quests.ExamEndurance;
+            Assert.IsFalse(Quests.ReadyForExam(p), "the booth also wants a win over the Street Scrapper");
+            state.Record(ProgressionService.SparringRecordId(Quests.ExamFightTier)).bestMetric = 30f;
             Assert.IsTrue(Quests.ReadyForExam(p));
             UnityEngine.Object.DestroyImmediate(config);
         }

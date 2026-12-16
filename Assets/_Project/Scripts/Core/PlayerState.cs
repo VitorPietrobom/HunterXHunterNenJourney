@@ -127,6 +127,10 @@ namespace HunterAwakening
         public int kingDefeats;
         /// <summary>Times the Hunter Exam was attempted (failing is fine: apply again whenever you like).</summary>
         public int examAttempts;
+        /// <summary>After a failed exam: the training-session count the candidate must reach before applying again.</summary>
+        public int examRetryAfterSessions;
+        /// <summary>Fish caught off the pier and deliveries run from the odd-jobs board (early side activities).</summary>
+        public int fishCaught, deliveriesDone;
         /// <summary>Money (Jenny): quest rewards now; travel, the Hunter Portal and items later.</summary>
         public long jenny;
         /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>

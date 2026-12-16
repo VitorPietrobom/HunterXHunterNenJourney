@@ -12,7 +12,7 @@ namespace HunterAwakening
             var exam = Exam;
             if (exam == null) return "";
             if (Progression.HasHeardStory(Quests.Licensed)) return "Hunter Exam registration — you're a licensed Hunter.";
-            return exam.CanApply(out var why) ? "[E] Apply for the Hunter Exam (pass or fail, you can always apply again)" : "Hunter Exam registration — " + why;
+            return exam.CanApply(out var why) ? "[E] Apply for the Hunter Exam" : "Hunter Exam registration — " + why;
         }
 
         public override void Interact(PlayerContext player)

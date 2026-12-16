@@ -18,7 +18,11 @@ namespace HunterAwakening
         public const string Licensed = "licensed";
 
         // The Hunter Exam's entry bar (the exam itself is tougher).
-        public const double ExamStrength = 20, ExamSpeed = 20, ExamEndurance = 20;
+        public const double ExamStrength = 28, ExamSpeed = 28, ExamEndurance = 28;
+        /// <summary>The booth wants proof you can fight: the street tier every applicant must have beaten.</summary>
+        public const string ExamFightTier = "scrapper";
+        /// <summary>Training sessions a failed candidate must put in before the booth takes them again.</summary>
+        public const int ExamRetrySessions = 4;
 
         public readonly struct Step
         {
@@ -64,7 +68,8 @@ namespace HunterAwakening
 
         public static bool ReadyForExam(ProgressionService p) =>
             p.GetAttribute(AttributeId.Strength) >= ExamStrength && p.GetAttribute(AttributeId.Speed) >= ExamSpeed
-                                                                 && p.GetAttribute(AttributeId.Endurance) >= ExamEndurance;
+                                                                 && p.GetAttribute(AttributeId.Endurance) >= ExamEndurance
+                                                                 && p.BestSparringTime(ExamFightTier) > 0f;
 
         static bool AnyCampCleared() => Encounter.All.Exists(e => !e.IsBoss && e.Cleared);
         static bool KingDown() => Encounter.All.Exists(e => e.IsBoss && e.Cleared);
@@ -84,9 +89,10 @@ namespace HunterAwakening
                     new Step(p => $"Train at the hometown gyms: the Lift Rack, the Sprint Course or the Precision Pads ({Math.Min(p.TrainingSessions, 3)}/3 sessions).",
                         p => p.TrainingSessions >= 3, xp: 20f),
                     new Step(p => $"Get strong enough to apply for the Hunter Exam — Strength {Bar(p.GetAttribute(AttributeId.Strength), ExamStrength)}, " +
-                                  $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}.",
+                                  $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}, and beat the Street Scrapper at the arena post" +
+                                  (p.BestSparringTime(ExamFightTier) > 0f ? " (done)." : "."),
                         ReadyForExam, xp: 60f),
-                    new Step(p => "Apply at the registration booth in the village plaza, then pass the Hunter Exam.",
+                    new Step(p => "Apply at the registration booth in the village plaza, then pass the Hunter Exam. Most candidates fail: if you do, train and try again.",
                         p => p.HasHeardStory(Licensed), jenny: 5000),
                 }, xp: 300f),
 
@@ -104,6 +110,25 @@ namespace HunterAwakening
                     new Step(p => "Beat the Sparring Rival.", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
                     new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
+                }),
+
+            new Quest("oddjobs", "Odd Jobs", false,
+                "The board by the plaza posts deliveries all day. The pay is small, but it's money, and it keeps your legs honest.",
+                p => p.TrainingSessions >= 1, new[]
+                {
+                    new Step(p => $"Run deliveries from the odd-jobs board in the plaza ({Math.Min(p.State.deliveriesDone, 3)}/3).",
+                        p => p.State.deliveriesDone >= 3, jenny: 200, xp: 15f),
+                    new Step(p => $"Become the village's fastest courier: {Math.Min(p.State.deliveriesDone, 10)}/10 deliveries.",
+                        p => p.State.deliveriesDone >= 10, jenny: 600, xp: 30f),
+                }),
+
+            new Quest("fishing", "Gone Fishing", false,
+                "There's a quiet spot on the pier where the old fishermen cast their lines. Patience pays — sometimes literally.",
+                p => p.TrainingSessions >= 1, new[]
+                {
+                    new Step(p => $"Catch fish from the pier ({Math.Min(p.State.fishCaught, 3)}/3).", p => p.State.fishCaught >= 3, jenny: 150, xp: 10f),
+                    new Step(p => $"Catch {Math.Min(p.State.fishCaught, 6)}/6 fish in all. The fishermen whisper about a Moon Eel that only bites at night.",
+                        p => p.State.fishCaught >= 6, jenny: 300, xp: 20f),
                 }),
 
             new Quest("hermit", "Moon-Herbs for the Hermit", false,

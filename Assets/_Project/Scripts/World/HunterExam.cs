@@ -22,7 +22,7 @@ namespace HunterAwakening
     {
         public enum Stage { None, Marathon, Wilds, Duel }
 
-        const float WildsSeconds = 150f;
+        const float WildsSeconds = 120f;
         public const float LicenseXpBonus = 1.1f;
 
         public static HunterExam Instance { get; private set; }
@@ -83,7 +83,7 @@ namespace HunterAwakening
         }
 
         /// <summary>The time the Marathon allows: the route at the entry bar's running speed (with a little slack).</summary>
-        public static float MarathonLimit(float routeLength) => routeLength / (StatEffects.RunSpeed(Quests.ExamSpeed) * 0.9f) + 8f;
+        public static float MarathonLimit(float routeLength) => routeLength / (StatEffects.RunSpeed(Quests.ExamSpeed) * 0.97f) + 3f;
 
         static float Length(List<Vector3> points)
         {
@@ -102,7 +102,14 @@ namespace HunterAwakening
             if (!Quests.ReadyForExam(p))
             {
                 why = $"Applicants need Strength, Speed and Endurance {Quests.ExamStrength:0} " +
-                      $"(you: {p.GetAttribute(AttributeId.Strength):0.0} / {p.GetAttribute(AttributeId.Speed):0.0} / {p.GetAttribute(AttributeId.Endurance):0.0}).";
+                      $"(you: {p.GetAttribute(AttributeId.Strength):0.0} / {p.GetAttribute(AttributeId.Speed):0.0} / {p.GetAttribute(AttributeId.Endurance):0.0})" +
+                      (p.BestSparringTime(Quests.ExamFightTier) > 0f ? "." : ", and a win over the Street Scrapper at the arena post.");
+                return false;
+            }
+            int wait = p.State.examRetryAfterSessions - p.TrainingSessions;
+            if (wait > 0)
+            {
+                why = $"You failed last time. The examiners want to see more training first ({wait} more session{(wait == 1 ? "" : "s")}).";
                 return false;
             }
             why = null;
@@ -163,8 +170,8 @@ namespace HunterAwakening
                 {
                     var beast = Spawn("Exam Beast", Ground(point.position), new RivalTier
                     {
-                        id = "exam_beast", displayName = "Exam Beast", maxHealth = 150f, moveSpeed = 3.8f, attackDamage = 12f,
-                        telegraphTime = 0.75f, recoveryTime = 1.0f, attackCooldown = 1.6f, baseGuardChance = 0.05f,
+                        id = "exam_beast", displayName = "Exam Beast", maxHealth = 210f, moveSpeed = 4.2f, attackDamage = 16f,
+                        telegraphTime = 0.68f, recoveryTime = 0.9f, attackCooldown = 1.3f, baseGuardChance = 0.08f,
                         damageReduction = 0f, presence = 8f, attackRange = 2.2f, xp = 15f,
                     }, Beast);
                     foes.Add(beast);
@@ -187,9 +194,9 @@ namespace HunterAwakening
                 Vector3 at = course.ExamineeSpot != null ? course.ExamineeSpot.position : player.transform.position + player.transform.forward * 8f;
                 foes.Add(Spawn("Examinee", Ground(at, player.transform.position.y), new RivalTier
                 {
-                    id = "examinee", displayName = "Seasoned Examinee", maxHealth = 380f, moveSpeed = 4.2f, attackDamage = 22f,
-                    telegraphTime = 0.62f, recoveryTime = 0.8f, attackCooldown = 1.0f, baseGuardChance = 0.3f,
-                    damageReduction = 0.15f, presence = 12f, attackRange = 2.1f, xp = 60f,
+                    id = "examinee", displayName = "Seasoned Examinee", maxHealth = 520f, moveSpeed = 4.5f, attackDamage = 26f,
+                    telegraphTime = 0.56f, recoveryTime = 0.72f, attackCooldown = 0.85f, baseGuardChance = 0.4f,
+                    damageReduction = 0.2f, presence = 12f, attackRange = 2.1f, xp = 60f,
                 }, null));
             });
         }
@@ -365,10 +372,12 @@ namespace HunterAwakening
             if (!Running) return;
             End();
             player.Health.RestoreFraction(0.6f);
+            var p = session.Progression;
+            p.State.examRetryAfterSessions = p.TrainingSessions + Quests.ExamRetrySessions;
             DialogueBox.Play("Examiner", new[]
             {
                 $"{why} You fail this year's exam.",
-                "Train, and apply again whenever you think you're ready. The exam will be here.",
+                $"Most do. Train — at least {Quests.ExamRetrySessions} more sessions — and the booth will take you again.",
             }, () => Areas.Travel(Areas.Hometown, AreaSpawn.ExamReturn));
         }
 

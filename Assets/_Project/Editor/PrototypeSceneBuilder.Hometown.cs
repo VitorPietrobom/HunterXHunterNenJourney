@@ -366,6 +366,7 @@ namespace HunterAwakening.EditorTools
 
             var boothAt = VillageCenter + new Vector3(-7f, 0f, 9f);
             ExamBooth.Build(boothAt, 180f, root.transform);
+            BuildJobBoard(VillageCenter + new Vector3(6f, 0f, 0f), 90f, root.transform); // east of the well, facing it
             var examReturn = Empty("Spawn (exam return)", root.transform, boothAt + new Vector3(0f, 0f, -3f), 180f);
             examReturn.AddComponent<AreaSpawn>().SetId(AreaSpawn.ExamReturn);
 
@@ -379,7 +380,7 @@ namespace HunterAwakening.EditorTools
         // ------------------------------------------------------------------ Harbour
 
         /// <summary>A wooden pier into the cove, a moored fishing boat, and the ferry at the end.</summary>
-        static void BuildPier(Materials m, Vector3 start, float yaw, float deckY, float PierLength, Ferry.Route[] routes)
+        static void BuildPier(Materials m, Vector3 start, float yaw, float deckY, float PierLength, Ferry.Route[] routes, float waterY = -0.45f)
         {
             var root = Empty("Harbour", null, start, yaw);
             var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
@@ -409,6 +410,45 @@ namespace HunterAwakening.EditorTools
 
             var dock = Empty("Spawn (dock)", root.transform, new Vector3(0f, deckY + 0.1f, -PierLength + 4f), 0f, local: true);
             dock.AddComponent<AreaSpawn>().SetId(AreaSpawn.Dock);
+
+            // A fishing spot on the pier's side, looking out over the water.
+            var fishing = Empty("Fishing Spot", root.transform, new Vector3(1.3f, deckY + 1.05f, -PierLength * 0.45f), 90f, local: true);
+            var spot = fishing.AddComponent<FishingSpot>();
+            SetString(spot, "displayName", "Fishing Spot");
+            SetFloat(spot, "interactRadius", 2.2f);
+            SetFloat(spot, "waterY", waterY);
+            Prop("SM_Barrel", root.transform, new Vector3(1.35f, deckY + 0.12f, -PierLength * 0.45f - 1.2f), 0f, 0.8f, PropCollider.Box, local: true);
+        }
+
+        /// <summary>The odd-jobs board: two posts, a board with pinned notes, a sign (see <see cref="JobBoard"/>).</summary>
+        static void BuildJobBoard(Vector3 at, float yaw, Transform parent)
+        {
+            var root = Empty("Odd Jobs Board", parent, at, yaw);
+            var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
+            var paper = Mat("NotePaper", new Color(0.93f, 0.9f, 0.8f));
+            foreach (float x in new[] { -0.9f, 0.9f })
+                Prim(PrimitiveType.Cube, "Post", root.transform, Vector3.zero, new Vector3(0.12f, 2.1f, 0.12f), wood, false).transform.localPosition = new Vector3(x, 1.05f, 0f);
+            var board = Prim(PrimitiveType.Cube, "Board", root.transform, Vector3.zero, new Vector3(1.9f, 1.1f, 0.08f), wood);
+            board.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+            var rng = new System.Random(77);
+            for (int i = 0; i < 6; i++)
+            {
+                var note = Prim(PrimitiveType.Cube, "Note", root.transform, Vector3.zero, new Vector3(0.32f, 0.36f, 0.01f), paper, false);
+                note.transform.localPosition = new Vector3(-0.6f + (i % 3) * 0.6f + (float)rng.NextDouble() * 0.08f, 1.65f - (i / 3) * 0.48f, -0.05f);
+                note.transform.localRotation = Quaternion.Euler(0f, 0f, -6f + (float)rng.NextDouble() * 12f);
+            }
+            var label = new GameObject("Sign Text").AddComponent<TextMesh>();
+            label.transform.SetParent(root.transform, false);
+            label.transform.localPosition = new Vector3(0f, 2.15f, -0.05f);
+            label.text = "ODD JOBS";
+            label.anchor = TextAnchor.MiddleCenter;
+            label.characterSize = 0.06f;
+            label.fontSize = 48;
+            label.fontStyle = FontStyle.Bold;
+            label.color = new Color(1f, 0.85f, 0.45f);
+            var job = root.AddComponent<JobBoard>();
+            SetString(job, "displayName", "Odd Jobs Board");
+            SetFloat(job, "interactRadius", 2.8f);
         }
 
         // ------------------------------------------------------------------ Trees and rocks

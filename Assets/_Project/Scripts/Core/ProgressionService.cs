@@ -344,7 +344,7 @@ namespace HunterAwakening
         public float BestSparringTime(string tierId) => state.Record(SparringRecordId(tierId)).bestMetric;
 
         // The default tier keeps the pre-tier record id so existing saves keep their best time.
-        static string SparringRecordId(string tierId) => "sparring_" + (string.IsNullOrEmpty(tierId) ? "rival" : tierId);
+        public static string SparringRecordId(string tierId) => "sparring_" + (string.IsNullOrEmpty(tierId) ? "rival" : tierId);
 
         public void CapturePosition(Vector3 position, float yaw)
         {
