@@ -34,6 +34,21 @@ The first playable vertical slice exists: three area scenes (built by **Hunter A
 
 ---
 
+## 🎮 Playtest feedback (Dec 2026)
+
+- [ ] 🔥 **Nen shows up before discovery**: enemies in the training grounds use Nen, so a new player sees it at once. Keep rivals Nen-free until `Quests.NenKnown`.
+- [ ] 🔥 **Water divination is wrong**: a Conjurer's glass gave Manipulator. Check the result maps to the player's own category.
+- [ ] 🔥 **The Hatsu interview is biased**: it keeps asking how you fight and ends by asking which ability you want. Ask about personality and values, and infer the ability.
+- [ ] ⭐ **More to do early**, and the **Pro Hunter licence should be hard**: a real exam with failure, not a natural next step.
+- [ ] ⭐ **Lock each Nen ability behind something**: a Nen level, a quest or an encounter.
+- [ ] ⭐ **Aura should grow with power**: a thin layer at low output and size, a towering aura only at high values.
+- [ ] ⭐ **Night is too dark.** Add a **bench** for a short rest and a **bed** that skips to morning.
+- [ ] ⭐ **Nen abilities look samey**: few shapes and animations. Ideas: per-ability clips (charge, throw, channel), projectile and beam and area shapes, and per-category VFX.
+- [ ] ⭐ **Sound**: real impact sounds, enemy sounds and grunts, maybe voice lines (e.g. generated with ElevenLabs).
+- [ ] ◻️ **Character looks clumsy**: see *Player model & animation*.
+
+---
+
 ## 🔥 Open world: from a nobody to a Hunter
 
 **The vision.** The game is a career, not one field. You start as a nobody in your hometown with only a weights gym and an agility gym. The world opens up as you earn it, and story arcs start as **events**: something you witness, a rumour, a letter. Each event becomes a **quest** that leads you to the next person or place. Nothing (Nen, the ants, the exam) is just there from minute one. Gon and created Hunters follow the **same path**.
@@ -170,7 +185,9 @@ The first playable vertical slice exists: three area scenes (built by **Hunter A
 
 - [ ] ⭐ **Textures are missing.** The `.blend` links to `..\killua Project\*.png` on the original author's machine. Need: `Killua_Skin.png`, `KilluaNM.png`, `killuaShirt.png`, `killuaShirtNM.png`, `KilluaPants.png`, `killuaPantsNM.png`, `Eye.png`.
 - [ ] ◻️ Add a **Meditating** clip (Meditation Stone and Aura Mat currently reuse *Sitting Idle*).
-- [ ] ◻️ Check remaining retarget residuals in motion: feet ~5–6° vs source, shins ~7–8°; sitting may sink slightly into the floor.
+- [x] ✅ **Twisted feet when running**: Run, Sprint and six other clips took a foot rolled half a turn about its own length as their "T-pose". Unity measured the whole clip against it, so every body ran with the planted foot turned in and pointing down. `ClipTPose` (menu *Hunter Awakening → Fix Animation T-Poses*) rolls those feet and toes back in line with the shin (Run's foot twist 23° → 13° on average, Sprint 19° → 8°).
+- [ ] ◻️ **Characters look clumsy** (playtest): Sprint's right foot still lands a little toe-first, the Idle fighting stance turns both feet sideways, and the stock Mixamo clips are generic. Better or custom clips (a run with more lean and arm drive, a lighter idle) would help most.
+- [ ] ◻️ Sitting may sink slightly into the floor.
 - [ ] ◻️ Tune the dodge roll's playback speed and the attack clip timing once combat is playtested.
 - [ ] ◻️ Performance: hair mesh is ~100k vertices. Decimate if the 144 fps target isn't held in a build.
 
