@@ -120,7 +120,8 @@ namespace HunterAwakening
             for (int i = 0; i < count; i++)
             {
                 var h = hits[i];
-                if (h.collider is CharacterController || h.distance <= 0f) continue;
+                // Bodies under physics (a ragdoll lying there) don't count either.
+                if (h.collider is CharacterController || h.rigidbody != null || h.distance <= 0f) continue;
                 d = Mathf.Min(d, Mathf.Max(minDistance, h.distance));
             }
             // Pull in at once (never look through a wall), ease back out (no popping when an obstacle flicks past).

@@ -125,6 +125,22 @@ namespace HunterAwakening
         void Start()
         {
             lastPosition = transform.position;
+            // Knocked out, the Hunter falls as a ragdoll, thrown away from the nearest opponent; the pose comes back
+            // when they're revived.
+            Ragdoll.Attach(player.gameObject, () => player.Combat.IsDefeated, () => animator, () =>
+            {
+                EnemyController nearest = null;
+                float best = float.MaxValue;
+                foreach (var e in EnemyController.All)
+                {
+                    if (e == null) continue;
+                    float d = (e.transform.position - transform.position).sqrMagnitude;
+                    if (d < best) { best = d; nearest = e; }
+                }
+                Vector3 away = nearest != null ? transform.position - nearest.transform.position : -transform.forward;
+                away.y = 0f;
+                return (away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward) * 3f + Vector3.up * 1.2f;
+            }, false, this);
             player.Combat.HitTaken += OnHitTaken;
             player.Combat.AttackStarted += OnAttackStarted;
             player.Motor.Jumped += OnJumped;

@@ -191,6 +191,32 @@ namespace HunterAwakening
             if (hitFlash == null) hitFlash = gameObject.AddComponent<HitFlash>();
         }
 
+        void Start()
+        {
+            // Real physics on defeat: rigged fighters ragdoll; creatures with no fall of their own (wolves, dummies,
+            // capsules) topple as one body. Swamp beasts and ants keep their hand-made falls.
+            if (TryGetComponent(out EnemyAnimator driver))
+                Ragdoll.Attach(gameObject, () => IsDefeated, () => driver.Model, LaunchVelocity, true, driver);
+            else if (GetComponent<BeastAnimator>() == null && GetComponent<CreatureAnimator>() == null)
+                Ragdoll.Attach(gameObject, () => IsDefeated, () => null, LaunchVelocity, true);
+        }
+
+        HitInfo lastHit;
+        Vector3 lastHitFrom;
+        bool hasLastHit;
+
+        /// <summary>How the finishing blow throws the body: away from the attacker, harder for heavies, Ren and knockback.</summary>
+        Vector3 LaunchVelocity()
+        {
+            Vector3 from = hasLastHit ? lastHitFrom : transform.position + transform.forward;
+            Vector3 away = transform.position - from;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f) away = -transform.forward;
+            float speed = !hasLastHit ? 1f
+                : 2.2f + (lastHit.heavy ? 1.6f : 0f) + (lastHit.ren ? 2f : 0f) + lastHit.knockback * 0.35f + (lastHit.ambush ? 1f : 0f);
+            return away.normalized * speed + Vector3.up * speed * 0.35f;
+        }
+
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
@@ -395,6 +421,9 @@ namespace HunterAwakening
                 if (!armoured && state != State.Stagger) Enter(State.Stagger, hit.renStagger);
             }
 
+            lastHit = hit;
+            lastHitFrom = player != null ? player.transform.position : transform.position - transform.forward;
+            hasLastHit = true;
             dealt = health.TakeDamage(damage);
             flashTimer = 0.08f;
             if (health.IsDead) Speak(2);
@@ -403,7 +432,7 @@ namespace HunterAwakening
             if (health.IsDead)
             {
                 Enter(State.Defeated, 0f);
-                if (tipOverOnDefeat) transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 90f);
+                if (tipOverOnDefeat && GetComponent<Ragdoll>() == null) transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 90f);
                 ClearNenEffects();
                 Defeated?.Invoke();
                 AnyDefeated?.Invoke(this);

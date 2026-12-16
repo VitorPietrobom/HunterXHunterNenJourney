@@ -129,6 +129,16 @@ namespace HunterAwakening
             });
         }
 
+        static bool mutedNoticeShown;
+
+        /// <summary>A volume slider dragged to zero is easy to miss: say so once per run instead of staying silent.</summary>
+        void Start()
+        {
+            if (mutedNoticeShown || GameSettings.SfxVolume > 0.02f || GameSession.Instance == null) return;
+            mutedNoticeShown = true;
+            GameSession.Instance.PushNotice("Sound effects are muted. Raise them with Esc → Sound effects.", 6f);
+        }
+
         void OnDestroy()
         {
             if (instance == this) instance = null;

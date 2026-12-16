@@ -58,6 +58,9 @@ namespace HunterAwakening
 
         void OnDisable() => enemy.Staggered -= OnStaggered;
 
+        /// <summary>The model being driven (the ragdoll takes it over on defeat).</summary>
+        public Animator Model => animator;
+
         /// <summary>Drives a different model (opponent tiers have their own fighters); all share the same controller.</summary>
         public void UseModel(Animator model)
         {
