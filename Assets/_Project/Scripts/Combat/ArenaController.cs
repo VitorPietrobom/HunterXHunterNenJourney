@@ -12,6 +12,8 @@ namespace HunterAwakening
         [SerializeField] Transform arenaCenter;
         [SerializeField] Transform entryPoint;
         [SerializeField] float arenaRadius = 13f;
+        [Tooltip("How far from the opponent's spawn, across the ring's centre, the player starts a match.")]
+        [SerializeField] float startDistance = 6f;
         [SerializeField] RivalTier[] tiers = RivalTier.Defaults();
         [SerializeField] int tierIndex = 1;
         [SerializeField] ExerciseDefinition sparringExercise;
@@ -36,7 +38,7 @@ namespace HunterAwakening
 
         public override string GetPrompt()
         {
-            if (matchActive) return "Sparring in progress — leave the arena to forfeit";
+            if (matchActive) return "Sparring in progress — leave the ring to call it off";
             var tier = Tier;
             if (tier == null) return "[E] Start a sparring match (restores your health)";
             float best = Progression.BestSparringTime(tier.id);
@@ -75,16 +77,36 @@ namespace HunterAwakening
 
             player.Health.RestoreFull();
             player.Vitals.RestoreFull();
+
+            enemy.Activate(player.Combat);
+            PlaceInRing(ctx);
             player.Combat.Tracker = tracker;
             player.Vitals.Exhausted += tracker.RegisterStaminaOut;
             player.Health.Died += OnPlayerDied;
 
-            enemy.Activate(player.Combat);
             enemy.Defeated += OnEnemyDefeated;
             enemy.AttackLaunched += tracker.RegisterEnemyAttack;
             enemy.TelegraphStarted += OnTelegraphStarted;
             enemy.PatternRead += OnPatternRead;
             Session.PushNotice($"Fight! {enemy.DisplayName} — watch for the red wind-up.", 3f);
+        }
+
+        /// <summary>
+        /// Puts the player inside the ring, facing the opponent across the centre. The post stands outside the wall, so
+        /// without this a match started from the post was fought across the wall and one dodge back left the ring.
+        /// </summary>
+        void PlaceInRing(PlayerContext ctx)
+        {
+            if (arenaCenter == null) return;
+            Vector3 center = arenaCenter.position;
+            Vector3 foe = enemy.SpawnPosition;
+            Vector3 away = center - foe;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f) away = -arenaCenter.right;
+            Vector3 start = foe + away.normalized * startDistance;
+            start.y = Mathf.Max(foe.y, ctx.Motor.transform.position.y);
+            Vector3 look = foe - start;
+            ctx.Motor.Teleport(start, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
         }
 
         void OnTelegraphStarted()
@@ -108,18 +130,27 @@ namespace HunterAwakening
             if (!matchActive) return;
             Vector3 d = player.transform.position - arenaCenter.position;
             d.y = 0f;
-            if (d.magnitude > arenaRadius)
-            {
-                Session.PushNotice("You left the arena — match forfeited.");
-                End(false);
-            }
+            if (d.magnitude > arenaRadius) Cancel();
         }
 
-        void End(bool won)
+        /// <summary>
+        /// Leaving the ring calls the match off: no defeat in the history, no weakness report and no training, since
+        /// walking away says nothing about how the fight went.
+        /// </summary>
+        void Cancel()
         {
             if (!matchActive) return;
             matchActive = false;
+            Unsubscribe();
+            enemy.Deactivate();
+            enemy.ResetToIdle();
+            Session.PushNotice("You left the ring — match called off (it doesn't count).", 4f);
+            tracker = null;
+            player = null;
+        }
 
+        void Unsubscribe()
+        {
             player.Vitals.Exhausted -= tracker.RegisterStaminaOut;
             player.Health.Died -= OnPlayerDied;
             player.Combat.Tracker = null;
@@ -127,6 +158,13 @@ namespace HunterAwakening
             enemy.AttackLaunched -= tracker.RegisterEnemyAttack;
             enemy.TelegraphStarted -= OnTelegraphStarted;
             enemy.PatternRead -= OnPatternRead;
+        }
+
+        void End(bool won)
+        {
+            if (!matchActive) return;
+            matchActive = false;
+            Unsubscribe();
 
             var report = tracker.Finish(won, enemy.Health, Progression);
             var sparring = tracker.SparringOutcome(won, Progression);
