@@ -171,6 +171,46 @@ namespace HunterAwakening
             frameShift = Mathf.Lerp(frameShift, FrameShift, 1f - Mathf.Exp(-6f * dt));
             Vector3 side = rotation * Vector3.right * (frameShift * d);
             transform.SetPositionAndRotation(pivot + back * d + side + rotation * shake, rotation);
+            HideBodiesAroundCamera();
+        }
+
+        readonly System.Collections.Generic.Dictionary<EnemyController, Renderer[]> bodies =
+            new System.Collections.Generic.Dictionary<EnemyController, Renderer[]>();
+        readonly System.Collections.Generic.List<EnemyController> gone = new System.Collections.Generic.List<EnemyController>();
+
+        /// <summary>
+        /// The camera ignores characters on purpose (one running past mustn't make it lunge in), so it can end up
+        /// inside an opponent, who then filled the screen as a chopped-up shell. While the camera is inside one, that
+        /// body isn't drawn.
+        /// </summary>
+        void HideBodiesAroundCamera()
+        {
+            Vector3 eye = transform.position;
+            foreach (var e in EnemyController.All)
+            {
+                if (e == null) continue;
+                if (!bodies.TryGetValue(e, out var parts)) bodies[e] = parts = e.GetComponentsInChildren<Renderer>(true);
+                bool inside = false;
+                foreach (var r in parts)
+                {
+                    // The body itself decides (auras and effects around it reach much further than the body does).
+                    if (!(r is SkinnedMeshRenderer) || !r.enabled) continue;
+                    var b = r.bounds;
+                    b.Expand(0.3f);
+                    if (b.Contains(eye)) { inside = true; break; }
+                }
+                foreach (var r in parts)
+                    if (r != null && !(r is ParticleSystemRenderer) && !(r is TrailRenderer)) r.forceRenderingOff = inside;
+            }
+            // Forget foes that are gone (and make sure nothing stays hidden).
+            gone.Clear();
+            foreach (var kv in bodies)
+                if (kv.Key == null || !EnemyController.All.Contains(kv.Key))
+                {
+                    if (kv.Value != null) foreach (var r in kv.Value) if (r != null) r.forceRenderingOff = false;
+                    gone.Add(kv.Key);
+                }
+            foreach (var g in gone) bodies.Remove(g);
         }
     }
 }
