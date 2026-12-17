@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HunterAwakening
@@ -149,64 +150,64 @@ namespace HunterAwakening
         public static void Hit(Vector3 at, bool heavy, bool ren)
         {
             Burst(at, ren ? RenColor : HitColor, heavy ? 22 : 12, heavy ? 1.3f : 1f);
-            Play(i => i.thud, heavy ? 1f : 0.7f, heavy ? 0.85f : 1.05f);
-            Play(i => Pick(i.smacks), heavy ? 0.75f : 0.55f, heavy ? 0.85f : 1f, 0.1f); // the slap of the contact on top of the body thud
+            Play("Hit", i => i.thud, heavy ? 1f : 0.7f, heavy ? 0.85f : 1.05f);
+            Play("Slap", i => Pick(i.smacks), heavy ? 0.75f : 0.55f, heavy ? 0.85f : 1f, 0.1f); // the slap of the contact on top of the body thud
         }
 
         public static void GuardBreak(Vector3 at)
         {
             Burst(at, GuardColor, 26, 1.4f);
-            Play(i => i.crack, 0.9f, 1.1f);
+            Play("GuardBreak", i => i.crack, 0.9f, 1.1f);
         }
 
         public static void Blocked(Vector3 at)
         {
             Burst(at, GuardColor, 8, 0.7f);
-            Play(i => i.block, 0.6f, 1f);
+            Play("Block", i => i.block, 0.6f, 1f);
         }
 
         public static void Parry(Vector3 at)
         {
             Burst(at, ParryColor, 30, 1.5f);
-            Play(i => i.clang, 0.8f, 1f);
+            Play("Parry", i => i.clang, 0.8f, 1f);
         }
 
         public static void PerfectDodge(Vector3 at)
         {
             Burst(at, ParryColor, 14, 0.8f);
-            Play(i => i.whoosh, 0.7f, 1.3f);
+            Play("Whoosh", i => i.whoosh, 0.7f, 1.3f);
         }
 
         public static void PlayerHurt(Vector3 at)
         {
             Burst(at, HurtColor, 10, 0.9f);
-            Play(i => i.hurt, 0.8f, 1f);
-            Play(i => Pick(i.smacks), 0.5f, 0.9f, 0.1f);
-            if (UnityEngine.Random.value < 0.6f) Play(i => Pick(i.pains), 0.32f, 1.12f, 0.05f);
+            Play("Hurt", i => i.hurt, 0.8f, 1f);
+            Play("Slap", i => Pick(i.smacks), 0.5f, 0.9f, 0.1f);
+            if (UnityEngine.Random.value < 0.6f) Play("Pain", i => Pick(i.pains), 0.32f, 1.12f, 0.05f);
         }
 
         public static void Ko(Vector3 at)
         {
             Burst(at, KoColor, 60, 2.2f);
-            Play(i => i.boom, 1f, 1f);
-            Play(i => i.crack, 0.8f, 0.8f);
+            Play("KO", i => i.boom, 1f, 1f);
+            Play("GuardBreak", i => i.crack, 0.8f, 0.8f);
         }
 
         /// <summary>Raising Ren: heavier and lower the more presence it has.</summary>
         public static void RenRaise(float presence) =>
-            Play(i => i.surge, Mathf.Clamp(0.35f + 0.15f * presence, 0.35f, 0.85f), Mathf.Clamp(1.15f - 0.1f * presence, 0.8f, 1.1f));
+            Play("AuraSurge", i => i.surge, Mathf.Clamp(0.35f + 0.15f * presence, 0.35f, 0.85f), Mathf.Clamp(1.15f - 0.1f * presence, 0.8f, 1.1f));
 
         /// <summary>A rival's aura flares as it winds up: a lower, quieter surge that doubles as an audio cue.</summary>
-        public static void RivalFlare(float presence) => Play(i => i.surge, 0.3f + 0.08f * presence, 0.75f);
+        public static void RivalFlare(float presence) => Play("AuraSurge", i => i.surge, 0.3f + 0.08f * presence, 0.75f);
 
         /// <summary>One beat per word of the Jajanken chant, climbing in pitch toward the release.</summary>
-        public static void ChantBeat(int stage) => Play(i => i.drum, 0.55f + 0.15f * stage, 0.9f + 0.12f * stage);
+        public static void ChantBeat(int stage) => Play("ChantDrum", i => i.drum, 0.55f + 0.15f * stage, 0.9f + 0.12f * stage);
 
         /// <summary>Rock leaves the fist.</summary>
         public static void RockThrow(float charge)
         {
-            Play(i => i.whoosh, 0.6f + 0.4f * charge, 0.7f);
-            Play(i => i.surge, 0.5f * charge, 1.4f);
+            Play("Whoosh", i => i.whoosh, 0.6f + 0.4f * charge, 0.7f);
+            Play("AuraSurge", i => i.surge, 0.5f * charge, 1.4f);
         }
 
         static readonly Color TellColor = new Color(1f, 0.3f, 0.15f);
@@ -215,15 +216,15 @@ namespace HunterAwakening
         public static void Tell(Vector3 at, bool heavy)
         {
             Burst(at, TellColor, heavy ? 14 : 8, heavy ? 0.6f : 0.4f);
-            Play(i => i.tell, heavy ? 0.5f : 0.38f, heavy ? 0.75f : 1f, 0.03f);
+            Play("Tell", i => i.tell, heavy ? 0.5f : 0.38f, heavy ? 0.75f : 1f, 0.03f);
         }
 
-        public static void Swing(bool heavy) => Play(i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
+        public static void Swing(bool heavy) => Play("Whoosh", i => i.whoosh, heavy ? 0.35f : 0.2f, heavy ? 0.8f : 1.2f);
 
         /// <summary>A weapon's swing: heft 0 (a dagger's quick hiss) .. 1 (a hammer's deep rush of air).</summary>
         public static void Swing(bool heavy, float heft) =>
-            Play(i => i.whoosh, (heavy ? 0.35f : 0.2f) * Mathf.Lerp(0.85f, 1.5f, heft), (heavy ? 0.8f : 1.2f) * Mathf.Lerp(1.3f, 0.65f, heft));
-        public static void Dodge() => Play(i => i.whoosh, 0.45f, 1f);
+            Play("Whoosh", i => i.whoosh, (heavy ? 0.35f : 0.2f) * Mathf.Lerp(0.85f, 1.5f, heft), (heavy ? 0.8f : 1.2f) * Mathf.Lerp(1.3f, 0.65f, heft));
+        public static void Dodge() => Play("Whoosh", i => i.whoosh, 0.45f, 1f);
 
         // ------------------------------------------------------------------ Voices
 
@@ -233,27 +234,27 @@ namespace HunterAwakening
         /// </summary>
         public static void Effort(float pitch, bool beast)
         {
-            if (beast) Play(i => i.snarl, 0.5f, pitch, 0.08f);
-            else Play(i => Pick(i.efforts), 0.42f, pitch, 0.05f);
+            if (beast) Play("Snarl", i => i.snarl, 0.5f, pitch, 0.08f);
+            else Play("Effort", i => Pick(i.efforts), 0.42f, pitch, 0.05f);
         }
 
         public static void Pain(float pitch, bool beast)
         {
-            if (beast) Play(i => i.yelp, 0.42f, pitch, 0.1f);
-            else Play(i => Pick(i.pains), 0.45f, pitch, 0.05f);
+            if (beast) Play("Yelp", i => i.yelp, 0.42f, pitch, 0.1f);
+            else Play("Pain", i => Pick(i.pains), 0.45f, pitch, 0.05f);
         }
 
         public static void Down(float pitch, bool beast)
         {
-            if (beast) Play(i => i.yelp, 0.55f, pitch * 0.8f, 0.05f);
-            else Play(i => i.groan, 0.5f, pitch, 0.04f);
+            if (beast) Play("Yelp", i => i.yelp, 0.55f, pitch * 0.8f, 0.05f);
+            else Play("Down", i => i.groan, 0.5f, pitch, 0.04f);
         }
 
         /// <summary>A beast's warning rumble as it squares up.</summary>
-        public static void Growl(float pitch) => Play(i => i.growl, 0.45f, pitch, 0.1f);
+        public static void Growl(float pitch) => Play("Growl", i => i.growl, 0.45f, pitch, 0.1f);
 
         /// <summary>The player's own shout on a heavy swing.</summary>
-        public static void PlayerEffort() => Play(i => Pick(i.efforts), 0.24f, 1.15f, 0.05f);
+        public static void PlayerEffort() => Play("Effort", i => Pick(i.efforts), 0.24f, 1.15f, 0.05f);
 
         // ------------------------------------------------------------------ Movement
 
@@ -265,9 +266,9 @@ namespace HunterAwakening
             float volume = Mathf.Lerp(0.07f, 0.17f, pace);
             switch (surface)
             {
-                case Surface.Wood: Play(i => i.stepWood, volume * 1.2f, 1f, 0.12f); break;
-                case Surface.Stone: Play(i => i.stepStone, volume, 1f, 0.15f); break;
-                default: Play(i => i.stepSoft, volume * 1.3f, 1f, 0.15f); break;
+                case Surface.Wood: Play("Step_Wood", i => i.stepWood, volume * 1.2f, 1f, 0.12f); break;
+                case Surface.Stone: Play("Step_Stone", i => i.stepStone, volume, 1f, 0.15f); break;
+                default: Play("Step_Grass", i => i.stepSoft, volume * 1.3f, 1f, 0.15f); break;
             }
         }
 
@@ -276,7 +277,7 @@ namespace HunterAwakening
         {
             strength = Mathf.Clamp01(strength);
             Burst(feet + Vector3.up * 0.1f, DustColor, 4 + (int)(16f * strength), 0.3f + 0.4f * strength);
-            Play(i => i.land, 0.18f + 0.5f * strength, 1.1f - 0.25f * strength);
+            Play("Land", i => i.land, 0.18f + 0.5f * strength, 1.1f - 0.25f * strength);
             Footstep(surface, 1f);
         }
 
@@ -289,63 +290,78 @@ namespace HunterAwakening
         public static void TrainingHit(Vector3 at, float quality)
         {
             Burst(at, Color.Lerp(DustColor, GoldColor, quality), 6 + (int)(14f * quality), 0.55f);
-            Play(i => i.chime, 0.3f + 0.25f * quality, 0.85f + 0.3f * quality, 0.01f);
+            Play("TrainingGood", i => i.chime, 0.3f + 0.25f * quality, 0.85f + 0.3f * quality, 0.01f);
         }
 
         /// <summary>Done, but done badly: a dull knock.</summary>
         public static void TrainingPoor(Vector3 at)
         {
             Burst(at, DustColor, 5, 0.45f);
-            Play(i => i.dull, 0.55f, 1f);
+            Play("TrainingPoor", i => i.dull, 0.55f, 1f);
         }
 
         /// <summary>A target missed or a rep failed.</summary>
-        public static void TrainingMiss() => Play(i => i.buzz, 0.45f, 1f, 0f);
+        public static void TrainingMiss() => Play("TrainingMiss", i => i.buzz, 0.45f, 1f, 0f);
 
         /// <summary>The next note of a run (sprint checkpoints climb a scale; <paramref name="step"/> 0..7).</summary>
         public static void TrainingStep(Vector3 at, int step)
         {
             int[] scale = { 0, 2, 4, 5, 7, 9, 11, 12 };
             Burst(at, GoldColor, 10, 0.6f);
-            Play(i => i.chime, 0.4f, 0.75f * Mathf.Pow(2f, scale[Mathf.Clamp(step, 0, 7) % 8] / 12f), 0f);
+            Play("TrainingGood", i => i.chime, 0.4f, 0.75f * Mathf.Pow(2f, scale[Mathf.Clamp(step, 0, 7) % 8] / 12f), 0f);
         }
 
         /// <summary>A session finished in full: a fanfare and a big gold burst.</summary>
         public static void TrainingComplete(Vector3 at, float quality)
         {
             Burst(at, GoldColor, 30 + (int)(30f * quality), 1.3f);
-            Play(i => i.fanfare, 0.6f, 1f, 0f);
+            Play("Fanfare", i => i.fanfare, 0.6f, 1f, 0f);
         }
 
         /// <summary>One syllable of someone talking; <paramref name="pitch"/> sets the voice.</summary>
-        public static void Voice(float pitch) => Play(i => i.blip, 0.22f, pitch, 0.12f);
+        public static void Voice(float pitch) => Play("Voice", i => i.blip, 0.22f, pitch, 0.12f);
 
         /// <summary>The wind-up of an attack that can't be blocked: a red flare and a low horn.</summary>
         public static void PowerTell(Vector3 at)
         {
             Burst(at, HurtColor, 18, 1.1f);
-            Play(i => i.warn, 0.55f, 1f, 0.03f);
+            Play("Warning", i => i.warn, 0.55f, 1f, 0.03f);
         }
 
         /// <summary>A counter-attack landing out of a parry or a perfect dodge.</summary>
         public static void Counter(Vector3 at)
         {
             Burst(at, ParryColor, 30, 1.5f);
-            Play(i => i.counter, 0.9f, 1f, 0.04f);
+            Play("Counter", i => i.counter, 0.9f, 1f, 0.04f);
         }
 
         /// <summary>A thrown stone leaving the hand.</summary>
-        public static void Throw() => Play(i => i.whoosh, 0.5f, 1.5f);
+        public static void Throw() => Play("Whoosh", i => i.whoosh, 0.5f, 1.5f);
 
         /// <summary>A wolf howling somewhere out in the dark.</summary>
-        public static void Howl() => Play(i => i.howl, 0.35f, 1f, 0.08f);
+        public static void Howl() => Play("Howl", i => i.howl, 0.35f, 1f, 0.08f);
 
         /// <summary>The last opponent of a fight goes down.</summary>
         public static void Victory(Vector3 at)
         {
             Burst(at, GoldColor, 36, 1.2f);
-            Play(i => i.fanfare, 0.45f, 1.12f, 0f);
+            Play("Fanfare", i => i.fanfare, 0.45f, 1.12f, 0f);
         }
+
+        // ------------------------------------------------------------------ Menus and trade (recorded only)
+
+        /// <summary>A button pressed.</summary>
+        public static void UiClick() => Play("UI_Click", i => i.blip, 0.35f, 1f, 0.04f);
+        /// <summary>A screen opening (the journal).</summary>
+        public static void UiOpen() => Play("UI_Open", i => null, 0.4f, 1f, 0.03f);
+        /// <summary>A screen closing.</summary>
+        public static void UiClose() => Play("UI_Close", i => null, 0.4f, 1f, 0.03f);
+        /// <summary>Something done (bought, used, accepted).</summary>
+        public static void UiConfirm() => Play("UI_Confirm", i => i.chime, 0.4f, 1f, 0.02f);
+        /// <summary>Not allowed (not enough Jenny, bag full).</summary>
+        public static void UiError() => Play("UI_Error", i => i.buzz, 0.4f, 1f, 0f);
+        /// <summary>Jenny changing hands.</summary>
+        public static void Coins() => Play("Coins", i => i.chime, 0.5f, 1f, 0.05f);
 
         // ------------------------------------------------------------------ Internals
 
@@ -359,10 +375,31 @@ namespace HunterAwakening
             instance.sparks.Emit(p, count);
         }
 
-        static void Play(Func<ImpactEffects, AudioClip> pick, float volume, float pitch, float jitter = 0.07f)
+        /// <summary>
+        /// Recorded sounds win over the synthesised ones: any audio files in Resources/Sfx/&lt;slot&gt;/ replace that
+        /// sound (one picked at random each time, never the same file twice in a row). A slot with no files keeps the
+        /// sound made in code. Assets/_Project/Audio/SOUNDS.md lists the slots.
+        /// </summary>
+        static readonly Dictionary<string, AudioClip[]> recorded = new Dictionary<string, AudioClip[]>();
+        static readonly Dictionary<string, int> lastPicked = new Dictionary<string, int>();
+
+        public static AudioClip Recorded(string slot)
+        {
+            if (!recorded.TryGetValue(slot, out var clips))
+                recorded[slot] = clips = Resources.LoadAll<AudioClip>("Sfx/" + slot);
+            if (clips == null || clips.Length == 0) return null;
+            if (clips.Length == 1) return clips[0];
+            if (!lastPicked.TryGetValue(slot, out int last)) last = -1;
+            int k = UnityEngine.Random.Range(0, last < 0 ? clips.Length : clips.Length - 1);
+            if (last >= 0 && k >= last) k++;
+            lastPicked[slot] = k;
+            return clips[k];
+        }
+
+        static void Play(string slot, Func<ImpactEffects, AudioClip> pick, float volume, float pitch, float jitter = 0.07f)
         {
             if (instance == null || GameSettings.SfxVolume <= 0f) return;
-            var clip = pick(instance);
+            var clip = Recorded(slot) ?? pick(instance);
             if (clip == null) return;
             var source = instance.sources[instance.nextSource];
             instance.nextSource = (instance.nextSource + 1) % instance.sources.Length;

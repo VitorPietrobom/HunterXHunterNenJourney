@@ -29,7 +29,18 @@ namespace HunterAwakening
         public ProgressionService Progression { get; private set; }
         public SaveService Saves { get; private set; }
         public PlayerContext Player => player;
-        public bool DashboardOpen { get; set; }
+        bool dashboardOpen;
+        /// <summary>The journal (Tab) is open; opening and closing it make a sound.</summary>
+        public bool DashboardOpen
+        {
+            get => dashboardOpen;
+            set
+            {
+                if (value == dashboardOpen) return;
+                dashboardOpen = value;
+                if (value) ImpactEffects.UiOpen(); else ImpactEffects.UiClose();
+            }
+        }
         /// <summary>The dashboard shows the Hunter's Guide instead of progression (the notice board opens it there).</summary>
         public bool GuidePage
         {

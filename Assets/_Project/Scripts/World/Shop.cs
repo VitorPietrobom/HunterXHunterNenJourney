@@ -59,7 +59,7 @@ namespace HunterAwakening
             if (p.State.jenny < item.price)
             {
                 note = $"That's {item.price:N0} Jenny. Come back when you've earned it. The arena post pays, and so do odd jobs around the village.";
-                ImpactEffects.TrainingMiss();
+                ImpactEffects.UiError();
                 return;
             }
             p.State.jenny -= item.price;
@@ -82,7 +82,7 @@ namespace HunterAwakening
             }
             p.NotifyChanged();
             Session.Save();
-            ImpactEffects.TrainingHit(player.transform.position + Vector3.up * 1.4f, 1f);
+            ImpactEffects.Coins();
             DamageNumbers.Callout(player.transform.position + Vector3.up * 2.4f, $"−{item.price:N0} J");
             note = item.kind == Gear.Kind.Food ? $"{item.name}. Enjoy it!" : $"{item.name}: yours. Look after them.";
         }
@@ -159,18 +159,19 @@ namespace HunterAwakening
             if (Inventory.Room(s, item.id) <= 0)
             {
                 note = $"You can't carry more than {Items.MaxStack(item.id)} of those.";
-                ImpactEffects.TrainingMiss();
+                ImpactEffects.UiError();
                 return;
             }
             if (!Inventory.Buy(s, item.id))
             {
                 note = $"That's {item.price:N0} Jenny. Bring me something to sell and we'll talk.";
-                ImpactEffects.TrainingMiss();
+                ImpactEffects.UiError();
                 return;
             }
             p.NotifyChanged();
             Session.Save();
             var player = Session.Player;
+            ImpactEffects.Coins();
             if (player != null) DamageNumbers.Callout(player.transform.position + Vector3.up * 2.4f, $"−{item.price:N0} J");
             note = $"One {item.name}, in your bag. You've got {Inventory.Count(s, item.id)}.";
         }
@@ -191,7 +192,7 @@ namespace HunterAwakening
             var player = Session.Player;
             if (player != null)
             {
-                ImpactEffects.TrainingHit(player.transform.position + Vector3.up * 1.4f, 1f);
+                ImpactEffects.Coins();
                 DamageNumbers.Callout(player.transform.position + Vector3.up * 2.4f, $"+{earned:N0} J");
             }
             note = $"{earned:N0} Jenny for {what}. Pleasure doing business.";

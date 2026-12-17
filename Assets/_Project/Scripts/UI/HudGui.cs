@@ -409,7 +409,9 @@ namespace HunterAwakening
                 if (fitted.CalcSize(content).x > room) fitted.padding = new RectOffset(4, 4, fitted.padding.top, fitted.padding.bottom);
                 style = fitted;
             }
-            return GUI.Button(r, content, style);
+            bool pressed = GUI.Button(r, content, style);
+            if (pressed) ImpactEffects.UiClick();
+            return pressed;
         }
 
         /// <summary>
