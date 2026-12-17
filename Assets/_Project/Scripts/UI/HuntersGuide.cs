@@ -148,8 +148,8 @@ namespace HunterAwakening
                          "Learned with Ko and Ren mastery 50; then <b>V</b> uses it and its passives react on their own. Its techniques open up as you master it: " +
                          "<b>1</b> at Hatsu mastery 15, <b>2</b> at 35, <b>3</b> at 60. " +
                          "Before that, <b>Tab → Hatsu → Practice</b> lets you try it on straw dummies for 90 s."),
-                new Entry("It's code — change it", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Only for created Hunters, once their Nen is revealed.",
-                    p => "Your Hatsu is a Lua script, run safely inside the game. Open the dashboard (Tab → Hatsu) to read it, change numbers, " +
+                new Entry("Under the hood: code", "", p => p.IsCustomHunter && p.Hunter.NenRevealed, "Only for created Hunters, once their Nen is revealed.",
+                    p => "Your Hatsu is a Lua script, run safely inside the game. The Hatsu page shows what it does; <b>Advanced</b> there opens the code to change numbers, " +
                          "targets or the whole idea, <b>Check</b> it and <b>Save & use</b>. The page lists everything the nen API can do. " +
                          "Each use can only deal so much power for the aura it costs, so make it clever rather than huge. " +
                          "A script can conjure orbs, walls and zones, bind and mark foes, shield, blink, react to hits and kills, " +
@@ -193,7 +193,7 @@ namespace HunterAwakening
                     "Some opponents strike in quick flurries; others keep away and throw stones: close in."),
                 new Entry("The arena",
                     "Spar at the arena post (E): Rookie, Sparring Rival, Veteran Hunter, Killua (Godspeed). Choose with [ / ]. Every match is " +
-                    "training, and the dashboard (Tab) breaks down what went wrong.")),
+                    "training, and the journal (Tab) breaks down what went wrong.")),
 
             new Chapter("The Hunt", AntsKnown,
                 new Entry("Chimera ant camps",

@@ -21,6 +21,8 @@ namespace HunterAwakening
         [SerializeField] Role role;
         [SerializeField] int seed;
 
+        public Role Kind => role;
+
         Wanderer wanderer;
         bool talking;
 

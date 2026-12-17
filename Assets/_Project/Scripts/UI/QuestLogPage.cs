@@ -117,7 +117,8 @@ namespace HunterAwakening
                     Step(HudGui.Granite, false, "…", HudGui.Edge);
                     break;
                 }
-                Step(stepDone ? HudGui.Pine : HudGui.Bronze, stepDone, q.steps[i].text(p), stepDone ? HudGui.Ash : HudGui.Bone);
+                string where = current && QuestTargets.Where(p, q.id, i, out var at) ? Opening.Bearing(at, 4f) : "";
+                Step(stepDone ? HudGui.Pine : HudGui.Bronze, stepDone, q.steps[i].text(p) + where, stepDone ? HudGui.Ash : HudGui.Bone);
             }
             GUILayout.EndScrollView();
 
@@ -138,6 +139,9 @@ namespace HunterAwakening
             GUILayout.Label(done ? "Complete" : $"Step {Mathf.Min(step + 1, q.steps.Length)} of {q.steps.Length}", HudGui.Label);
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
+            // Choose what the HUD panel and the compass follow.
+            if (!done && !isTracked && GUILayout.Button("Track this quest", HudGui.PrimaryButton, GUILayout.Width(200f), GUILayout.Height(36f)))
+                p.State.trackedQuest = q.id;
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }

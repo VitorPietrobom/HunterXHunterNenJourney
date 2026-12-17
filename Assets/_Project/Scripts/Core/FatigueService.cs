@@ -17,6 +17,12 @@ namespace HunterAwakening
         public float Immediate => state.immediate;
         public float Accumulated => state.accumulated;
 
+        /// <summary>
+        /// The one fatigue the player sees: the larger of today's and the deep kind. A bench brings it down fast; after
+        /// hard days what's left is deep fatigue, which needs long rests and sleep.
+        /// </summary>
+        public float Overall => UnityEngine.Mathf.Max(state.immediate, state.accumulated);
+
         /// <summary>Execution readiness, reduced by immediate fatigue.</summary>
         public float Readiness => ProgressionMath.Readiness(state.immediate, config.readinessGamma);
 

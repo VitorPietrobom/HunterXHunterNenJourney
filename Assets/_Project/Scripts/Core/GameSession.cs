@@ -297,7 +297,7 @@ namespace HunterAwakening
             LastCombatReport = report;
             CombatReported?.Invoke(report);
             Progression.RecordCombat(report.tierId, report.won, report.duration, report.headline);
-            PushNotice(report.headline + " — open the dashboard (Tab) for analysis.", 6f);
+            PushNotice(report.headline + " — the journal (Tab) breaks it down.", 6f);
             Save();
         }
 

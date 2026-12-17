@@ -85,6 +85,14 @@ namespace HunterAwakening
             return null;
         }
 
+        /// <summary>Whether a milestone that unlocks something is still ahead (not just the Mastered tier).</summary>
+        public static bool HasUnlockAhead(TechniqueId id, float mastery)
+        {
+            foreach (var m in For(id))
+                if (mastery < m.threshold) return true;
+            return false;
+        }
+
         public static string Next(TechniqueId id, float mastery)
         {
             foreach (var m in For(id))

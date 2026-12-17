@@ -14,7 +14,7 @@ namespace HunterAwakening
         readonly HatsuPage hatsuPage = new HatsuPage();
         readonly QuestLogPage questLog = new QuestLogPage();
         readonly InventoryPage bag = new InventoryPage();
-        bool confirmDelete;
+        // (Deleting a save lives in the pause menu: Reset progress.)
 
         public void Draw(GameSession session)
         {
@@ -142,6 +142,11 @@ namespace HunterAwakening
             GUILayout.FlexibleSpace();
             GUILayout.Label($"{v:0.00}", new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.LowerRight }, GUILayout.Height(28));
             GUILayout.EndHorizontal();
+            // What the number means, said the way a person would, then the exact effects.
+            string like = StatComparisons.Describe(id, v, out string next);
+            if (like != null)
+                GUILayout.Label($"{like}{(next != null ? $"  <color={HudGui.AshHex}><size=12>· next: {next}</size></color>" : "")}",
+                    new GUIStyle(HudGui.Italic) { fontSize = 15, wordWrap = true, richText = true, margin = new RectOffset(4, 4, 0, 0) });
             GUILayout.Label(StatEffects.Describe(id, v), new GUIStyle(HudGui.Small) { margin = new RectOffset(4, 4, 0, 2) });
             GUILayout.Space(6);
             HudGui.Hairline();
@@ -152,11 +157,11 @@ namespace HunterAwakening
         {
             var f = p.Fatigue;
             HudGui.CardTitle("Condition");
-            // Two kinds of tiredness, in the same words as the HUD: today's fatigue and the deep fatigue that builds over days.
-            GUILayout.Label($"<b>Fatigue {f.Immediate:0}</b> — you perform at {HudGui.Pct(f.PerformanceMultiplier)}. Today's tiredness: a bench clears it fast.", HudGui.Wrap);
-            GUILayout.Label($"<b>Deep fatigue {f.Accumulated:0}</b> — training teaches you {HudGui.Pct(f.AdaptationEfficiency)} of what it could. It builds over days; long rests and a night's sleep clear it.", HudGui.Wrap);
+            // One fatigue, as on the HUD: how it holds you back, and what clears it.
+            GUILayout.Label($"<b>Fatigue {f.Overall:0}</b> — you perform at {HudGui.Pct(f.PerformanceMultiplier)} and training teaches you {HudGui.Pct(f.AdaptationEfficiency)} of what it could.", HudGui.Wrap);
+            GUILayout.Label("Sitting on a bench clears most of it quickly. After hard days some lingers: long rests and a night's sleep in a bed (after 18:00) clear the rest.", HudGui.Small);
             string advice = f.Readiness < 0.6f ? "You're tired: you train badly and learn less. Sit on a bench (E)."
-                : f.AdaptationEfficiency < 0.8f ? "Deep fatigue is eating your gains. Rest longer, or sleep in a bed after 18:00."
+                : f.AdaptationEfficiency < 0.8f ? "Lingering fatigue is eating your gains. Rest longer, or sleep in a bed after 18:00."
                 : "Fresh enough to train hard.";
             GUILayout.Label(advice, HudGui.Small);
             foreach (var area in new[] { BodyArea.Upper, BodyArea.Lower })
@@ -217,8 +222,9 @@ namespace HunterAwakening
                 GUILayout.EndHorizontal();
                 var bar = GUILayoutUtility.GetRect(1f, 6f, GUILayout.ExpandWidth(true));
                 HudGui.Bar(bar, Mathf.Min(m, 100f) / 100f, m >= 100f ? HudGui.Gold : HudGui.Aura, null);
-                GUILayout.Label(MasteryMilestones.Next(id, m), HudGui.Small);
-                GUILayout.Space(2);
+                // Only when the next step unlocks something: "Next at 100: Mastered" under every row was noise.
+                if (MasteryMilestones.HasUnlockAhead(id, m)) GUILayout.Label(MasteryMilestones.Next(id, m), HudGui.Small);
+                GUILayout.Space(6);
             }
         }
 
@@ -227,7 +233,7 @@ namespace HunterAwakening
             HudGui.CardTitle("Last session");
             if (r == null)
             {
-                GUILayout.Label("No session yet this run. Walk to a station and press E.", HudGui.Small);
+                GUILayout.Label("No training since you opened the game. Walk up to a training station and press E.", HudGui.Small);
                 return;
             }
             var o = r.outcome;
@@ -252,7 +258,7 @@ namespace HunterAwakening
             HudGui.SectionHeader("Last sparring match");
             if (r == null)
             {
-                GUILayout.Label("No match yet this run. The arena post starts one.", HudGui.Small);
+                GUILayout.Label("No match since you opened the game. The arena post starts one.", HudGui.Small);
                 return;
             }
             GUILayout.Label($"<b>{r.headline}</b>", HudGui.Label);
@@ -300,19 +306,7 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Save (F5)", HudGui.Fit("Save (F5)", 120), GUILayout.Height(28)) && session.Save()) session.PushNotice("Game saved.");
             if (GUILayout.Button("Reload save (F9)", HudGui.Fit("Reload save (F9)", 150), GUILayout.Height(28))) session.ReloadFromDisk();
-            GUILayout.Space(20);
-            if (!confirmDelete)
-            {
-                if (GUILayout.Button("Delete save…", HudGui.DangerButton, HudGui.Fit("Delete save…", 130, HudGui.DangerButton), GUILayout.Height(30))) confirmDelete = true;
-            }
-            else
-            {
-                GUILayout.Label("Erase all progress?", HudGui.Label, GUILayout.Width(150));
-                if (GUILayout.Button("Yes, delete", HudGui.DangerButton, HudGui.Fit("Yes, delete", 110, HudGui.DangerButton), GUILayout.Height(30))) session.DeleteSaveAndRestart();
-                if (GUILayout.Button("Cancel", HudGui.Fit("Cancel", 80), GUILayout.Height(28))) confirmDelete = false;
-            }
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"SAVE FILE  {session.Saves.FilePath}", new GUIStyle(HudGui.Mono) { fontSize = 10, normal = { textColor = HudGui.Edge } });
             GUILayout.EndHorizontal();
         }
     }

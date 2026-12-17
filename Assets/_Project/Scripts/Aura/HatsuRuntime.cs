@@ -32,12 +32,18 @@ namespace HunterAwakening
         public struct TechniqueMeta
         {
             public string name;
+            /// <summary>What the move does, in plain words for the player (its how = "..."), if the script says.</summary>
+            public string how;
             public float cost, cooldown, charge;
         }
 
         public struct Meta
         {
             public string name, vow, description;
+            /// <summary>What the main move (V) does, in plain words (hatsu.how), if the script says.</summary>
+            public string how;
+            /// <summary>What each passive does, in plain words (hatsu.how_passive = { on_hit = "...", ... }).</summary>
+            public Dictionary<string, string> passiveHow;
             public float cost, cooldown, charge;
             /// <summary>The Nen type the script declares (hatsu.type), if any.</summary>
             public NenType? type;
@@ -320,6 +326,7 @@ namespace HunterAwakening
                     techniques.Add(new TechniqueMeta
                     {
                         name = entry.Table.Get("name").CastToString() ?? $"Technique {i}",
+                        how = entry.Table.Get("how").Type == DataType.String ? entry.Table.Get("how").String : null,
                         cost = Mathf.Clamp((float)(entry.Table.Get("cost").CastToNumber() ?? 25), 5f, 150f),
                         cooldown = Mathf.Clamp((float)(entry.Table.Get("cooldown").CastToNumber() ?? 2), 0.3f, 30f),
                         charge = Mathf.Clamp((float)(entry.Table.Get("charge").CastToNumber() ?? 0), 0f, 3f),
@@ -354,6 +361,8 @@ namespace HunterAwakening
                 name = t.Get("name").CastToString() ?? "Hatsu",
                 vow = t.Get("vow").CastToString() ?? "",
                 description = t.Get("description").CastToString() ?? "",
+                how = t.Get("how").Type == DataType.String ? t.Get("how").String : null,
+                passiveHow = new Dictionary<string, string>(),
                 type = declared,
                 cost = Mathf.Clamp((float)(t.Get("cost").CastToNumber() ?? 40), 10f, 150f),
                 cooldown = Mathf.Clamp((float)(t.Get("cooldown").CastToNumber() ?? 3), 0.5f, 30f),
@@ -362,6 +371,11 @@ namespace HunterAwakening
                 techniques = techniques.ToArray(),
                 passives = passives.ToArray(),
             };
+            var passiveHow = t.Get("how_passive");
+            if (passiveHow.Type == DataType.Table)
+                foreach (var pair in passiveHow.Table.Pairs)
+                    if (pair.Key.Type == DataType.String && pair.Value.Type == DataType.String)
+                        meta.passiveHow[pair.Key.String] = pair.Value.String;
             var aura = t.Get("aura");
             if (aura.Type == DataType.Table)
             {
@@ -429,7 +443,7 @@ namespace HunterAwakening
             LastError = error;
             Debug.LogWarning("[Hatsu] " + error);
             Log("ERROR " + error);
-            GameSession.Instance.PushNotice($"Your Hatsu faltered: {error}  (edit it in the dashboard, Tab → Hatsu)", 6f);
+            GameSession.Instance.PushNotice($"Your Hatsu faltered: {error}  (its code is in the journal: Tab → Hatsu → Advanced)", 6f);
         }
 
         // ------------------------------------------------------------------ Using it

@@ -4,8 +4,8 @@ namespace HunterAwakening
     public class GuideBoard : Interactable
     {
         public override string GetPrompt() => Quests.NenKnown(Progression)
-            ? "[E] Read the Hunter's Guide — Nen, training, combat and the hunt (also in the dashboard, Tab)"
-            : "[E] Read the Hunter's Guide — training, combat and the hunt (also in the dashboard, Tab)";
+            ? "[E] Read the Hunter's Guide — Nen, training, combat and the hunt (also in the journal, Tab)"
+            : "[E] Read the Hunter's Guide — training, combat and the hunt (also in the journal, Tab)";
 
         public override void Interact(PlayerContext player) => Session.OpenGuide();
     }

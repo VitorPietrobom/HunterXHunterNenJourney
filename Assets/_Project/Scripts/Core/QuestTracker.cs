@@ -143,6 +143,20 @@ namespace HunterAwakening
         public static Quests.Quest? Tracked(ProgressionService p, out QuestEntry entry)
         {
             entry = null;
+            // The player's own choice, while that quest is still open.
+            string chosen = p.State.trackedQuest;
+            if (!string.IsNullOrEmpty(chosen))
+                foreach (var q in Quests.All)
+                {
+                    if (q.id != chosen) continue;
+                    var e = Quests.Entry(p, q.id);
+                    if (e != null && !e.done && e.step < q.steps.Length)
+                    {
+                        entry = e;
+                        return q;
+                    }
+                }
+            // Otherwise the newest main quest, then the oldest side quest.
             foreach (bool main in new[] { true, false })
                 for (int i = 0; i < Quests.All.Length; i++)
                 {

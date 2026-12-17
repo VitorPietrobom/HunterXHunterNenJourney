@@ -189,7 +189,7 @@ namespace HunterAwakening
                     else Dismiss();
                 }
                 if (hasSave && Button("New game", secondary)) confirmNewGame = true;
-                if (Button("Hunters", secondary))
+                if (Button("Switch hunter", secondary))
                 {
                     showSlots = true;
                     PeekSlots();

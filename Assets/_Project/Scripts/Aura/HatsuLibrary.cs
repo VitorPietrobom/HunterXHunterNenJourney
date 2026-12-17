@@ -339,9 +339,9 @@ namespace HunterAwakening
                            : traits.Contains("vow_duel") ? "duel" : "none";
             string vow = vowKind switch
             {
-                "wounded" => "Only when I'm already hurt (below half health).",
-                "time" => "I gather it slowly — a long charge, for a heavier blow.",
-                "duel" => "Never against a crowd: with two or more foes close, it fails.",
+                "wounded" => "Only when I'm already hurt (below half health). Keeping it makes every hit 40% stronger.",
+                "time" => "I gather it slowly — a long charge (1 s more), for a 30% heavier blow.",
+                "duel" => "Never against a crowd: with two or more foes within 8 m, it fails. Keeping it makes every hit 40% stronger.",
                 _ => "",
             };
 
@@ -390,6 +390,7 @@ namespace HunterAwakening
             sb.AppendLine($"  name = \"{name}\",");
             sb.AppendLine($"  type = \"{type}\",");
             sb.AppendLine($"  description = \"{description}\",");
+            sb.AppendLine($"  how = \"{MainHow[body]}\",");
             // Invariant numbers: Lua needs "1.4", whatever the player's locale writes.
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             sb.AppendLine($"  cost = {cost.ToString("0", inv)},        -- aura spent each use (more aura = more power per use)");
@@ -415,6 +416,20 @@ namespace HunterAwakening
             hunter.hatsuSource = hunter.generatedSource = sb.ToString();
         }
 
+        /// <summary>What each generated main move does, in plain words for the Hatsu page (hatsu.how).</summary>
+        static readonly Dictionary<string, string> MainHow = new Dictionary<string, string>
+        {
+            [EnhancerBlow] = "Picks the nearest foe within 6 m and dashes in if they're further than 2 m, then lands one huge blow: 2 to 4.5 times a normal punch (hold V longer for more), with a big stagger and knockback. A moment later a shockwave hits everyone within 3 m of them.",
+            [EnhancerFlurry] = "A rapid flurry at everything in front of you: 4 blows at a tap, up to 8 fully charged, one every 0.12 s. Each blow hits everyone in a 3.5 m cone ahead for about half a punch, with a little stagger.",
+            [TransmuterTether] = "Sticks your aura to the nearest foe within 14 m with a light hit, then yanks them to you and strikes them, four times in a row. Keeps one foe glued to your fists.",
+            [TransmuterChain] = "Lightning strikes the nearest foe within 10 m, then leaps to the next foe within 6 m of them: 3 hits at a tap, up to 6 fully charged. Each hit is a full punch and stuns hard.",
+            [EmitterVolley] = "Fires a fan of aura shots in front of you: 3 at a tap, up to 7 fully charged. Each flies up to 22 m and hits the first foe in its way for about a punch.",
+            [ConjurerChain] = "A chain shackles the nearest foe within 8 m and holds them in place, then strikes them five times over 2.5 s.",
+            [ConjurerBlades] = "Two sweeps of conjured blades all around you, 0.6 s apart. Each hits everyone within about 4 m for a full punch and knocks them back.",
+            [ManipulatorPull] = "Every foe within 9 m is staggered and dragged to one point 3 m in front of you; then the knot bursts, hitting everyone there for 1 to 2 punches with a heavy stagger.",
+            [SpecialistHour] = "Heals 15% of your health, and for 6 seconds you hit 25% harder, move 30% faster and take 25% less damage.",
+        };
+
         /// <summary>The second move (key 1) and the passive each Nen type's generated Hatsu gets, as Lua.</summary>
         static string Extras(NenType type) => type switch
         {
@@ -422,7 +437,9 @@ namespace HunterAwakening
 @"
 -- Key 1: harden the body for a moment.
 hatsu.techniques = {
-  { name = 'Iron Body', cost = 25, cooldown = 10, activate = function(power)
+  { name = 'Iron Body', cost = 25, cooldown = 10,
+    how = 'For 5 seconds a shield soaks up 45 damage and you take 20% less on top of that.',
+    activate = function(power)
       nen.shield(45, 5, { look = 'aura' })
       nen.buff({ defense = 0.8, seconds = 5 })
       nen.callout('Iron Body')
@@ -430,6 +447,7 @@ hatsu.techniques = {
 }
 
 -- Passive: every fifth blow you land carries a little extra weight.
+hatsu.how_passive = { on_hit = 'Every fifth blow you land (not into a guard) hits again for half a punch.' }
 blows = 0
 function hatsu.on_hit(foe, info)
   if info.guarded then return end
@@ -444,7 +462,9 @@ end
 @"
 -- Key 1: stretch your aura onto a foe and snap it back to you.
 hatsu.techniques = {
-  { name = 'Snap Back', cost = 20, cooldown = 6, activate = function(power)
+  { name = 'Snap Back', cost = 20, cooldown = 6,
+    how = 'Ties your aura to the nearest foe within 12 m and snaps them to you, slowed for 1.5 s.',
+    activate = function(power)
       local foe = nen.nearest(12)
       if not foe then nen.cancel(); return end
       nen.tether('me', foe, { seconds = 0.8, width = 0.08 })
@@ -454,6 +474,7 @@ hatsu.techniques = {
 }
 
 -- Passive: your aura clings — whatever you hit moves a little slower for a moment.
+hatsu.how_passive = { on_hit = 'Whatever you hit moves 15% slower for a second.' }
 function hatsu.on_hit(foe, info)
   if not foe.slowed then nen.slow(foe, 0.85, 1) end
 end
@@ -462,13 +483,16 @@ end
 @"
 -- Key 1: a straight beam of aura through everything in front of you.
 hatsu.techniques = {
-  { name = 'Aura Beam', cost = 30, cooldown = 7, charge = 0.6, activate = function(power)
+  { name = 'Aura Beam', cost = 30, cooldown = 7, charge = 0.6,
+    how = 'Hold 1 for 0.6 s, then a beam 16 m long hits everything in a line in front of you for up to 1.5 punches and pushes them back.',
+    activate = function(power)
       local n = nen.beam({ range = 16, width = 1.2, power = 1.5 * power, stagger = 0.4, knockback = 3 })
       if n == 0 then nen.say('The beam hits nothing.') end
     end },
 }
 
 -- Passive: each foe you drop gives some of its aura back as warmth.
+hatsu.how_passive = { on_kill = 'Each foe you defeat heals you 8 health.' }
 function hatsu.on_kill(foe)
   nen.heal(8)
 end
@@ -477,13 +501,16 @@ end
 @"
 -- Key 1: conjure a wall in front of you; foes that touch it are slowed.
 hatsu.techniques = {
-  { name = 'Conjured Wall', cost = 20, cooldown = 9, activate = function(power)
+  { name = 'Conjured Wall', cost = 20, cooldown = 9,
+    how = 'A wall 3.5 m wide rises 2.5 m in front of you for 5 seconds; foes that touch it are slowed by half.',
+    activate = function(power)
       nen.conjure({ shape = 'wall', width = 3.5, height = 2.2, length = 0.4, ahead = 2.5, lift = 1.1, seconds = 5,
                     touch = function(foe) nen.slow(foe, 0.5, 1.5) end })
     end },
 }
 
 -- Passive: a perfect parry leaves a small conjured blade in the attacker.
+hatsu.how_passive = { on_parry = 'A perfect parry cuts the attacker for about half a punch and staggers them.' }
 function hatsu.on_parry()
   local foe = nen.nearest(3)
   if foe then nen.strike(foe, 0.6, { stagger = 0.4 }) end
@@ -493,7 +520,9 @@ end
 @"
 -- Key 1: tie a string to the nearest foe for 12 s.
 hatsu.techniques = {
-  { name = 'Puppet String', cost = 15, cooldown = 4, activate = function(power)
+  { name = 'Puppet String', cost = 15, cooldown = 4,
+    how = 'Ties a string to the nearest foe within 12 m for 12 seconds. It does no harm by itself: it sets up your passive.',
+    activate = function(power)
       local foe = nen.nearest(12)
       if not foe then nen.cancel(); return end
       nen.mark(foe, 'string', 12)
@@ -502,6 +531,7 @@ hatsu.techniques = {
 }
 
 -- Passive: a foe on your string hits softer after you strike it.
+hatsu.how_passive = { on_hit = 'Hitting a foe on your string makes them deal 25% less damage for 2 seconds.' }
 function hatsu.on_hit(foe, info)
   if nen.marked(foe, 'string') then nen.weaken(foe, 0.75, 2) end
 end
@@ -510,7 +540,9 @@ end
 @"
 -- Key 1: roll fate's dice — anywhere from a tap to a crushing blow.
 hatsu.techniques = {
-  { name = ""Fate's Dice"", cost = 20, cooldown = 5, activate = function(power)
+  { name = ""Fate's Dice"", cost = 20, cooldown = 5,
+    how = 'Rolls a die against the nearest foe within 8 m: the blow is 0.35 to 2.1 punches, from a tap to a crushing hit.',
+    activate = function(power)
       local foe = nen.nearest(8)
       if not foe then nen.cancel(); return end
       local roll = math.random(1, 6)
@@ -520,6 +552,7 @@ hatsu.techniques = {
 }
 
 -- Passive: a perfect dodge borrows a heartbeat of speed.
+hatsu.how_passive = { on_dodge = 'A perfect dodge makes you 30% faster for 2 seconds.' }
 function hatsu.on_dodge()
   nen.buff({ speed = 1.3, seconds = 2 })
 end
@@ -776,6 +809,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow, and up to x1.5 more as the player masters it), where 1 power = one heavy punch.
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
+- The player never sees the code: the game's Hatsu page explains the ability from what the script says. So give every move a `how`: hatsu.how for V, how = '...' in each technique, and hatsu.how_passive = {{ on_hit = '...', ... }} for each passive. One to three plain sentences each, no code words: what the player does (tap or hold the key), who it hits and how far (in metres), how hard (in punches: 1 = a normal punch), how long it lasts, and any condition. Put what the vow gives in the vow text too (""Keeping it makes every hit 40% stronger"").
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
 - For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff, twinblade, trident, mace, claws; or mix one weapon's head onto another's handle with weapon = {{ blade = 'katana', handle = 'spear' }}): it is built from proper parts and gripped in the fist. When the person calls for a weapon nobody else would have (a shark-shaped sword, a feather blade, a bell hammer), design it: keep a real handle and draw its own blade with weapon = {{ handle = 'sword', outline = {{ {{along, across}}, ... }}, parts = {{ ... }} }} (fins, teeth, horns, eyes, gems; see OWN DESIGN in the API). Sketch it in metres and keep it weapon-sized (a sword's blade is about 0.9 long and 0.1 wide). Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
 - Many Hatsu live in the fists: nen.imbue empowers the player's own punches for a while (with on_land to react to each one), so a fighting style doesn't have to replace punching.
@@ -873,12 +907,14 @@ Start the interview now with your first question.";
         public const string Reference =
 @"THE HATSU TABLE
 hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s),
+          how = 'what V does, in plain words for the player',
+          how_passive = { on_hit = 'what it does, in plain words', ... },
           aura = { color = '#rrggbb', temper = 0..1 (calm .. wild), size = 0.8..1.25 },   -- your aura's own look
           sounds = { name = recipe, ... }, poses = { name = animation, ... } }   -- its own sounds and moves (optional)
   type: Enhancer | Transmuter | Emitter | Conjurer | Manipulator | Specialist
 function hatsu.activate(power)        -- V; power 0.25..1 from charging (optional)
 hatsu.techniques = {                  -- up to 3 more abilities, on keys 1 2 3 (optional)
-  { name, cost (5-150), cooldown (0.3-30), charge (0-3), activate = function(power) ... end }, ...
+  { name, how = 'what it does, in plain words', cost (5-150), cooldown (0.3-30), charge (0-3), activate = function(power) ... end }, ...
 }
 PASSIVES (optional, paid from a small reserve: 3 power, refills 0.25/s)
   hatsu.on_hit(foe, info)   -- you hit someone: info = { damage, heavy, ren, guarded, guard_broken, ambush, technique }

@@ -123,6 +123,7 @@ namespace HunterAwakening
             DrawCounterPrompt();
             DrawWorldLabels();
             DrawBossBar();
+            DrawCompass(session);
             DrawVitals(session);
             DrawObjective(session);
             DrawChant();
@@ -302,9 +303,12 @@ namespace HunterAwakening
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color={HudGui.EmberHex}>STRAIN {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>  " : "";
             string hints = $"{keys}{strain}<color={HudGui.BronzeHex}>J</color> Quests  <color={HudGui.BronzeHex}>TAB</color> Journal  <color={HudGui.BronzeHex}>F1</color> Keys{HealChip(p)}";
-            var hintStyle = new GUIStyle(HudGui.Mono) { fontSize = 10, wordWrap = true, normal = { textColor = HudGui.Ash } };
+            hints = hints.Replace("</color> ", "</color>\u00A0"); // a key and its word never part across lines
+            var hintStyle = new GUIStyle(HudGui.Mono) { fontSize = 12, wordWrap = true, normal = { textColor = HudGui.Ash } };
             float hintH = hintStyle.CalcHeight(new GUIContent(hints), w - pad * 2f);
-            float height = 14f + 38f + 30f + 30f + (awakened ? 32f + 28f : 0f) + 30f + 30f + hintH + 14f;
+            // The fatigue meters only take room once there's some fatigue to show.
+            bool tired = f.Overall >= 1f;
+            float height = 14f + 38f + 30f + 30f + (awakened ? 32f + 28f : 0f) + 30f + (tired ? 30f : 0f) + hintH + 14f;
             var panel = new Rect(x0, y0, w, height);
             HudGui.Panel(panel);
             float x = x0 + pad, y = y0 + 14f;
@@ -351,11 +355,12 @@ namespace HunterAwakening
             HudGui.Meter(new Rect(x, y, inner, 22f), $"HUNTER XP · LV {p.HunterLevel}", $"{into:0} / {needed:0}", (float)(into / needed), HudGui.Bronze);
             y += 30f;
 
-            // Condition: two slim meters side by side.
-            float half = (inner - 12f) / 2f;
-            HudGui.Meter(new Rect(x, y, half, 22f), "FATIGUE", $"{f.Immediate:0}", f.Immediate / 100f, HudGui.Ember);
-            HudGui.Meter(new Rect(x + half + 12f, y, half, 22f), "DEEP FATIGUE", $"{f.Accumulated:0}", f.Accumulated / 100f, HudGui.Mist);
-            y += 30f;
+            // Fatigue, once you've tired yourself: one meter (a bench clears most of it, sleep the rest).
+            if (tired)
+            {
+                HudGui.Meter(new Rect(x, y, inner, 22f), f.Overall >= 60f ? "FATIGUE · REST ON A BENCH" : "FATIGUE", $"{f.Overall:0}", f.Overall / 100f, HudGui.Ember);
+                y += 30f;
+            }
 
             GUI.Label(new Rect(x, y, inner, hintH), hints, hintStyle);
 
@@ -532,6 +537,70 @@ namespace HunterAwakening
         }
 
         /// <summary>A boss in the fight: its name, a wide health bar with its phase marks, and what phase it's in.</summary>
+        // ------------------------------------------------------------------ compass
+
+        float compassCheck;
+        bool compassHasTarget;
+        Vector3 compassTarget;
+
+        /// <summary>
+        /// A strip at the top of the screen: the headings ahead of the camera (N, NE, E...) and a diamond where the
+        /// tracked quest's next step is, with its distance. Gives way to a boss's health bar.
+        /// </summary>
+        void DrawCompass(GameSession session)
+        {
+            if (worldCamera == null || session.Player == null) return;
+            foreach (var e in EnemyController.All)
+                if (e.IsBoss && e.IsActive) return;
+            if (Time.unscaledTime >= compassCheck)
+            {
+                compassCheck = Time.unscaledTime + 0.5f;
+                compassHasTarget = QuestTargets.Tracked(session.Progression, out compassTarget, out _);
+            }
+
+            const float w = 520f, h = 30f, span = 180f; // degrees shown across the strip
+            var r = new Rect((Screen.width - w) / 2f, 14f, w, h);
+            HudGui.Fill(r, new Color(HudGui.Night.r, HudGui.Night.g, HudGui.Night.b, 0.72f));
+            HudGui.Fill(new Rect(r.x, r.yMax - 1f, w, 1f), new Color(HudGui.Edge.r, HudGui.Edge.g, HudGui.Edge.b, 0.8f));
+            float yaw = worldCamera.transform.eulerAngles.y;
+            float X(float heading) => r.center.x + Mathf.DeltaAngle(yaw, heading) / span * w;
+
+            var major = new GUIStyle(HudGui.MonoCenter) { fontSize = 14, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } };
+            var minor = new GUIStyle(HudGui.MonoCenter) { fontSize = 11, normal = { textColor = HudGui.Ash } };
+            string[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            for (int i = 0; i < 24; i++)
+            {
+                float heading = i * 15f;
+                float dx = Mathf.DeltaAngle(yaw, heading);
+                if (Mathf.Abs(dx) > span / 2f - 6f) continue;
+                float x = X(heading);
+                if (i % 3 == 0)
+                {
+                    bool cardinal = i % 6 == 0;
+                    GUI.Label(new Rect(x - 20f, r.y, 40f, h), names[i / 3], cardinal ? major : minor);
+                }
+                else
+                    HudGui.Fill(new Rect(x - 0.5f, r.yMax - 7f, 1f, 5f), HudGui.Edge);
+            }
+            // Where the camera looks.
+            HudGui.Fill(new Rect(r.center.x - 0.5f, r.y - 3f, 1f, 5f), HudGui.Bronze);
+
+            if (!compassHasTarget) return;
+            Vector3 to = compassTarget - session.Player.transform.position;
+            to.y = 0f;
+            float distance = to.magnitude;
+            float bearing = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float off = Mathf.DeltaAngle(yaw, bearing);
+            // Off the strip: pinned to its edge, pointing the way to turn.
+            float mx = Mathf.Clamp(X(bearing), r.x + 10f, r.xMax - 10f);
+            bool pinned = Mathf.Abs(off) > span / 2f - 6f;
+            HudGui.Diamond(new Rect(mx - 7f, r.y + h / 2f - 7f, 14f, 14f), HudGui.Aura, filled: !pinned);
+            string dist = distance < 6f ? "here" : $"{distance:0} m";
+            if (pinned) dist = off < 0f ? "◂ " + dist : dist + " ▸";
+            var distStyle = new GUIStyle(HudGui.MonoCenter) { fontSize = 12, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Aura } };
+            HudGui.ShadowLabel(new Rect(mx - 50f, r.yMax + 2f, 100f, 18f), dist, distStyle);
+        }
+
         void DrawBossBar()
         {
             EnemyController boss = null;
@@ -689,10 +758,13 @@ namespace HunterAwakening
                 "E interact · [ / ] drill intensity · Space/LMB drill action · H quick heal from the bag\n" +
                 (p != null && p.IsAuraAwakened
                     ? "T Ten · hold R Ren · Z Zetsu · hold G Gyo · Ten+Ren Ken\n" +
-                      "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n"
+                      (p.IsCustomHunter
+                          ? $"F Ko · V {p.Hunter.hatsuName} (hold to charge) · 1 2 3 its techniques\n"
+                          : "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n")
                     : "") +
                 "Middle mouse / X lock on (again to switch) · up to 4-hit combos · parry or perfect dodge, then strike to COUNTER\n" +
-                "Tab dashboard and Hunter's Guide · Esc pause/settings · F5 save · F9 reload · , + . cheats · F1 hide";
+                "Tab journal and Hunter's Guide · J quests · Esc pause/settings · F5 save · F9 reload · F1 hide" +
+                (Application.isEditor ? "  (editor: , + . cheats)" : "");
             const float w = 460f;
             // Sized to the text, so a new line of controls never spills out of the panel.
             var style = new GUIStyle(HudGui.Wrap) { fontSize = 13 };

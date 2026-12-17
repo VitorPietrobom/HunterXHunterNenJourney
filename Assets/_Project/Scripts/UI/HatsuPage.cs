@@ -1,10 +1,12 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HunterAwakening
 {
     /// <summary>
-    /// The dashboard's Hatsu page, for a created Hunter: the ability's name, type and vow, its Lua source in an editor,
-    /// and the nen API reference. "Check" validates without running; "Save & use" stores it in the save and reloads the
+    /// The journal's Hatsu page, for a created Hunter. First, the ability explained: its name, what it is, its vow, your
+    /// aura, your mastery and each move (key, cost, cooldown, charge, what it does). Under Advanced: its Lua source in an
+    /// editor and the nen API reference. "Check" validates without running; "Save & use" stores it in the save and reloads the
     /// runtime; "Restore" brings back what the interview wrote.
     /// </summary>
     public class HatsuPage
@@ -100,6 +102,136 @@ namespace HunterAwakening
         }
         Vector2 codeScroll, refScroll;
 
+        // ------------------------------------------------------------------ the overview: what it does, move by move
+
+        bool advanced;
+        Vector2 movesScroll;
+        string explainedFor;
+        bool explainedOk;
+        HatsuRuntime.Meta explained;
+        List<HatsuExplain.Move> moves = new List<HatsuExplain.Move>();
+
+        void DrawOverview(Rect area, GameSession session, HatsuRuntime runtime)
+        {
+            var p = session.Progression;
+            var hunter = p.Hunter;
+            if (!ReferenceEquals(explainedFor, hunter.hatsuSource))
+            {
+                explainedFor = hunter.hatsuSource;
+                explainedOk = HatsuRuntime.Validate(hunter.hatsuSource, out explained, out _);
+                moves = explainedOk ? HatsuExplain.Moves(explained, hunter.hatsuSource) : new List<HatsuExplain.Move>();
+            }
+            float mastery = p.GetMastery(TechniqueId.Jajanken);
+            bool learned = session.Player != null && session.Player.Aura.JajankenUnlocked;
+
+            GUILayout.BeginArea(area);
+            GUILayout.BeginHorizontal();
+
+            // Left: the ability itself, its vow, your aura and how far you've mastered it.
+            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(Mathf.Min(460f, area.width * 0.34f)), GUILayout.ExpandHeight(true));
+            GUILayout.Label(HudGui.Track($"YOUR HATSU · {hunter.nenType.ToString().ToUpperInvariant()}"), HudGui.Section);
+            GUILayout.Label(HudGui.Track(hunter.hatsuName), new GUIStyle(HudGui.Header) { fontSize = 30, wordWrap = true });
+            GUILayout.Label($"{hunter.name}'s own ability", HudGui.Small);
+            GUILayout.Space(8);
+            string about = explainedOk && !string.IsNullOrEmpty(explained.description) ? explained.description : hunter.hatsuDescription;
+            GUILayout.Label(about, new GUIStyle(HudGui.Italic) { fontSize = 17, normal = { textColor = HudGui.Bone } });
+            GUILayout.Space(10);
+
+            // The aura it gave you: a swatch and two words.
+            var swatchRow = GUILayoutUtility.GetRect(1f, 24f, GUILayout.ExpandWidth(true));
+            HudGui.Fill(new Rect(swatchRow.x, swatchRow.y + 3f, 18f, 18f), hunter.auraColor);
+            string temper = hunter.auraTemper < 0.3f ? "calm and steady" : hunter.auraTemper < 0.65f ? "lively" : "wild and leaping";
+            string size = hunter.auraSize < 0.95f ? "close to the skin" : hunter.auraSize < 1.1f ? "a steady glow" : "it fills the room";
+            GUI.Label(new Rect(swatchRow.x + 28f, swatchRow.y, swatchRow.width - 28f, 24f), $"Your aura: {temper}, {size}", HudGui.Label);
+
+            HudGui.SectionHeader("Vow");
+            string vow = explainedOk ? explained.vow : hunter.hatsuVow;
+            GUILayout.Label(string.IsNullOrEmpty(vow) ? "No vow: nothing given up, nothing extra gained." : vow,
+                new GUIStyle(HudGui.Wrap) { fontSize = 16 });
+            GUILayout.Label("A vow is a promise your Hatsu keeps. Kept, the ability is stronger; when it can't be kept, the move fails.", HudGui.Small);
+
+            HudGui.SectionHeader("Mastery");
+            if (learned)
+            {
+                var bar = GUILayoutUtility.GetRect(1f, 6f, GUILayout.ExpandWidth(true));
+                HudGui.Bar(bar, Mathf.Min(mastery, 100f) / 100f, HudGui.Aura, null);
+                GUILayout.Label($"<b>{mastery:0} / 100</b> — every use makes it stronger: power ×{HatsuRuntime.MasteryFactor(mastery):0.00} now.", HudGui.Wrap);
+            }
+            else
+                GUILayout.Label("<color=#d9a45b><b>Not learned yet.</b></color> Master Ko, then raise Ren mastery to 50. Until then you can try it in practice.", HudGui.Wrap);
+            GUILayout.Space(8);
+            if (runtime != null && runtime.Loaded && session.Player != null
+                && GUILayout.Button(HatsuPractice.Current != null ? "Practice again (new dummies)" : $"Practice it now ({HatsuPractice.Duration:0} s, on dummies)",
+                    HudGui.PrimaryButton, GUILayout.Height(34)))
+            {
+                session.DashboardOpen = false;
+                HatsuPractice.Begin(session.Player);
+            }
+            if (!explainedOk || (runtime != null && !runtime.Loaded))
+                GUILayout.Label("<color=#ff8a80><b>Your Hatsu isn't working right now.</b></color> Advanced shows what's wrong.", HudGui.Wrap);
+
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Advanced: its code, and your own AI", HudGui.GhostButton, GUILayout.Height(30)))
+            {
+                advanced = true;
+                draft = hunter.hatsuSource;
+            }
+            GUILayout.EndVertical();
+
+            GUILayout.Space(12);
+
+            // Right: every move, what it costs and what it does.
+            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.ExpandHeight(true));
+            HudGui.CardTitle("Moves", moves.Count == 1 ? "1 move" : $"{moves.Count} moves");
+            GUILayout.Label("<b>V</b> uses the main move and <b>1 2 3</b> the techniques; passives work on their own. Hold a key to charge a move that has a charge.", HudGui.Small);
+            GUILayout.Space(8);
+            movesScroll = GUILayout.BeginScrollView(movesScroll);
+            foreach (var m in moves) DrawMove(m, mastery);
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        static void DrawMove(HatsuExplain.Move m, float mastery)
+        {
+            GUILayout.BeginHorizontal();
+            // The key: a stone keycap with V / 1 / 2 / 3, or a diamond for a passive.
+            var badge = GUILayoutUtility.GetRect(52f, 52f, GUILayout.Width(52f), GUILayout.Height(52f));
+            if (m.kind == HatsuExplain.Kind.Passive)
+                HudGui.Diamond(new Rect(badge.x + 14f, badge.y + 14f, 24f, 24f), HudGui.Aura, filled: false);
+            else
+            {
+                HudGui.Card(badge, HudGui.Aura);
+                GUI.Label(badge, m.key, new GUIStyle(HudGui.Header) { fontSize = 24, alignment = TextAnchor.MiddleCenter, normal = { textColor = HudGui.Aura } });
+            }
+            GUILayout.Space(16);
+
+            GUILayout.BeginVertical();
+            string kind = m.kind == HatsuExplain.Kind.Main ? "MAIN MOVE" : m.kind == HatsuExplain.Kind.Technique ? "TECHNIQUE"
+                : m.name != m.when ? $"PASSIVE · {m.when.ToUpperInvariant()}" : "PASSIVE";
+            GUILayout.Label(HudGui.Track(kind), HudGui.Section);
+            GUILayout.Label(m.name, new GUIStyle(HudGui.Header) { fontSize = 22, wordWrap = true });
+            if (m.kind != HatsuExplain.Kind.Passive)
+            {
+                string charge = m.charge > 0.05f ? $"hold {m.key} {m.charge:0.#} s for full power" : "instant";
+                GUILayout.Label($"<color={HudGui.AuraHex}>{m.cost:0} aura</color>  ·  ready again after {m.cooldown:0.#} s  ·  {charge}",
+                    new GUIStyle(HudGui.Mono) { fontSize = 13, richText = true, normal = { textColor = HudGui.Mist } });
+            }
+            else
+                GUILayout.Label("works on its own, no key", new GUIStyle(HudGui.Mono) { fontSize = 13, normal = { textColor = HudGui.Mist } });
+            GUILayout.Space(4);
+            GUILayout.Label(m.how, new GUIStyle(HudGui.Wrap) { fontSize = 16 });
+            if (m.kind == HatsuExplain.Kind.Technique && mastery < m.unlockMastery)
+                GUILayout.Label($"<color=#d9a45b>Opens at Hatsu mastery {m.unlockMastery:0} — you're at {mastery:0}.</color> You can already try it in practice.", HudGui.Small);
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(10);
+            HudGui.Hairline();
+            GUILayout.Space(10);
+        }
+
         public void Draw(Rect area, GameSession session)
         {
             var p = session.Progression;
@@ -109,6 +241,12 @@ namespace HunterAwakening
             if (shieldPanel.Open)
             {
                 shieldPanel.Draw(area);
+                return;
+            }
+            // The player sees their ability explained, not its code: the code is one click away, under Advanced.
+            if (!advanced)
+            {
+                DrawOverview(area, session, runtime);
                 return;
             }
 
@@ -175,6 +313,11 @@ namespace HunterAwakening
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
+            if (GUILayout.Button("← Your Hatsu", HudGui.Fit("← Your Hatsu", 120), GUILayout.Height(30)))
+            {
+                advanced = false;
+                GUIUtility.keyboardControl = 0;
+            }
             if (GUILayout.Button("Check", HudGui.Fit("Check", 110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
                     ? $"<color=#9fd49f>Looks good:</color> {meta.name} — {meta.Summary()}"

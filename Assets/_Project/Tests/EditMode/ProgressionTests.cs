@@ -234,6 +234,60 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void HatsuPage_ExplainsEveryMoveInPlainWords()
+        {
+            // Kite's Hatsu says what each move does, in its own words.
+            var rng = new System.Random(3);
+            for (int run = 0; run < 60; run++)
+            {
+                var picks = new System.Collections.Generic.List<int>();
+                foreach (var q in HatsuLibrary.Interview) picks.Add(rng.Next(q.answers.Length));
+                var hunter = new HunterProfile { custom = true, name = "How" + run };
+                HatsuLibrary.Author(hunter, picks);
+                Assert.IsTrue(HatsuRuntime.Validate(hunter.hatsuSource, out var meta, out var error), error);
+                Assert.IsFalse(string.IsNullOrEmpty(meta.how), $"{hunter.hatsuName}: V has no how");
+                foreach (var m in HatsuExplain.Moves(meta, hunter.hatsuSource))
+                {
+                    StringAssert.DoesNotContain("nen.", m.how, $"{hunter.hatsuName}: {m.name}");
+                    StringAssert.DoesNotContain("try it on the practice dummies", m.how, $"{hunter.hatsuName}: {m.name} wasn't explained");
+                }
+            }
+
+            // A script with no how: the comment above the move, a banner as its name, else what its code calls.
+            const string src = @"hatsu = { name = 'Old', type = 'Enhancer', cost = 30, cooldown = 4 }
+-- Leap at the nearest foe and smash them into the ground.
+function hatsu.activate(power)
+  local f = nen.nearest(10)
+  if not f then nen.cancel() return end
+  nen.dash(f) nen.strike(f, 2)
+end
+
+-- ===========
+-- PASSIVE: IRON SKIN
+-- ===========
+
+function hatsu.on_hurt(info)
+  nen.shield(1, 2)
+end
+";
+            Assert.IsTrue(HatsuRuntime.Validate(src, out var old, out var err), err);
+            var moves = HatsuExplain.Moves(old, src);
+            Assert.AreEqual("Leap at the nearest foe and smash them into the ground.", moves[0].how);
+            Assert.AreEqual("Iron Skin", moves[1].name);
+            StringAssert.Contains("shield", moves[1].how);
+        }
+
+        [Test]
+        public void Stats_AreComparedToRealThings()
+        {
+            Assert.AreEqual("As fast as an Olympic sprinter", StatComparisons.Describe(AttributeId.Speed, 50, out var next));
+            Assert.IsNotNull(next);
+            Assert.IsNotNull(StatComparisons.Describe(AttributeId.Strength, 10, out _));
+            Assert.IsNotNull(StatComparisons.Describe(AttributeId.Speed, 5000, out var none));
+            Assert.IsNull(none, "the top rung has nothing after it");
+        }
+
+        [Test]
         public void Interview_ReadsYourOwnAura()
         {
             var rng = new System.Random(11);

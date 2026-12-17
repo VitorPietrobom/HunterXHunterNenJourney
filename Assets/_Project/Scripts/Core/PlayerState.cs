@@ -141,6 +141,8 @@ namespace HunterAwakening
         public List<ItemStack> inventory = new List<ItemStack>();
         /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>
         public List<QuestEntry> quests = new List<QuestEntry>();
+        /// <summary>The quest the player chose to follow (HUD panel and compass); empty = the game picks.</summary>
+        public string trackedQuest = "";
         public int trainingSessions;
         public double activePlaySeconds;
         /// <summary>The area (scene) the saved position belongs to — see <see cref="Areas"/>. Empty in old saves.</summary>

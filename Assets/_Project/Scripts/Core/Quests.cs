@@ -80,11 +80,9 @@ namespace HunterAwakening
                 "Hunters go where no one else can. Before any of that, the Hunter Exam has to let you in — and it only lets in the strong.",
                 p => true, new[]
                 {
-                    new Step(p => "Walk up the road from the harbour to the training grounds above the village." +
-                                  (Opening.Yard != null ? Opening.Bearing(Opening.Yard.transform.position) : ""),
+                    new Step(p => "Walk up the road from the harbour to the training grounds above the village.",
                         p => p.HasHeardStory(Opening.ReachedYard) || p.TrainingSessions > 0),
-                    new Step(p => "Your first workout: the Lift Rack in the gym shed. Press E to start, then press Space each time the needle crosses the green." +
-                                  (Opening.LiftRack != null ? Opening.Bearing(Opening.LiftRack.transform.position, 4f) : ""),
+                    new Step(p => "Your first workout: the Lift Rack in the gym shed. Press E to start, then press Space each time the needle crosses the green.",
                         p => p.TrainingSessions >= 1, xp: 10f),
                     new Step(p => $"Train at the hometown gyms: the Lift Rack, the Sprint Course or the Precision Pads ({Math.Min(p.TrainingSessions, 3)}/3 sessions).",
                         p => p.TrainingSessions >= 3, xp: 20f),
@@ -187,7 +185,7 @@ namespace HunterAwakening
                         p => p.HasHeardStory(KiteTaught) || p.IsAuraAwakened),
                     new Step(p => p.TrainingSessions < 3
                             ? $"Condition your body first ({p.TrainingSessions}/3 sessions), then meditate at the Meditation Stone in the Nen grounds, west of the gym."
-                            : "Meditate at the Meditation Stone in the Nen grounds, west of the gym, to awaken your aura." + Opening.NenGroundsBearing,
+                            : "Meditate at the Meditation Stone in the Nen grounds, west of the gym, to awaken your aura.",
                         p => p.IsAuraAwakened),
                 }, xp: 80f),
 
@@ -196,8 +194,8 @@ namespace HunterAwakening
                 p => p.IsAuraAwakened, new[]
                 {
                     new Step(p => p.Hunter.NenRevealed
-                            ? "Water Divination: the glass beside the Meditation Stone, in the Nen grounds. Press E, then hold Ren (R)." + Opening.NenGroundsBearing
-                            : "Water Divination: the glass beside the Meditation Stone, in the Nen grounds. Kite will interview you first — what comes out is your Nen type and your own Hatsu." + Opening.NenGroundsBearing,
+                            ? "Water Divination: the glass beside the Meditation Stone, in the Nen grounds. Press E, then hold Ren (R)."
+                            : "Water Divination: the glass beside the Meditation Stone, in the Nen grounds. Kite will interview you first — what comes out is your Nen type and your own Hatsu.",
                         p => p.KnowsInsight(WaterDivination.EnhancerInsight)),
                 }, xp: 40f),
 

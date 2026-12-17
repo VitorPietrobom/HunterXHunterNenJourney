@@ -33,6 +33,9 @@ namespace HunterAwakening
 
         public static string Mark(string id) => "herb_" + id;
 
+        /// <summary>The story mark this herb sets when first picked (for quest directions).</summary>
+        public string MarkId => Mark(herbId);
+
         /// <summary>How many of the marked herbs have ever been picked.</summary>
         public static int Picked(ProgressionService p)
         {

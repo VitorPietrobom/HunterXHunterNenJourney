@@ -195,7 +195,7 @@ namespace HunterAwakening
             if (o.readiness < 0.75f)
                 r.notes.Add($"Fatigue reduced effectiveness (readiness {o.readiness:P0}). Rest at the bench before the next hard set.");
             if (r.accumulatedFactor < 0.85f)
-                r.notes.Add($"Deep fatigue cut your gains to {r.accumulatedFactor:P0}. Rest longer, or sleep in a bed after 18:00.");
+                r.notes.Add($"Lingering fatigue cut your gains to {r.accumulatedFactor:P0}. Rest longer, or sleep in a bed after 18:00.");
             if (sloppyFactor < 1f)
                 r.notes.Add("Repeated low-quality sessions give diminishing returns — focus on form over volume.");
 

@@ -12,6 +12,8 @@ namespace HunterAwakening
         public const string DeerTouched = "deer_touched";
 
         [SerializeField] Quadruped.Kind kind;
+
+        public bool IsDeer => kind == Quadruped.Kind.Deer;
         [SerializeField] float homeRadius = 14f;
         [SerializeField] float walkSpeed = 1.1f, fleeSpeed = 7.5f;
 

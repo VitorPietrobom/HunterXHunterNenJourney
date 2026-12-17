@@ -42,6 +42,11 @@ namespace HunterAwakening
             : cachedLift != null ? cachedLift : cachedLift = Object.FindAnyObjectByType<LiftDrill>();
         static LiftDrill cachedLift;
 
+        /// <summary>The Hunter Exam registration booth in the plaza, for directions (null outside the hometown).</summary>
+        public static ExamBooth Booth => Areas.Current != Areas.Hometown ? null
+            : cachedBooth != null ? cachedBooth : cachedBooth = Object.FindAnyObjectByType<ExamBooth>();
+        static ExamBooth cachedBooth;
+
         /// <summary>The Meditation Stone at the Nen grounds, for directions (null outside the hometown).</summary>
         public static AwakeningStone NenGrounds => Areas.Current != Areas.Hometown ? null
             : cachedStone != null ? cachedStone : cachedStone = Object.FindAnyObjectByType<AwakeningStone>(FindObjectsInactive.Include);
