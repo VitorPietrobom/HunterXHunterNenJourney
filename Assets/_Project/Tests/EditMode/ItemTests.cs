@@ -7,6 +7,38 @@ namespace HunterAwakening.Tests
     public class ItemTests
     {
         [Test]
+        public void EveryItemAndGearPieceHasAPicture()
+        {
+            var ids = new List<string>();
+            foreach (var d in Items.All) ids.Add(d.id);
+            ids.AddRange(new[] { Gear.Shoes, Gear.Wraps, Gear.Pads });
+            foreach (var id in ids)
+            {
+                string icon = InventoryPage.IconOf(id);
+                Assert.IsNotNull(icon, $"{id} has no picture");
+                var shapes = HatsuIcon.Lua(icon);
+                Assert.IsNotNull(shapes, $"{id}'s picture doesn't parse");
+                // The drawer caps numbers at -50..150: anything outside would be silently bent.
+                foreach (var s in shapes)
+                    foreach (var v in s.v) Assert.That(v, Is.InRange(-50f, 150f), id);
+            }
+        }
+
+        [Test]
+        public void CameraSeesAFoeStandingBetweenItAndThePlayer()
+        {
+            var eye = new Vector3(0f, 2f, -5f);
+            var pivot = new Vector3(0f, 1.5f, 0f);
+            // Straight in the way, a little to the right: blocks, on the right.
+            Assert.AreEqual(1, ThirdPersonCamera.BlockingSide(pivot, eye, Vector3.right, new Vector3(0.3f, 1.7f, -2.5f)));
+            Assert.AreEqual(-1, ThirdPersonCamera.BlockingSide(pivot, eye, Vector3.right, new Vector3(-0.3f, 1.7f, -2.5f)));
+            // Well off to the side, behind the camera, or beside the player: not in the way.
+            Assert.AreEqual(0, ThirdPersonCamera.BlockingSide(pivot, eye, Vector3.right, new Vector3(2f, 1.7f, -2.5f)));
+            Assert.AreEqual(0, ThirdPersonCamera.BlockingSide(pivot, eye, Vector3.right, new Vector3(0f, 1.7f, -7f)));
+            Assert.AreEqual(0, ThirdPersonCamera.BlockingSide(pivot, eye, Vector3.right, new Vector3(0.3f, 1.5f, 0.2f)));
+        }
+
+        [Test]
         public void EveryItemHasAUniqueIdAndASellValue()
         {
             var seen = new HashSet<string>();

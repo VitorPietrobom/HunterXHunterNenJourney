@@ -108,6 +108,27 @@ namespace HunterAwakening
         public bool KenUp => Time.time < kenUntil;
         /// <summary>A boss fighter: it turns to a new phase at 60% and 25% health.</summary>
         public bool IsBoss => boss;
+
+        SkinnedMeshRenderer[] skins;
+        float labelHeight = -1f;
+
+        /// <summary>
+        /// How high above its feet the foe's name sits: just over the top of its body, so a child-sized fighter's
+        /// label doesn't float a head above them and a big beast's isn't buried in its chest. Smoothed (the pose moves).
+        /// </summary>
+        public float LabelHeight
+        {
+            get
+            {
+                skins ??= GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                float top = float.MinValue;
+                foreach (var s in skins)
+                    if (s != null && s.enabled && s.gameObject.activeInHierarchy) top = Mathf.Max(top, s.bounds.max.y);
+                float want = top > float.MinValue ? Mathf.Clamp(top - transform.position.y + 0.25f, 1.0f, 5f) : 1.6f;
+                labelHeight = labelHeight < 0f ? want : Mathf.Lerp(labelHeight, want, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+                return labelHeight;
+            }
+        }
         public int Phase => phase;
         public string TierId => tierId;
 

@@ -714,7 +714,7 @@ namespace HunterAwakening
                 // A foe not fighting you yet is just a name: hidden when cut by the screen's edge or under a panel.
                 if (!e.IsActive)
                 {
-                    Vector3 esp = worldCamera.WorldToScreenPoint(e.transform.position + Vector3.up * 1.6f);
+                    Vector3 esp = worldCamera.WorldToScreenPoint(e.transform.position + Vector3.up * e.LabelHeight);
                     if (esp.z <= 0f || LabelBlocked(esp, e.DisplayName)) continue;
                 }
                 string state = e.IsGathering ? $"<color=#66ddff><b>{e.MoveLabel}</b></color>"
@@ -732,7 +732,7 @@ namespace HunterAwakening
                     state = state == null ? read : state + "  " + read;
                 }
                 if (player.Combat.LockTarget == e) state = state == null ? "<color=#d9a45b><b>◆ LOCKED ◆</b></color>" : "<color=#d9a45b><b>◆</b></color> " + state;
-                DrawLabel(e.transform.position + Vector3.up * 1.6f, e.DisplayName, e.IsActive ? e.Health : null, state,
+                DrawLabel(e.transform.position + Vector3.up * e.LabelHeight, e.DisplayName, e.IsActive ? e.Health : null, state,
                     e.IsTelegraphing && !e.IsGathering ? e.TimeToImpact : -1f);
             }
             if (player.Aura.ZetsuActive)

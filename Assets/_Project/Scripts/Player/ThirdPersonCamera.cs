@@ -65,6 +65,7 @@ namespace HunterAwakening
         /// </summary>
         public static float FrameShift { get; set; }
         float frameShift;
+        float dodge;
 
         PlayerCombat combat;
         Camera cam;
@@ -169,9 +170,53 @@ namespace HunterAwakening
             // A menu that covers one side of the screen (the creator's form on the right) slides the view sideways, so the
             // player stays framed in the open half.
             frameShift = Mathf.Lerp(frameShift, FrameShift, 1f - Mathf.Exp(-6f * dt));
-            Vector3 side = rotation * Vector3.right * (frameShift * d);
+            Vector3 side = rotation * Vector3.right * (frameShift * d + Dodge(pivot, pivot + back * d, rotation, dt));
             transform.SetPositionAndRotation(pivot + back * d + side + rotation * shake, rotation);
             HideBodiesAroundCamera();
+        }
+
+        /// <summary>
+        /// How far to slide the view sideways so a foe standing between the camera and the player doesn't hide them.
+        /// Measured from the unshifted view, so the slide doesn't undo itself; eases in and out; stops at walls.
+        /// </summary>
+        float Dodge(Vector3 pivot, Vector3 eye, Quaternion rotation, float dt)
+        {
+            const float Shift = 1.5f;
+            Vector3 right = rotation * Vector3.right;
+            float want = 0f;
+            foreach (var e in EnemyController.All)
+            {
+                if (e == null || !e.isActiveAndEnabled || !e.IsActive) continue;
+                int side = BlockingSide(pivot, eye, right, e.transform.position + Vector3.up * 1f);
+                if (side == 0) continue;
+                want = -side * Shift; // away from the side the foe is on
+                break;
+            }
+            dodge = Mathf.Lerp(dodge, want, 1f - Mathf.Exp(-3.5f * dt));
+            if (Mathf.Abs(dodge) < 0.01f) return dodge = 0f;
+            // Never slide into a wall.
+            Vector3 dir = right * Mathf.Sign(dodge);
+            if (Physics.SphereCast(eye, collisionRadius, dir, out var hit, Mathf.Abs(dodge), collisionMask, QueryTriggerInteraction.Ignore)
+                && !(hit.collider is CharacterController) && hit.rigidbody == null)
+                return Mathf.Sign(dodge) * Mathf.Max(0f, hit.distance - 0.05f);
+            return dodge;
+        }
+
+        /// <summary>
+        /// Whether a body stands between the camera (<paramref name="eye"/>) and the player (<paramref name="pivot"/>):
+        /// 0 if not, else +1 / -1 for the side of the sight line it's on (along <paramref name="right"/>).
+        /// </summary>
+        public static int BlockingSide(Vector3 pivot, Vector3 eye, Vector3 right, Vector3 body)
+        {
+            Vector3 seg = pivot - eye;
+            float len2 = seg.sqrMagnitude;
+            if (len2 < 0.01f) return 0;
+            float t = Vector3.Dot(body - eye, seg) / len2;
+            if (t <= 0.02f || t >= 0.85f) return 0; // behind the camera, or level with / past the player
+            Vector3 off = body - (eye + seg * t);
+            float across = Vector3.Dot(off, right);
+            if (Mathf.Abs(across) > 0.75f || Mathf.Abs(off.y) > 1.2f) return 0;
+            return across >= 0f ? 1 : -1;
         }
 
         readonly System.Collections.Generic.Dictionary<EnemyController, Renderer[]> bodies =

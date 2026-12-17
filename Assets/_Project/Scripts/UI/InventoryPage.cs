@@ -323,15 +323,46 @@ namespace HunterAwakening
 
         // ------------------------------------------------------------------ drawing
 
-        /// <summary>The item's mark: a short monogram in small caps (the game has no item art yet).</summary>
+        /// <summary>
+        /// Each item's picture, drawn from simple shapes on a 100 x 100 canvas (the same drawer as the Hatsu move
+        /// icons, see <see cref="HatsuIcon"/>).
+        /// </summary>
+        public static string IconOf(string id) => id switch
+        {
+                Items.Salve => "{ {'circle', 50,54, 38, color = '#6f7780'}, {'circle', 50,50, 36, color = '#9aa3ad'}, {'circle', 50,50, 28, color = '#c3cbd2'}, {'poly', 32,62, 44,40, 66,34, 58,58, color = '#6fae5a'}, {'line', 36,60, 62,38, 3, color = '#3f7a35'} }",
+                Items.Bottle => "{ {'poly', 40,30, 60,30, 72,46, 72,90, 28,90, 28,46, color = '#8fc3d9'}, {'poly', 31,56, 69,56, 69,87, 31,87, color = '#e2c063'}, {'line', 50,32, 50,16, 14, color = '#8fc3d9'}, {'line', 50,14, 50,7, 13, color = '#a87a4c'}, {'line', 36,50, 36,80, 3, color = '#e8f4fa'} }",
+                Items.Ration => "{ {'poly', 6,72, 50,46, 94,72, 50,94, color = '#5f9a4a'}, {'line', 14,72, 86,72, 2, color = '#3f6e30'}, {'circle', 50,22, 12, color = '#f3f0e6'}, {'circle', 28,62, 12, color = '#f3f0e6'}, {'circle', 72,62, 12, color = '#f3f0e6'}, {'poly', 44,14, 56,14, 82,60, 74,74, 26,74, 18,60, color = '#f3f0e6'}, {'poly', 38,54, 62,54, 64,74, 36,74, color = '#25332a'} }",
+                Items.Tea => "{ {'ring', 78,58, 11, 6, color = '#d9cdb8'}, {'poly', 20,38, 80,38, 72,82, 28,82, color = '#d9cdb8'}, {'line', 24,41, 76,41, 6, color = '#7fcfb4'}, {'line', 32,84, 68,84, 5, color = '#b8a88e'}, {'circle', 50,62, 11, color = '#f1e6a6'}, {'circle', 56,58, 10, color = '#d9cdb8'}, {'line', 38,26, 42,18, 3, color = '#c9d6dc'}, {'line', 42,18, 38,10, 3, color = '#c9d6dc'}, {'line', 58,26, 62,18, 3, color = '#c9d6dc'}, {'line', 62,18, 58,10, 3, color = '#c9d6dc'} }",
+                Items.Pelt => "{ {'poly', 30,12, 70,12, 76,28, 92,34, 82,48, 80,78, 90,92, 64,84, 50,92, 36,84, 10,92, 20,78, 18,48, 8,34, 24,28, color = '#8a8f96'}, {'line', 50,20, 50,82, 10, color = '#6b7077'}, {'line', 34,40, 30,66, 4, color = '#a4a9b0'}, {'line', 66,40, 70,66, 4, color = '#a4a9b0'} }",
+                Items.Fang => "{ {'poly', 32,10, 68,10, 64,40, 54,70, 40,94, 44,62, 38,36, color = '#efe6cf'}, {'line', 34,16, 66,16, 10, color = '#c9b99a'}, {'line', 46,26, 44,58, 3, color = '#fff8e6'} }",
+                Items.Hide => "{ {'poly', 26,10, 74,10, 80,26, 94,40, 84,52, 82,80, 92,92, 64,86, 50,94, 36,86, 8,92, 18,80, 16,52, 6,40, 20,26, color = '#5f6e42'}, {'circle', 36,32, 7, color = '#46532f'}, {'circle', 56,28, 7, color = '#46532f'}, {'circle', 46,48, 7, color = '#46532f'}, {'circle', 66,48, 7, color = '#46532f'}, {'circle', 36,64, 7, color = '#46532f'}, {'circle', 56,68, 7, color = '#46532f'} }",
+                Items.Carapace => "{ {'poly', 12,64, 18,34, 50,16, 82,34, 88,64, 50,84, color = '#5b4a73'}, {'line', 18,46, 82,46, 3, color = '#3b2f4d'}, {'line', 16,60, 84,60, 3, color = '#3b2f4d'}, {'line', 50,18, 50,82, 3, color = '#3b2f4d'}, {'line', 30,32, 46,24, 5, color = '#8c79a8'} }",
+                Items.Mandible => "{ {'poly', 59,80, 55,85, 46,81, 39,75, 33,68, 29,59, 28,50, 29,41, 33,32, 39,25, 46,19, 52,30, 48,34, 44,38, 42,44, 41,50, 42,56, 44,62, 48,66, 52,70, color = '#8a7656'}, {'poly', 52,71, 48,68, 55,62, color = '#d8ccb0'}, {'poly', 43,62, 41,58, 50,56, color = '#d8ccb0'}, {'poly', 40,50, 40,45, 49,49, color = '#d8ccb0'}, {'poly', 43,38, 46,34, 52,41, color = '#d8ccb0'}, {'circle', 52,24, 9, color = '#6a5a40'} }",
+                Items.RoyalScale => "{ {'poly', 50,6, 86,28, 78,72, 50,95, 22,72, 14,28, color = '#b08a35'}, {'poly', 50,16, 76,32, 70,68, 50,86, 30,68, 24,32, color = '#e2c76f'}, {'line', 50,20, 50,82, 3, color = '#9c7a2e'}, {'line', 36,36, 42,30, 4, color = '#fff2bf'} }",
+                Gear.Shoes => "{ {'poly', 8,62, 14,36, 38,38, 56,54, 86,60, 93,72, 90,80, 8,80, color = '#c94a3a'}, {'line', 10,82, 90,82, 9, color = '#efe6cf'}, {'line', 30,42, 38,50, 3, color = '#f3f0e6'}, {'line', 38,40, 46,48, 3, color = '#f3f0e6'}, {'line', 16,48, 16,74, 4, color = '#9a3328'} }",
+                Gear.Wraps => "{ {'poly', 64,60, 94,84, 86,94, 56,70, color = '#d6cdb8'}, {'circle', 46,46, 32, color = '#e9e2d0'}, {'ring', 46,46, 21, 3, color = '#c8bea6'}, {'ring', 46,46, 13, 3, color = '#c8bea6'}, {'circle', 46,46, 6, color = '#8a8270'} }",
+                Gear.Pads => "{ {'poly', 26,12, 74,12, 82,28, 82,86, 18,86, 18,28, color = '#4a5f7a'}, {'line', 18,36, 82,36, 6, color = '#2e3b4d'}, {'line', 18,72, 82,72, 6, color = '#2e3b4d'}, {'circle', 30,36, 3, color = '#c9a24a'}, {'circle', 70,36, 3, color = '#c9a24a'}, {'circle', 30,72, 3, color = '#c9a24a'}, {'circle', 70,72, 3, color = '#c9a24a'}, {'line', 32,22, 50,20, 4, color = '#6d84a3'} }",
+            _ => null,
+        };
+
+        /// <summary>The item's picture (a monogram for anything that has none).</summary>
+        static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
+
         static void Glyph(Rect r, string id, Color color, bool big = false)
         {
-            string mark = id switch
+            if (!pictures.TryGetValue(id, out var tex) || tex == null)
             {
-                Items.Salve => "Sv", Items.Bottle => "Bw", Items.Ration => "Fr", Items.Tea => "Mt",
-                Items.Pelt => "Pe", Items.Fang => "Fa", Items.Hide => "Hi", Items.Carapace => "Ca", Items.Mandible => "Md",
-                Items.RoyalScale => "Rs", Gear.Shoes => "Tr", Gear.Wraps => "Hw", Gear.Pads => "Gp", _ => "?",
-            };
+                string icon = IconOf(id);
+                tex = icon != null ? HatsuIcon.Render(HatsuIcon.Lua(icon), color, 160) : null;
+                pictures[id] = tex;
+            }
+            if (tex != null)
+            {
+                float side = Mathf.Min(r.width, r.height) * (big ? 0.78f : 0.62f);
+                GUI.DrawTexture(new Rect(r.center.x - side / 2f, r.center.y - side / 2f, side, side), tex, ScaleMode.ScaleToFit);
+                return;
+            }
+            string mark = id.Length >= 2 ? char.ToUpperInvariant(id[0]) + id.Substring(1, 1) : "?";
             var style = new GUIStyle(HudGui.Header)
             {
                 font = HudGui.CapsBold, fontSize = big ? 56 : Mathf.RoundToInt(r.height * 0.34f), alignment = TextAnchor.MiddleCenter,
