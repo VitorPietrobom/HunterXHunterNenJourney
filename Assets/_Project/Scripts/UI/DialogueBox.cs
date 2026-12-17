@@ -56,9 +56,25 @@ namespace HunterAwakening
             done?.Invoke();
         }
 
+        /// <summary>
+        /// False (and the box closed) when the line to show doesn't exist: a conversation swapped under the box
+        /// threw IndexOutOfRange every frame instead of just ending.
+        /// </summary>
+        bool HasLine()
+        {
+            if (lines == null) return false;
+            if (index >= 0 && index < lines.Length && lines[index] != null) return true;
+            lines = null;
+            ClosedAt = Time.unscaledTime;
+            var done = onDone;
+            onDone = null;
+            done?.Invoke();
+            return false;
+        }
+
         void Update()
         {
-            if (lines == null) return;
+            if (!HasLine()) return;
             shown += Time.unscaledDeltaTime * CharactersPerSecond;
             // A blip every few letters while the line types out: the speaker "talks".
             int count = Mathf.Min(lines[index].Length, Mathf.FloorToInt(shown));
@@ -72,6 +88,7 @@ namespace HunterAwakening
 
         void Advance()
         {
+            if (!HasLine()) return;
             if (shown < lines[index].Length)
             {
                 shown = lines[index].Length; // first press finishes the line
@@ -90,7 +107,7 @@ namespace HunterAwakening
 
         void OnGUI()
         {
-            if (lines == null) return;
+            if (!HasLine()) return;
             var session = GameSession.Instance;
             if (session != null && (session.Paused || session.TitleOpen)) return;
             HudGui.Use();
@@ -102,7 +119,7 @@ namespace HunterAwakening
             {
                 Advance();
                 e.Use();
-                if (lines == null) return;
+                if (!HasLine()) return;
             }
 
             // A night stone under a bronze lintel, with the speaker on a crimson banner plate breaking the top edge.
