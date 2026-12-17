@@ -745,24 +745,6 @@ end
             }
         }
 
-        /// <summary>
-        /// A prompt for the player's own AI to redesign the weapon in their Hatsu from a description or a photo of a drawing.
-        /// </summary>
-        public static string WeaponPrompt(string source) =>
-$@"I'm playing ""Hunter: Awakening"", and my Hatsu (a Nen ability written in Lua) conjures a weapon. I want that weapon to look like this:
-
-[DESCRIBE IT HERE — or attach a photo of your drawing and say ""like my drawing""]
-
-Please redesign ONLY the weapon's look, with an own design: weapon = {{ handle = ..., outline = {{ {{along, across}}, ... }}, thickness = ..., parts = {{ ... }} }} (see OWN DESIGN below). If I sent a drawing, trace its silhouette faithfully point by point (along = metres out from the guard toward the tip, across + = the cutting edge), keep its proportions at a real weapon's size (a sword's blade is about 0.9 m long and 0.1 m wide), pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Keep everything else in the script working the same. Then tell me in a line what you couldn't reproduce and how you approximated it, and send the WHOLE script back in one ```lua block.
-
-MY SCRIPT
-```lua
-{source}
-```
-
-THE NEN API
-{Reference}";
-
         public static string AiPrompt(HunterProfile hunter)
         {
             string name = string.IsNullOrWhiteSpace(hunter.name) ? "the player" : hunter.name;
@@ -782,7 +764,7 @@ THE INTERVIEW
 
 THE RESULT
 When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part. Their aura is theirs too: give the hatsu table aura = {{ color = '#rrggbb', temper = 0..1, size = 0.8..1.25 }} — a colour from their type shaded by who they are (what they love, their warmth or coolness), temper from how they live (0 calm and steady, 1 wild and leaping), size from how much space they take up (a quiet person's stays close to the skin, a loud one's fills the room) — and describe it in a sentence with the reveal.
-If the Hatsu conjures a weapon (or another object they'll see all the time: a chain, a shield, a creature), it's theirs, so let them shape it before you write the code: describe the look you have in mind in a sentence, then ask them to describe how they picture it — or to draw it on paper and send you a photo of the drawing. This is the one place they choose anything, and it is only the look, never the ability. Build what they describe or draw with weapon = {{ handle = ..., outline = ..., parts = ... }} (OWN DESIGN in the API): trace a drawing's silhouette faithfully point by point (along = out from the guard toward the tip, across + = the cutting edge), match its proportions, pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Then say in a line what you couldn't reproduce (holes, curls, fine texture) and how you approximated it. If they'd rather not, design it yourself. Tell them they can also redraw the blade in the game, or trace a photo of a paper drawing there (Tab → Hatsu → Draw its weapon).
+If the Hatsu conjures a weapon (or another object they'll see all the time: a chain, a shield, a creature), it's theirs, so let them shape it before you write the code: describe the look you have in mind in a sentence, then ask them to describe how they picture it — or to draw it on paper and send you a photo of the drawing. This is the one place they choose anything, and it is only the look, never the ability. Build what they describe or draw with weapon = {{ handle = ..., outline = ..., parts = ... }} (OWN DESIGN in the API): trace a drawing's silhouette faithfully point by point (along = out from the guard toward the tip, across + = the cutting edge), match its proportions, pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Then say in a line what you couldn't reproduce (holes, curls, fine texture) and how you approximated it. If they'd rather not, design it yourself. Settle the look with them now, before the code: read your design back in a sentence and let them adjust it. The weapon's look is part of the Hatsu and is set here, once; the game has no blade editor.
 Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
 THE SCRIPT FORMAT (Lua 5.2, run in a sandbox)

@@ -84,21 +84,19 @@ namespace HunterAwakening
 
         string draft;
         string status;
-        readonly WeaponSketchPad sketchPad = new WeaponSketchPad();
         readonly ShieldStylePanel shieldPanel = new ShieldStylePanel();
-        string weaponsFor;
-        bool hasWeapon, hasShield;
+        string shieldsFor;
+        bool hasShield;
 
-        /// <summary>Whether the draft conjures a weapon (worked out once per change).</summary>
-        bool DraftHasWeapon()
+        /// <summary>Whether the draft raises a shield (worked out once per change).</summary>
+        bool DraftHasShield()
         {
-            if (!ReferenceEquals(weaponsFor, draft))
+            if (!ReferenceEquals(shieldsFor, draft))
             {
-                weaponsFor = draft;
-                hasWeapon = WeaponSketch.FindWeapons(draft).Count > 0;
+                shieldsFor = draft;
                 hasShield = ShieldStyle.Calls(draft).Count > 0;
             }
-            return hasWeapon;
+            return hasShield;
         }
         Vector2 codeScroll, refScroll;
 
@@ -108,11 +106,6 @@ namespace HunterAwakening
             var hunter = p.Hunter;
             var runtime = session.Player != null ? session.Player.GetComponent<HatsuRuntime>() : null;
             draft ??= hunter.hatsuSource;
-            if (sketchPad.Open)
-            {
-                sketchPad.Draw(area);
-                return;
-            }
             if (shieldPanel.Open)
             {
                 shieldPanel.Draw(area);
@@ -204,18 +197,7 @@ namespace HunterAwakening
                 }
                 else status = $"<color=#ff8a80>Not saved — fix this first:</color> {WithLine(error, draft)}";
             }
-            if (DraftHasWeapon() && GUILayout.Button("Draw its weapon", HudGui.Fit("Draw its weapon", 140), GUILayout.Height(30)))
-            {
-                GUIUtility.keyboardControl = 0;
-                sketchPad.Begin(draft, (script, line) =>
-                {
-                    if (script == null) return;
-                    draft = script;
-                    status = line;
-                });
-            }
-            DraftHasWeapon(); // also works out whether it has a shield
-            if (hasShield && GUILayout.Button("Style its shield", HudGui.Fit("Style its shield", 140), GUILayout.Height(30)))
+            if (DraftHasShield() && GUILayout.Button("Style its shield", HudGui.Fit("Style its shield", 140), GUILayout.Height(30)))
             {
                 GUIUtility.keyboardControl = 0;
                 shieldPanel.Begin(draft, hunter.auraColor, (script, line) =>

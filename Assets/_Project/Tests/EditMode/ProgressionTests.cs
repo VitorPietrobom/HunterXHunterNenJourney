@@ -395,103 +395,18 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
-        public void WeaponPhoto_TracesADrawingOnPaper()
+        public void AiInterview_SettlesTheWeaponsLookFromADescriptionOrDrawing()
         {
-            // A sword drawn in outline on unevenly lit paper, lying on its side (tip to the right), with a gap in the
-            // pen line: a handle, a guard, and a blade with a straight back and a belly bulging below.
-            const int w = 400, h = 300;
-            var lines = new List<(Vector2 a, Vector2 b)>();
-            void Loop(params Vector2[] pts) { for (int k = 0; k < pts.Length; k++) lines.Add((pts[k], pts[(k + 1) % pts.Length])); }
-            Loop(new Vector2(20, 140), new Vector2(80, 140), new Vector2(80, 160), new Vector2(20, 160));
-            Loop(new Vector2(80, 110), new Vector2(90, 110), new Vector2(90, 190), new Vector2(80, 190));
-            lines.Add((new Vector2(90, 165), new Vector2(370, 152)));
-            lines.Add((new Vector2(370, 152), new Vector2(250, 100)));
-            lines.Add((new Vector2(250, 100), new Vector2(160, 134))); // gap to (158, 135)
-            lines.Add((new Vector2(158, 135), new Vector2(90, 135)));
-            var px = new Color32[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                var q = new Vector2(x + 0.5f, y + 0.5f);
-                bool ink = lines.Any(l =>
-                {
-                    var d = l.b - l.a;
-                    float t = Mathf.Clamp01(Vector2.Dot(q - l.a, d) / d.sqrMagnitude);
-                    return (l.a + d * t - q).sqrMagnitude <= 1.5f * 1.5f;
-                });
-                byte paper = (byte)(170 + 80 * x / w); // a shadow across the page
-                byte v = ink ? (byte)45 : paper;
-                px[y * w + x] = new Color32(v, v, v, 255);
-            }
-            var photo = WeaponPhoto.Prepare(px, w, h);
-            float f = photo.width / (float)w; // the photo is shrunk for tracing; clicks are in its pixels
-            var outline = WeaponPhoto.Trace(photo, new Vector2(90, 150) * f, new Vector2(370, 152) * f, 0.85f, out string problem, out var edge);
-            Assert.IsNotNull(outline, problem);
-            Assert.IsNotNull(edge);
-            Assert.LessOrEqual(outline.Count, 64);
-            float minAlong = outline.Min(p => p.x), maxAlong = outline.Max(p => p.x);
-            float edgeSide = outline.Max(p => p.y), backSide = -outline.Min(p => p.y);
-            Assert.GreaterOrEqual(minAlong, -0.001f, "the handle is cut off at the guard");
-            Assert.That(maxAlong, Is.InRange(0.75f, 0.95f), "the blade is as long as asked");
-            // Tip pointing up, the right side is the cutting edge: here that's the bulging belly (lower in the photo).
-            Assert.Greater(edgeSide, 0.1f);
-            Assert.Less(backSide, 0.08f);
-            Assert.IsFalse(WeaponSketch.CrossesItself(outline));
+            // The weapon's look comes from the interview, never from an in-game editor: the AI asks for a description
+            // or a photo of a drawing, settles it with them, and writes it into the Hatsu.
+            string prompt = HatsuLibrary.AiPrompt(new HunterProfile { name = "Gon" });
+            StringAssert.Contains("draw it on paper and send you a photo", prompt);
+            StringAssert.Contains("no blade editor", prompt);
+            StringAssert.DoesNotContain("Draw its weapon", prompt);
 
-            // Clicking on bare paper finds nothing.
-            Assert.IsNull(WeaponPhoto.Trace(photo, new Vector2(100, 260) * f, new Vector2(380, 280) * f, 0.85f, out problem, out _));
-            Assert.IsNotEmpty(problem);
-        }
-
-        [Test]
-        public void WeaponSketch_DrawsIntoTheScript()
-        {
-            // A drawn edge, mirrored into a whole symmetric blade that the mesh builder can cut.
-            var stroke = new List<Vector2>();
-            for (int i = 0; i <= 40; i++)
-            {
-                float t = i / 40f;
-                stroke.Add(new Vector2(0.02f + t * 0.88f, 0.05f + Mathf.Sin(t * Mathf.PI) * 0.06f - t * 0.05f));
-            }
-            var outline = WeaponSketch.ToOutline(stroke, true, out var problem);
-            Assert.IsNotNull(outline, problem);
-            Assert.LessOrEqual(outline.Count, 64);
-            Assert.AreEqual(0f, outline[0].x, 1e-4f, "the blade starts at the guard");
-            // A stroke that loops over itself is refused, with a reason.
-            var loop = new List<Vector2> { new Vector2(0f, 0f), new Vector2(0.5f, 0.2f), new Vector2(0.5f, -0.2f), new Vector2(0f, 0.2f), new Vector2(0.3f, 0.3f) };
-            Assert.IsNull(WeaponSketch.ToOutline(loop, false, out problem));
-            Assert.IsNotEmpty(problem);
-
-            // A kind's name becomes an own design on that handle.
-            string simple = "hatsu = { name = 'Edge', cost = 10 }\nfunction hatsu.activate(power)\n  nen.conjure({ weapon = 'katana', follow = 'right_hand' })\n" +
-                            "  if info and info.weapon == 'katana' then end\nend\n";
-            var weapons = WeaponSketch.FindWeapons(simple);
-            Assert.AreEqual(1, weapons.Count, "info.weapon == ... isn't a weapon");
-            Assert.AreEqual("katana", WeaponSketch.ReadHandle(simple, weapons[0]));
-            string drawn = WeaponSketch.Apply(simple, weapons[0], "katana", outline);
-            Assert.IsTrue(HatsuRuntime.Validate(drawn, out _, out var error), error + "\n" + drawn);
-            var again = WeaponSketch.FindWeapons(drawn);
-            Assert.AreEqual("katana", WeaponSketch.ReadHandle(drawn, again[0]));
-            Assert.AreEqual(outline.Count, WeaponSketch.ReadOutline(drawn, again[0]).Count, "the drawing reads back");
-
-            // An own design held in a variable keeps its parts and thickness; only the outline and handle change.
-            string designed = "local blade = { {0.9, 0}, {0.1, 0.05}, {0.1, -0.05} }\nlocal look = { kind = 'sword', outline = blade, thickness = 0.03,\n" +
-                              "  parts = { { shape = 'cone', along = 0.2, across = -0.05, size = 0.04 } } }\n" +
-                              "hatsu = { name = 'Fang', cost = 10 }\nfunction hatsu.activate(power)\n  nen.conjure({ weapon = look, follow = 'right_hand' })\nend\n";
-            weapons = WeaponSketch.FindWeapons(designed);
-            Assert.AreEqual(1, weapons.Count);
-            Assert.AreEqual(3, WeaponSketch.ReadOutline(designed, weapons[0]).Count, "it reads the outline through the variable");
-            drawn = WeaponSketch.Apply(designed, weapons[0], "dagger", outline);
-            Assert.IsTrue(HatsuRuntime.Validate(drawn, out _, out error), error + "\n" + drawn);
-            StringAssert.Contains("thickness = 0.03", drawn);
-            StringAssert.Contains("shape = 'cone'", drawn);
-            StringAssert.DoesNotContain("kind = 'sword'", drawn);
-            Assert.AreEqual("dagger", WeaponSketch.ReadHandle(drawn, WeaponSketch.FindWeapons(drawn)[0]));
-
-            // The prompt for your own AI carries the script and asks for a description or a drawing.
-            string prompt = HatsuLibrary.WeaponPrompt(designed);
-            StringAssert.Contains("drawing", prompt);
-            StringAssert.Contains("weapon = look", prompt);
+            // An own-design outline that crosses itself is refused by the runtime check.
+            Assert.IsTrue(WeaponSketch.CrossesItself(new List<Vector2> { new Vector2(0, 0), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 1) }));
+            Assert.IsFalse(WeaponSketch.CrossesItself(new List<Vector2> { new Vector2(0, 0), new Vector2(0.9f, 0), new Vector2(0.1f, 0.05f) }));
         }
 
         [Test]
