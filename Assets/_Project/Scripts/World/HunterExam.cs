@@ -433,7 +433,7 @@ namespace HunterAwakening
                 Stage.Wilds => $"Beasts left: {foes.FindAll(f => f != null && !f.IsDefeated).Count}",
                 _ => "Defeat the examinee",
             };
-            string timer = Current == Stage.Duel || !timerRunning ? "" : $"   <color={(timeLeft < 15f ? "#ff7766" : "#ffc552")}>{timeLeft:0}s</color>";
+            string timer = Current == Stage.Duel || !timerRunning ? "" : $"   <color={(timeLeft < 15f ? "#ff8a80" : "#d9a45b")}>{timeLeft:0}s</color>";
             GUI.Label(new Rect(r.x, r.y + 8, w, 20), title, HudGui.Center);
             GUI.Label(new Rect(r.x, r.y + 32, w, 24), $"<b>{goal}</b>{timer}", HudGui.Center);
         }

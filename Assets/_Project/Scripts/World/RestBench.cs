@@ -102,7 +102,7 @@ namespace HunterAwakening
                 $"Immediate fatigue {f.Immediate:0} (readiness {HudGui.Pct(f.Readiness)})\n" +
                 $"Accumulated fatigue {f.Accumulated:0} (adaptation {HudGui.Pct(f.AdaptationEfficiency)}) — clears slowly; rest longer after hard days.\n" +
                 (Progression.IsAuraAwakened && !restCounted && startFatigue >= RecoveryTraining.RestMinFatigue
-                    ? "<color=#ffc552>Stay until recovered: this rest trains Recovery Rate.</color>\n" : "") +
+                    ? "<color=#d9a45b>Stay until recovered: this rest trains Recovery Rate.</color>\n" : "") +
                 $"<size=11>Rested {restTime:0}s · move or [E] to stand up</size>");
         }
     }

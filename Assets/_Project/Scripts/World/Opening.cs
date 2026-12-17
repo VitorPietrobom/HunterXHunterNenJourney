@@ -60,7 +60,7 @@ namespace HunterAwakening
             if (to.magnitude < hideWithin) return "";
             string[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
             float bearing = (Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + 360f + 22.5f) % 360f;
-            return $"  <color=#9aa4b2>({to.magnitude:0} m {names[(int)(bearing / 45f) % 8]})</color>";
+            return $"  <color=#b9b3a6>({to.magnitude:0} m {names[(int)(bearing / 45f) % 8]})</color>";
         }
     }
 }

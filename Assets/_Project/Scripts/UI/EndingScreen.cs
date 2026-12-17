@@ -50,7 +50,7 @@ namespace HunterAwakening
             float cx = Screen.width / 2f, w = Mathf.Min(760f, Screen.width - 60f);
             float y = Screen.height * 0.12f;
 
-            GUI.Label(new Rect(cx - w / 2, y, w, 20), "HUNTER: AWAKENING", HudGui.Eyebrow);
+            GUI.Label(new Rect(cx - w / 2, y, w, 20), HudGui.Track("NEN JOURNEY"), HudGui.Eyebrow);
             y += 26;
             var title = new GUIStyle(HudGui.Title) { fontSize = Mathf.RoundToInt(48 * k) };
             title.normal.textColor = HudGui.Gold;
@@ -70,13 +70,13 @@ namespace HunterAwakening
 
             var p = session.Progression;
             string stats =
-                $"<color=#9aa4b2>Time</color> {TimeSpan.FromSeconds(p.State.activePlaySeconds):hh\\:mm\\:ss}    " +
-                $"<color=#9aa4b2>Training sessions</color> {p.TrainingSessions}    " +
-                $"<color=#9aa4b2>Hunter Level</color> {p.HunterLevel}\n" +
-                $"<color=#9aa4b2>Strength</color> {p.GetAttribute(AttributeId.Strength):0}    " +
-                $"<color=#9aa4b2>Speed</color> {p.GetAttribute(AttributeId.Speed):0}    " +
-                $"<color=#9aa4b2>Durability</color> {p.GetAttribute(AttributeId.Durability):0}    " +
-                $"<color=#9aa4b2>Max Output</color> {p.GetAttribute(AttributeId.MaxOutput):0}";
+                $"<color=#b9b3a6>Time</color> {TimeSpan.FromSeconds(p.State.activePlaySeconds):hh\\:mm\\:ss}    " +
+                $"<color=#b9b3a6>Training sessions</color> {p.TrainingSessions}    " +
+                $"<color=#b9b3a6>Hunter Level</color> {p.HunterLevel}\n" +
+                $"<color=#b9b3a6>Strength</color> {p.GetAttribute(AttributeId.Strength):0}    " +
+                $"<color=#b9b3a6>Speed</color> {p.GetAttribute(AttributeId.Speed):0}    " +
+                $"<color=#b9b3a6>Durability</color> {p.GetAttribute(AttributeId.Durability):0}    " +
+                $"<color=#b9b3a6>Max Output</color> {p.GetAttribute(AttributeId.MaxOutput):0}";
             GUI.Label(new Rect(cx - w / 2, y, w, 44), stats, new GUIStyle(HudGui.Center) { fontSize = 14 });
             y += 60;
 

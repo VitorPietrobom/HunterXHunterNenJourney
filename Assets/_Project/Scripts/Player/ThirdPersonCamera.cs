@@ -59,6 +59,12 @@ namespace HunterAwakening
         /// <summary>Mouse sensitivity multiplier from the settings menu.</summary>
         public static float SensitivityScale { get; set; } = 1f;
         public static bool InvertY { get; set; }
+        /// <summary>
+        /// Sideways framing, as a fraction of the camera distance: positive moves the camera right, so the player sits
+        /// left of centre. Set by menus that cover the right half of the screen.
+        /// </summary>
+        public static float FrameShift { get; set; }
+        float frameShift;
 
         PlayerCombat combat;
         Camera cam;
@@ -160,7 +166,11 @@ namespace HunterAwakening
                 trauma = Mathf.Max(0f, trauma - shakeDecay * Time.unscaledDeltaTime);
             }
 
-            transform.SetPositionAndRotation(pivot + back * d + rotation * shake, rotation);
+            // A menu that covers one side of the screen (the creator's form on the right) slides the view sideways, so the
+            // player stays framed in the open half.
+            frameShift = Mathf.Lerp(frameShift, FrameShift, 1f - Mathf.Exp(-6f * dt));
+            Vector3 side = rotation * Vector3.right * (frameShift * d);
+            transform.SetPositionAndRotation(pivot + back * d + side + rotation * shake, rotation);
         }
     }
 }

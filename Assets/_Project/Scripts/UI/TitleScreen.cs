@@ -104,13 +104,15 @@ namespace HunterAwakening
             enabled = false;
         }
 
+        /// <summary>Night stone on the left, fading out to the right so the scenery shows behind the title.</summary>
         static Texture2D Shade()
         {
-            var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < 64; y++)
+            var tex = new Texture2D(64, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            var night = HudGui.Night;
+            for (int x = 0; x < 64; x++)
             {
-                float towardBottom = 1f - y / 63f; // texture row 0 is the bottom of the screen
-                tex.SetPixel(0, y, new Color(0.01f, 0.02f, 0.04f, Mathf.Lerp(0.2f, 0.82f, towardBottom * towardBottom)));
+                float t = x / 63f;
+                tex.SetPixel(x, 0, new Color(night.r, night.g, night.b, Mathf.Lerp(0.94f, 0.12f, Mathf.SmoothStep(0.25f, 1f, t))));
             }
             tex.Apply();
             return tex;
@@ -149,60 +151,97 @@ namespace HunterAwakening
             var oldColor = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, fade);
 
-            // The title block scales as one unit with the screen height.
-            float k = Screen.height / 1080f;
-            float cx = Screen.width * 0.5f;
-            float top = Screen.height * 0.18f;
-            var big = new GUIStyle(HudGui.Title) { fontSize = Mathf.RoundToInt(72 * k) };
-            var bigGold = new GUIStyle(big);
-            bigGold.normal.textColor = HudGui.Gold;
-            HudGui.ShadowLabel(new Rect(cx - 500, top, 1000, 90 * k), "<b>HUNTER</b>", big);
-            HudGui.ShadowLabel(new Rect(cx - 500, top + 82 * k, 1000, 90 * k), "<b>AWAKENING</b>", bigGold);
-            float lineY = top + 186 * k;
-            HudGui.Fill(new Rect(cx - 60, lineY, 120, 2), HudGui.Gold);
-            HudGui.ShadowLabel(new Rect(cx - 300, lineY + 12, 600, 24), "Train your body. Pass the Hunter Exam. Earn your strength.", HudGui.Center);
+            // The crest hangs from the top edge; the title block sits on the left, scaled with the screen height.
+            float k = Mathf.Clamp(Screen.height / 1080f, 0.7f, 1.6f);
+            float x = Mathf.Round(Screen.width * 0.07f);
+            HudGui.Crest(new Rect(x, 0f, 120f * k, 300f * k));
+            float top = Screen.height * 0.45f;
+            var big = new GUIStyle(HudGui.Title) { fontSize = Mathf.RoundToInt(92 * k), alignment = TextAnchor.MiddleLeft };
+            HudGui.ShadowLabel(new Rect(x - 4f, top, 1200, 110 * k), HudGui.Track("Nen Journey"), big);
+            float lineY = top + 122 * k;
+            HudGui.Fill(new Rect(x, lineY + 11f, 64f, 1f), HudGui.Bronze);
+            GUI.Label(new Rect(x + 78f, lineY, 600, 24), "Earn every inch of your strength.", new GUIStyle(HudGui.Italic) { fontSize = 19, wordWrap = false });
 
-            const float w = 300f;
-            float y = Screen.height * 0.58f;
+            float y = lineY + 58f * k;
             bool hasSave = session.Progression.TrainingSessions > 0 || session.Progression.IsAuraAwakened;
             if (showSlots)
             {
-                DrawSlots(cx, y);
+                DrawSlots(x + 280f, y);
             }
             else if (!confirmNewGame)
             {
-                if (GUI.Button(new Rect(cx - w / 2, y, w, 46), hasSave ? "Continue" : "Begin your training", HudGui.PrimaryButton))
+                // One row of buttons: the primary first, then the secondaries, then a quiet Quit.
+                const float bh = 50f;
+                float bx = x;
+                bool Button(string label, GUIStyle style)
+                {
+                    var content = new GUIContent(HudGui.Track(label));
+                    float bw = Mathf.Max(150f, style.CalcSize(content).x + 24f);
+                    bool hit = GUI.Button(new Rect(bx, y, bw, bh), content, style);
+                    bx += bw + 10f;
+                    return hit;
+                }
+                var primary = new GUIStyle(HudGui.PrimaryButton) { fontSize = 18 };
+                var secondary = new GUIStyle(GUI.skin.button) { fontSize = 18 };
+                if (Button(hasSave ? "Continue" : "Begin your training", primary))
                 {
                     if (FreshSave) BeginNewHunter();
                     else Dismiss();
                 }
-                y += 54f;
-                if (hasSave && GUI.Button(new Rect(cx - w / 2, y, w, 40), "New game")) confirmNewGame = true;
-                if (hasSave) y += 48f;
-                if (GUI.Button(new Rect(cx - w / 2, y, w, 40), $"Hunters (save slot {SaveService.ActiveSlot} of {SaveService.Slots})"))
+                if (hasSave && Button("New game", secondary)) confirmNewGame = true;
+                if (Button("Hunters", secondary))
                 {
                     showSlots = true;
                     PeekSlots();
                 }
-                y += 48f;
-                if (GUI.Button(new Rect(cx - w / 2, y, w, 40), "Quit")) Application.Quit();
-                y += 56f;
-                GUI.Label(new Rect(cx - w / 2, y, w, 20), "<color=#9aa4b2>Press Enter to start · F1 shows the controls</color>", HudGui.Center);
+                if (Button("Quit", new GUIStyle(HudGui.GhostButton) { fontSize = 18 })) Application.Quit();
+                y += bh + 22f;
+                float hx = x;
+                hx += HudGui.KeyHint(new Vector2(hx, y), "ENTER", "Start") + 24f;
+                HudGui.KeyHint(new Vector2(hx, y), "F1", "Controls");
             }
             else
             {
-                var box = new Rect(cx - 190, y, 380, 104);
-                HudGui.Panel(box);
-                GUI.Label(new Rect(box.x + 16, box.y + 12, box.width - 32, 40),
-                    $"Start over? Your Hunter's progress ({session.Progression.TrainingSessions} sessions) will be deleted.", HudGui.Wrap);
-                if (GUI.Button(new Rect(box.x + 16, box.y + 58, 200, 32), "Yes, start over", HudGui.DangerButton))
+                var box = new Rect(x, y, 440, 160);
+                HudGui.Panel(box, HudGui.Banner);
+                GUI.Label(new Rect(box.x + 20, box.y + 16, box.width - 40, 28), HudGui.Track("Start over?"), HudGui.Header);
+                GUI.Label(new Rect(box.x + 20, box.y + 50, box.width - 40, 44),
+                    $"Your Hunter's progress ({session.Progression.TrainingSessions} sessions) will be deleted.", HudGui.Wrap);
+                if (GUI.Button(new Rect(box.x + 20, box.yMax - 56, 150, 40), "Cancel")) confirmNewGame = false;
+                if (GUI.Button(new Rect(box.x + 180, box.yMax - 56, 240, 40), "Yes, start over", HudGui.DangerButton))
                 {
                     session.DeleteSaveAndRestart(); // reopens on "Who are you?"
                 }
-                if (GUI.Button(new Rect(box.x + 228, box.y + 58, 136, 32), "Cancel")) confirmNewGame = false;
             }
-            GUI.Label(new Rect(16, Screen.height - 28, 400, 20), "<size=11><color=#9aa4b2>Prototype · a Hunter x Hunter fan project</color></size>", HudGui.Small);
+
+            // The current Hunter, bottom right: a stone card with a bronze lintel.
+            if (hasSave && !showSlots) DrawHunterCard();
+
+            GUI.Label(new Rect(x, Screen.height - 44f, 600f, 22f), "Prototype · a Hunter x Hunter fan project", new GUIStyle(HudGui.Small) { wordWrap = false, normal = { textColor = HudGui.Edge } });
             GUI.color = oldColor;
+        }
+
+        void DrawHunterCard()
+        {
+            var p = session.Progression;
+            var player = session.Player;
+            const float w = 330f, h = 150f;
+            var r = new Rect(Screen.width - Screen.width * 0.07f - w, Screen.height - 64f - h - 10f, w, h);
+            HudGui.Panel(r, HudGui.Bronze);
+            float x = r.x + 20f, inner = w - 40f;
+            GUI.Label(new Rect(x, r.y + 16f, inner, 26f), HudGui.Track(p.Hunter.name), HudGui.Header);
+            string type = p.IsCustomHunter && p.Hunter.NenRevealed ? p.Hunter.nenType.ToString() : "Hunter";
+            GUI.Label(new Rect(x, r.y + 19f, inner, 22f), $"{type} · Lv {p.HunterLevel}", new GUIStyle(HudGui.Small) { wordWrap = false, alignment = TextAnchor.UpperRight });
+            float y = r.y + 54f;
+            if (player != null)
+            {
+                HudGui.Meter(new Rect(x, y, inner, 22f), "HEALTH", $"{player.Health.Current:0} / {player.Health.Max:0}", player.Health.Fraction, HudGui.Blood);
+                y += 32f;
+                if (p.IsAuraAwakened)
+                    HudGui.Meter(new Rect(x, y, inner, 22f), "AURA", $"{player.Aura.Current:0} / {player.Aura.Capacity:0}",
+                        player.Aura.Current / Mathf.Max(1f, player.Aura.Capacity), HudGui.Aura, HudGui.Aura);
+                else GUI.Label(new Rect(x, y, inner, 22f), $"{p.TrainingSessions} training sessions", HudGui.Small);
+            }
         }
 
         /// <summary>The three save slots: who is in each, and buttons to play, create or delete.</summary>
@@ -210,8 +249,8 @@ namespace HunterAwakening
         {
             const float w = 560f, rowH = 58f;
             var box = new Rect(cx - w / 2, y - 20f, w, 40f + SaveService.Slots * (rowH + 6f) + 48f);
-            HudGui.Panel(box);
-            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 24), "<b>Hunters</b>  <size=12><color=#9aa4b2>each slot is its own save</color></size>", HudGui.Label);
+            HudGui.Panel(box, HudGui.Bronze);
+            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 24), "<b>Hunters</b>  <size=13><color=#b9b3a6>each slot is its own save</color></size>", HudGui.Label);
             float ry = box.y + 40f;
             for (int slot = 1; slot <= SaveService.Slots; slot++)
             {
@@ -220,13 +259,13 @@ namespace HunterAwakening
                 bool active = slot == SaveService.ActiveSlot;
                 var state = active ? session.Progression.State : peeks[slot];
                 bool empty = !SaveService.Started(state);
-                string who = empty ? "<color=#9aa4b2>Empty</color>" : Describe(state);
+                string who = empty ? "<color=#b9b3a6>Empty</color>" : Describe(state);
                 GUI.Label(new Rect(row.x + 14, row.y + 8, row.width - 230, rowH - 12), $"<b>Slot {slot}</b>   {who}", HudGui.Wrap);
 
                 var b1 = new Rect(row.xMax - 210, row.y + 14, 110, 30);
                 var b2 = new Rect(row.xMax - 94, row.y + 14, 84, 30);
                 if (slot == SaveService.ActiveSlot)
-                    GUI.Label(b1, "<color=#ffc552>playing</color>", HudGui.Center);
+                    GUI.Label(b1, "PLAYING", new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Aura } });
                 else if (confirmDeleteSlot == slot)
                 {
                     if (GUI.Button(b1, "Delete it", HudGui.DangerButton))
@@ -256,11 +295,11 @@ namespace HunterAwakening
             var h = s.hunter;
                         // The Nen type is only shown once it's been revealed in play.
             string name = h != null && h.custom
-                ? (h.NenRevealed ? $"{h.name} <color=#9aa4b2>({h.nenType})</color>" : h.name)
-                : s.aura != null && s.aura.awakened ? "Gon <color=#9aa4b2>(Enhancer)</color>" : "Gon";
+                ? (h.NenRevealed ? $"{h.name} <color=#b9b3a6>({h.nenType})</color>" : h.name)
+                : s.aura != null && s.aura.awakened ? "Gon <color=#b9b3a6>(Enhancer)</color>" : "Gon";
             string when = System.DateTime.TryParse(s.lastSavedUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t)
                 ? t.ToLocalTime().ToString("d MMM, HH:mm") : "—";
-            return $"{name}\n<size=12><color=#9aa4b2>Hunter Level {StatEffects.HunterLevel(s.hunterXp)} · {s.trainingSessions} sessions · {s.clearedEncounters.Count} camps cleared · saved {when}</color></size>";
+            return $"{name}\n<size=12><color=#b9b3a6>Hunter Level {StatEffects.HunterLevel(s.hunterXp)} · {s.trainingSessions} sessions · {s.clearedEncounters.Count} camps cleared · saved {when}</color></size>";
         }
     }
 }

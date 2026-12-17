@@ -11,16 +11,17 @@ namespace HunterAwakening
     {
         static GUIStyle mono, monoArea;
 
-        /// <summary>A monospaced style for code (Consolas on Windows; falls back to the UI font elsewhere).</summary>
+        /// <summary>A monospaced style for code: JetBrains Mono, the identity's face for numbers and keys.</summary>
         public static GUIStyle Mono
         {
             get
             {
                 if (mono != null) return mono;
                 mono = new GUIStyle(HudGui.Wrap) { fontSize = 13, richText = false, wordWrap = true };
-                var font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New", "Menlo", "DejaVu Sans Mono" }, 13);
+                var font = HudGui.MonoFont != null ? HudGui.MonoFont
+                    : Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New", "Menlo", "DejaVu Sans Mono" }, 13);
                 if (font != null) mono.font = font;
-                mono.normal.textColor = new Color(0.85f, 0.92f, 0.85f);
+                mono.normal.textColor = HudGui.Bone;
                 return mono;
             }
         }
@@ -33,7 +34,8 @@ namespace HunterAwakening
                 if (monoArea != null) return monoArea;
                 monoArea = new GUIStyle(GUI.skin.textArea) { fontSize = 13, wordWrap = false, richText = false };
                 monoArea.font = Mono.font;
-                monoArea.normal.textColor = monoArea.focused.textColor = new Color(0.88f, 0.95f, 0.88f);
+                monoArea.normal.textColor = monoArea.focused.textColor = HudGui.Bone;
+                monoArea.padding = new RectOffset(12, 12, 10, 10);
                 return monoArea;
             }
         }
@@ -50,7 +52,7 @@ namespace HunterAwakening
                 if (gutter != null) return gutter;
                 gutter = new GUIStyle(MonoArea) { alignment = TextAnchor.UpperRight };
                 gutter.normal.background = gutter.focused.background = gutter.hover.background = null;
-                gutter.normal.textColor = new Color(0.45f, 0.5f, 0.55f);
+                gutter.normal.textColor = HudGui.Edge;
                 return gutter;
             }
         }
@@ -77,7 +79,7 @@ namespace HunterAwakening
             if (!m.Success || !int.TryParse(m.Groups[1].Value, out int line)) return error;
             var lines = source.Replace("\r\n", "\n").Split('\n');
             if (line < 1 || line > lines.Length) return error;
-            return $"{error}\n<color=#9aa4b2>line {line}:</color> {lines[line - 1].Trim()}";
+            return $"{error}\n<color=#b9b3a6>line {line}:</color> {lines[line - 1].Trim()}";
         }
 
         string draft;
@@ -122,18 +124,17 @@ namespace HunterAwakening
 
             // Left: about the ability and the reference.
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(Mathf.Min(380f, area.width * 0.36f)), GUILayout.ExpandHeight(true));
-            var title = new GUIStyle(HudGui.Header) { fontSize = 20 };
-            title.normal.textColor = hunter.auraColor;
-            GUILayout.Label(hunter.hatsuName, title);
-            GUILayout.Label($"<color=#9aa4b2>{hunter.name} · {hunter.nenType}</color>", HudGui.Label);
+            GUILayout.Label(HudGui.Track($"YOUR HATSU · {hunter.nenType.ToString().ToUpperInvariant()}"), HudGui.Section);
+            GUILayout.Label(HudGui.Track(hunter.hatsuName), new GUIStyle(HudGui.Header) { fontSize = 30 });
+            GUILayout.Label(hunter.name, HudGui.Small);
             GUILayout.Space(4);
-            GUILayout.Label(hunter.hatsuDescription, HudGui.Wrap);
+            GUILayout.Label(hunter.hatsuDescription, new GUIStyle(HudGui.Italic) { fontSize = 15 });
             GUILayout.Space(6);
             bool learned = session.Player != null && session.Player.Aura.JajankenUnlocked;
             GUILayout.Label(learned
-                ? "<color=#66dd77><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own." +
+                ? "<color=#9fd49f><b>Learned</b></color> — <b>V</b> for the main ability, <b>1 2 3</b> for techniques; passives work on their own." +
                   $" Mastery <b>{p.GetMastery(TechniqueId.Jajanken):0}</b>: power ×{HatsuRuntime.MasteryFactor(p.GetMastery(TechniqueId.Jajanken)):0.00} per use."
-                : "<color=#ffc552><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
+                : "<color=#d9a45b><b>Not learned yet</b></color> — master Ko, then raise Ren mastery to 50. You can shape it already.", HudGui.Wrap);
             if (runtime != null && runtime.Loaded && session.Player != null
                 && GUILayout.Button(HatsuPractice.Current != null ? "Practice again (new dummies)" : $"Practice it now ({HatsuPractice.Duration:0} s, dummies)",
                     HudGui.PrimaryButton, GUILayout.Height(30)))
@@ -144,8 +145,8 @@ namespace HunterAwakening
             if (runtime != null)
             {
                 string state = runtime.Loaded
-                    ? $"<color=#66dd77>Running:</color> {runtime.Info.name} — {runtime.Info.Summary()}"
-                    : $"<color=#ff7766>Not running:</color> {runtime.LastError ?? "no script."}";
+                    ? $"<color=#9fd49f>Running:</color> {runtime.Info.name} — {runtime.Info.Summary()}"
+                    : $"<color=#ff8a80>Not running:</color> {runtime.LastError ?? "no script."}";
                 GUILayout.Label($"<size=12>{state}</size>", HudGui.Wrap);
             }
             HudGui.SectionHeader("The nen API");
@@ -158,7 +159,7 @@ namespace HunterAwakening
 
             // Right: the code.
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.ExpandHeight(true));
-            GUILayout.Label("Code (Lua) — it's yours: change the numbers, the targets, the whole idea.", HudGui.Section);
+            GUILayout.Label($"{HudGui.Track("ITS CODE")}  <color={HudGui.AshHex}><size=12>Lua · it's yours: change the numbers, the targets, the whole idea.</size></color>", HudGui.Section);
             codeScroll = GUILayout.BeginScrollView(codeScroll, GUILayout.ExpandHeight(true));
             GUILayout.BeginHorizontal();
             // Line numbers in a gutter with the editor's own font and padding, so they line up with the code.
@@ -169,7 +170,7 @@ namespace HunterAwakening
             if (!string.IsNullOrEmpty(status)) GUILayout.Label($"<size=12>{status}</size>", HudGui.Wrap);
             if (HatsuRuntime.Output.Count > 0)
             {
-                GUILayout.Label("<size=11><color=#9aa4b2>Output (print and errors):</color></size>", HudGui.Small);
+                GUILayout.Label("<size=11><color=#b9b3a6>Output (print and errors):</color></size>", HudGui.Small);
                 int from = Mathf.Max(0, HatsuRuntime.Output.Count - 5);
                 GUILayout.Label(string.Join("\n", HatsuRuntime.Output.GetRange(from, HatsuRuntime.Output.Count - from)), Mono, GUILayout.MaxHeight(90));
                 GUILayout.BeginHorizontal();
@@ -182,8 +183,8 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
-                    ? $"<color=#66dd77>Looks good:</color> {meta.name} — {meta.Summary()}"
-                    : $"<color=#ff7766>Problem:</color> {WithLine(error, draft)}";
+                    ? $"<color=#9fd49f>Looks good:</color> {meta.name} — {meta.Summary()}"
+                    : $"<color=#ff8a80>Problem:</color> {WithLine(error, draft)}";
             if (GUILayout.Button("Save & use", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30)))
             {
                 if (HatsuRuntime.Validate(draft, out var meta, out var error))
@@ -198,9 +199,9 @@ namespace HunterAwakening
                     HatsuLibrary.ApplyAura(hunter, meta); // hatsu.aura: your aura's own colour, temper and size
                     runtime?.Reload();
                     session.Save();
-                    status = $"<color=#66dd77>Saved.</color> {meta.name} is ready.";
+                    status = $"<color=#9fd49f>Saved.</color> {meta.name} is ready.";
                 }
-                else status = $"<color=#ff7766>Not saved — fix this first:</color> {WithLine(error, draft)}";
+                else status = $"<color=#ff8a80>Not saved — fix this first:</color> {WithLine(error, draft)}";
             }
             if (DraftHasWeapon() && GUILayout.Button("Draw its weapon", GUILayout.Width(140), GUILayout.Height(30)))
             {

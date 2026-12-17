@@ -113,10 +113,10 @@ namespace HunterAwakening
         protected override void DrawMeter(Rect r)
         {
             var bar = new Rect(r.x, r.y, r.width, 28f);
-            HudGui.Fill(bar, new Color(0, 0, 0, 0.6f));
+            HudGui.Fill(bar, HudGui.Night); HudGui.Outline(bar, HudGui.Granite);
             float target = CurrentTarget, ceiling = Ceiling;
             if (ceiling > target)
-                HudGui.Fill(new Rect(bar.x + bar.width * target, bar.y, bar.width * (ceiling - target), bar.height), new Color(1f, 0.55f, 0.15f, 0.55f));
+                HudGui.Fill(new Rect(bar.x + bar.width * target, bar.y, bar.width * (ceiling - target), bar.height), new Color(HudGui.Ember.r, HudGui.Ember.g, HudGui.Ember.b, 0.55f));
             HudGui.Fill(new Rect(bar.x + bar.width * target - 1f, bar.y, 2f, bar.height), Color.white);
             HudGui.Fill(new Rect(bar.x + bar.width * ceiling - 1f, bar.y, 3f, bar.height), HudGui.Bad);
             HudGui.Fill(new Rect(bar.x + bar.width * output - 4f, bar.y - 4f, 8f, bar.height + 8f), output > ceiling ? HudGui.Bad : Color.white);

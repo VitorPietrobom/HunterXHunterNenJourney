@@ -42,13 +42,13 @@ namespace HunterAwakening
             var p = Progression;
             string hint = role switch
             {
-                Role.Fisherman when p.HasHeardStory(BreadGiven) && !p.HasHeardStory(BreadDelivered) => "  <color=#ffc552>(deliver the bread)</color>",
+                Role.Fisherman when p.HasHeardStory(BreadGiven) && !p.HasHeardStory(BreadDelivered) => "  <color=#d9a45b>(deliver the bread)</color>",
                 Role.Dockworker when p.HasHeardStory(GusChallenge) && !p.HasHeardStory(GusBeaten) && p.GetAttribute(AttributeId.Strength) >= GusStrength
-                    => "  <color=#ffc552>(arm-wrestle)</color>",
+                    => "  <color=#d9a45b>(arm-wrestle)</color>",
                 Role.Kid when p.HasHeardStory(TomoMet) && !p.HasHeardStory(TomoTold) && p.BestSparringTime("rookie") > 0f
-                    => "  <color=#ffc552>(tell him about the fight)</color>",
+                    => "  <color=#d9a45b>(tell him about the fight)</color>",
                 Role.Hermit when p.HasHeardStory(HermitMet) && !p.HasHeardStory(HerbsDelivered) && MoonHerb.Picked(p) >= MoonHerb.Needed
-                    => "  <color=#ffc552>(give him the herbs)</color>",
+                    => "  <color=#d9a45b>(give him the herbs)</color>",
                 _ => "",
             };
             return $"[E] Talk to {displayName}{hint}";

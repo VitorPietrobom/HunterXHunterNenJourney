@@ -116,9 +116,9 @@ namespace HunterAwakening
                 if (shape != null)
                 {
                     outline = shape;
-                    status = $"<color=#66dd77>Got it</color> — {outline.Count} points. Draw again to change it, or use it.";
+                    status = $"<color=#9fd49f>Got it</color> — {outline.Count} points. Draw again to change it, or use it.";
                 }
-                else status = $"<color=#ff7766>{problem}</color>";
+                else status = $"<color=#ff8a80>{problem}</color>";
                 stroke.Clear();
                 e.Use();
             }
@@ -138,7 +138,7 @@ namespace HunterAwakening
                 var sx = ToScreen(c, new Vector2(0f, x)).x;
                 HudGui.Fill(new Rect(sx, c.y, 1f, c.height), new Color(1f, 1f, 1f, Mathf.Abs(x) < 0.001f ? 0.14f : 0.06f));
             }
-            GUI.Label(new Rect(c.x + 4f, c.y + 2f, c.width, 18f), "<size=11><color=#9aa4b2>tip ↑   ·   edge →   ·   grid 10 cm</color></size>", HudGui.Small);
+            GUI.Label(new Rect(c.x + 4f, c.y + 2f, c.width, 18f), "<size=11><color=#b9b3a6>tip ↑   ·   edge →   ·   grid 10 cm</color></size>", HudGui.Small);
 
             // The hilt it sits on.
             var hiltColor = new Color(0.35f, 0.3f, 0.26f);
@@ -251,15 +251,15 @@ namespace HunterAwakening
                 }
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("<size=12><color=#9aa4b2>The handle decides the grip: a katana or greatsword is two-handed, a spear holds the blade at the end of its shaft.</color></size>", HudGui.Wrap);
+            GUILayout.Label("<size=12><color=#b9b3a6>The handle decides the grip: a katana or greatsword is two-handed, a spear holds the blade at the end of its shaft.</color></size>", HudGui.Wrap);
 
             GUILayout.Space(8);
             if (!string.IsNullOrEmpty(status)) GUILayout.Label(status, HudGui.Wrap);
             GUILayout.FlexibleSpace();
-            GUILayout.Label("<size=12><color=#9aa4b2>Drew it on paper? Photograph it and trace the photo:</color></size>", HudGui.Wrap);
+            GUILayout.Label("<size=12><color=#b9b3a6>Drew it on paper? Photograph it and trace the photo:</color></size>", HudGui.Wrap);
             if (GUILayout.Button("Trace a photo of my drawing", GUILayout.Height(28))) OpenPhoto();
             GUILayout.Space(4);
-            GUILayout.Label("<size=12><color=#9aa4b2>Teeth, fins, eyes, gems and a round guard are <b>parts</b> in the code (OWN DESIGN in the API) — " +
+            GUILayout.Label("<size=12><color=#b9b3a6>Teeth, fins, eyes, gems and a round guard are <b>parts</b> in the code (OWN DESIGN in the API) — " +
                             "or describe it, or send a photo of a drawing, to your own AI:</color></size>", HudGui.Wrap);
             if (GUILayout.Button("Copy a prompt to design it with my AI", GUILayout.Height(28)))
             {
@@ -321,7 +321,7 @@ namespace HunterAwakening
             path = (path ?? "").Trim().Trim('"');
             if (path.Length == 0) return;
             var p = WeaponPhoto.Load(path, out string problem);
-            if (p == null) { photoStatus = $"<color=#ff7766>{problem}</color>"; return; }
+            if (p == null) { photoStatus = $"<color=#ff8a80>{problem}</color>"; return; }
             if (photoTex != null) Object.Destroy(photoTex);
             photo = p;
             photoTex = WeaponPhoto.Texture(p);
@@ -382,7 +382,7 @@ namespace HunterAwakening
             if (photo == null)
             {
                 GUI.Label(new Rect(area.x + 20f, area.y + area.height / 2f - 40f, area.width - 40f, 80f),
-                    "<color=#9aa4b2>Pick the photo of your drawing on the right.</color>", HudGui.Center);
+                    "<color=#b9b3a6>Pick the photo of your drawing on the right.</color>", HudGui.Center);
                 return;
             }
             var r = Fit(area);
@@ -427,8 +427,8 @@ namespace HunterAwakening
             if (photo == null || guardPx == null || tipPx == null) return;
             traced = WeaponPhoto.Trace(photo, guardPx.Value, tipPx.Value, length, out string problem, out edgePx);
             photoStatus = traced != null
-                ? $"<color=#66dd77>Traced</color> — the green line is what I found ({traced.Count} points on the blade). Anything below the red guard line is left to the handle."
-                : $"<color=#ff7766>{problem}</color>";
+                ? $"<color=#9fd49f>Traced</color> — the green line is what I found ({traced.Count} points on the blade). Anything below the red guard line is left to the handle."
+                : $"<color=#ff8a80>{problem}</color>";
         }
 
         void DrawPhotoControls(Rect r)
@@ -440,12 +440,12 @@ namespace HunterAwakening
                                 "and put the photo on this computer (Downloads, Pictures or the Desktop).", HudGui.Wrap);
                 GUILayout.Space(6);
                 GUILayout.Label("NEWEST PICTURES", HudGui.Section);
-                if (recent == null || recent.Count == 0) GUILayout.Label("<size=12><color=#9aa4b2>No PNG or JPG in Downloads, Pictures or the Desktop.</color></size>", HudGui.Wrap);
+                if (recent == null || recent.Count == 0) GUILayout.Label("<size=12><color=#b9b3a6>No PNG or JPG in Downloads, Pictures or the Desktop.</color></size>", HudGui.Wrap);
                 else
                     foreach (var file in recent)
                     {
                         var when = System.IO.File.GetLastWriteTime(file);
-                        if (GUILayout.Button($"{System.IO.Path.GetFileName(file)}   <size=11><color=#9aa4b2>{when:dd MMM HH:mm}</color></size>", GUILayout.Height(24)))
+                        if (GUILayout.Button($"{System.IO.Path.GetFileName(file)}   <size=11><color=#b9b3a6>{when:dd MMM HH:mm}</color></size>", GUILayout.Height(24)))
                             LoadPhoto(file);
                     }
                 if (GUILayout.Button("Look again", GUILayout.Width(110))) recent = RecentPictures();
@@ -471,13 +471,13 @@ namespace HunterAwakening
                     ? "1. Click the photo where the <b>blade meets the guard</b> (the middle of the guard's top)."
                     : tipPx == null ? "2. Now click the <b>tip</b> of the blade." : "Click again to start over.";
                 GUILayout.Label(step, HudGui.Wrap);
-                GUILayout.Label("<size=12><color=#9aa4b2>The photo can be any way round — the guard and tip tell me which way the blade points. " +
+                GUILayout.Label("<size=12><color=#b9b3a6>The photo can be any way round — the guard and tip tell me which way the blade points. " +
                                 "The edge on the blade's right (tip up) is its cutting edge.</color></size>", HudGui.Wrap);
                 GUILayout.Space(8);
                 GUILayout.Label($"BLADE LENGTH  {length:0.00} m", HudGui.Section);
                 float l = GUILayout.HorizontalSlider(length, 0.2f, 1.3f);
                 if (Mathf.Abs(l - length) > 0.004f) { length = Mathf.Round(l * 100f) / 100f; Retrace(); }
-                GUILayout.Label("<size=12><color=#9aa4b2>dagger ~0.3 · sword ~0.85 · greatsword ~1.2</color></size>", HudGui.Wrap);
+                GUILayout.Label("<size=12><color=#b9b3a6>dagger ~0.3 · sword ~0.85 · greatsword ~1.2</color></size>", HudGui.Wrap);
                 if (GUILayout.Button("Another photo", GUILayout.Width(130))) { photo = null; if (photoTex != null) Object.Destroy(photoTex); photoTex = null; guardPx = tipPx = null; edgePx = traced = null; recent = RecentPictures(); }
             }
             GUILayout.Space(8);
@@ -490,7 +490,7 @@ namespace HunterAwakening
             {
                 outline = traced;
                 mirrored = false;
-                status = $"<color=#66dd77>Traced from your photo</color> — {outline.Count} points. Pick its handle, then use it (or draw over it).";
+                status = $"<color=#9fd49f>Traced from your photo</color> — {outline.Count} points. Pick its handle, then use it (or draw over it).";
                 ClosePhoto();
             }
             GUI.enabled = true;

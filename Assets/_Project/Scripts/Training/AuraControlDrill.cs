@@ -82,9 +82,9 @@ namespace HunterAwakening
 
         protected override void DrawMeter(Rect r)
         {
-            HudGui.Fill(r, new Color(0, 0, 0, 0.6f));
+            HudGui.Fill(r, HudGui.Night); HudGui.Outline(r, HudGui.Granite);
             float half = BandHalf;
-            HudGui.Fill(new Rect(r.x + r.width * (bandCenter - half), r.y, r.width * half * 2f, r.height), new Color(0.2f, 0.75f, 0.9f, 0.6f));
+            HudGui.Fill(new Rect(r.x + r.width * (bandCenter - half), r.y, r.width * half * 2f, r.height), new Color(HudGui.Aura.r, HudGui.Aura.g, HudGui.Aura.b, 0.45f));
             bool inBand = Mathf.Abs(flow - bandCenter) <= half;
             HudGui.Fill(new Rect(r.x + r.width * flow - 4f, r.y - 4f, 8f, r.height + 8f), inBand ? Color.white : HudGui.Bad);
         }

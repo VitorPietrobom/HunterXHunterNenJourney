@@ -178,9 +178,9 @@ namespace HunterAwakening
 
         protected override void DrawMeter(Rect r)
         {
-            HudGui.Fill(r, new Color(0, 0, 0, 0.6f));
+            HudGui.Fill(r, HudGui.Night); HudGui.Outline(r, HudGui.Granite);
             float half = ZoneHalfWidth;
-            HudGui.Fill(new Rect(r.x + r.width * (0.5f - half), r.y, r.width * half * 2f, r.height), new Color(0.2f, 0.7f, 0.3f, 0.8f));
+            HudGui.Fill(new Rect(r.x + r.width * (0.5f - half), r.y, r.width * half * 2f, r.height), HudGui.Pine);
             HudGui.Fill(new Rect(r.x + r.width * needle - 3f, r.y - 4f, 6f, r.height + 8f), Color.white);
         }
 

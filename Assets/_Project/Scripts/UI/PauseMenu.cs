@@ -5,7 +5,7 @@ namespace HunterAwakening
     /// <summary>Esc menu: stops time and edits GameSettings. Drawn by the HUD; input toggling lives in GameSession.</summary>
     public class PauseMenu
     {
-        const float LabelWidth = 170f;
+        const float LabelWidth = 380f;
 
         float sensitivity, sfxVolume, musicVolume;
         bool invertY, vsync, showFps, shake, hitStop;
@@ -33,54 +33,101 @@ namespace HunterAwakening
         {
             if (!loaded) Open();
             HudGui.Use();
-            HudGui.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, 0.62f));
-            float w = Mathf.Min(520f, Screen.width - 40f), h = Mathf.Min(confirmReset ? 700f : 660f, Screen.height - 40f);
-            var area = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-            HudGui.Panel(area);
+            // The world stays visible behind a dark veil; the menu is a stone sidebar under the crest, settings beside it.
+            HudGui.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(HudGui.Night.r, HudGui.Night.g, HudGui.Night.b, 0.72f));
+            float sideW = Mathf.Min(360f, Screen.width * 0.32f);
+            HudGui.Fill(new Rect(0, 0, sideW, Screen.height), new Color(HudGui.Night.r, HudGui.Night.g, HudGui.Night.b, 0.94f));
+            HudGui.Fill(new Rect(sideW - 1f, 0, 1f, Screen.height), HudGui.Granite);
+            HudGui.Crest(new Rect(40f, 0f, 72f, 170f));
 
-            GUILayout.BeginArea(new Rect(area.x + 26, area.y + 18, area.width - 52, area.height - 34));
-            GUILayout.Label("HUNTER: AWAKENING", HudGui.Eyebrow);
-            GUILayout.Label("Paused", HudGui.Title);
-            var accent = GUILayoutUtility.GetRect(1f, 2f, GUILayout.ExpandWidth(true));
-            HudGui.Fill(new Rect(accent.center.x - 24f, accent.y, 48f, 2f), HudGui.Gold);
-            GUILayout.Space(4);
+            float x = 40f, bw = sideW - 80f;
+            float y = Mathf.Max(196f, Screen.height * 0.27f);
+            GUI.Label(new Rect(x, y, bw, 56f), HudGui.Track("Paused"), new GUIStyle(HudGui.Title) { fontSize = 44, alignment = TextAnchor.MiddleLeft });
+            y += 58f;
+            var p = session.Progression;
+            string where = DayNight.Active ? $"{DayNight.Clock} · " : "";
+            GUI.Label(new Rect(x, y, bw, 22f), $"{where}{p.Hunter.name} · played {System.TimeSpan.FromSeconds(p.State.activePlaySeconds):h\\hmm\\m}", HudGui.Small);
+            y += 42f;
+
+            const float bh = 48f, gap = 8f;
+            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Resume"), HudGui.PrimaryButton)) session.SetPaused(false);
+            y += bh + gap;
+            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Save game")) && session.Save()) session.PushNotice("Game saved.");
+            y += bh + gap;
+            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Title screen"))) session.ReturnToTitle();
+            y += bh + gap;
+            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Quit")))
+            {
+                session.Save();
+                Application.Quit();
+            }
+            if (Application.isEditor)
+                GUI.Label(new Rect(x, y + bh + 6f, bw, 36f), "In the Editor, Quit just saves. Stop Play mode to exit.", HudGui.Small);
+
+            // Starting over takes two clicks: the second, explicit one deletes the save.
+            float by = Screen.height - 40f - 44f;
+            if (confirmReset)
+            {
+                var box = new Rect(x - 8f, by - 104f, bw + 16f, 148f);
+                HudGui.Panel(box, HudGui.Banner);
+                GUI.Label(new Rect(box.x + 16f, box.y + 14f, box.width - 32f, 26f), HudGui.Track("Start over?"), HudGui.Header);
+                GUI.Label(new Rect(box.x + 16f, box.y + 46f, box.width - 32f, 40f), "Your save is deleted. Settings are kept.", HudGui.Wrap);
+                float half = (box.width - 40f) / 2f;
+                if (GUI.Button(new Rect(box.x + 16f, box.yMax - 54f, half, 40f), "Cancel")) confirmReset = false;
+                if (GUI.Button(new Rect(box.x + 24f + half, box.yMax - 54f, half, 40f), "Yes, start over", HudGui.DangerButton)) session.DeleteSaveAndRestart();
+            }
+            else if (GUI.Button(new Rect(x, by, bw, 44f), HudGui.Track("Reset progress…"), new GUIStyle(HudGui.DangerButton) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(20, 14, 6, 7) }))
+                confirmReset = true;
+
+            // Settings: a stone card with a bronze lintel.
+            float cardX = sideW + 60f, cardW = Mathf.Min(800f, Screen.width - cardX - 60f);
+            float cardH = Mathf.Min(640f, Screen.height - 100f);
+            var card = new Rect(cardX, Mathf.Max(40f, (Screen.height - cardH) * 0.5f), cardW, cardH);
+            HudGui.LintelCard(card);
+            GUILayout.BeginArea(new Rect(card.x + 32f, card.y + 26f, card.width - 64f, card.height - 46f));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(HudGui.Track("Settings"), new GUIStyle(HudGui.Header) { fontSize = 28 });
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Saved as you change them", new GUIStyle(HudGui.Small) { wordWrap = false, alignment = TextAnchor.MiddleRight }, GUILayout.Height(36));
+            GUILayout.EndHorizontal();
+            scroll = GUILayout.BeginScrollView(scroll);
 
             HudGui.SectionHeader("Camera");
-            Row($"Mouse sensitivity", () =>
+            Row("Mouse sensitivity", () =>
             {
-                sensitivity = GUILayout.HorizontalSlider(sensitivity, 0.2f, 3f);
-                GUILayout.Label($"×{sensitivity:0.00}", HudGui.Label, GUILayout.Width(52));
+                sensitivity = HudGui.Slider(sensitivity, 0.2f, 3f, GUILayout.Width(240));
+                GUILayout.Label($"×{sensitivity:0.00}", ValueStyle, GUILayout.Width(60));
             });
-            invertY = GUILayout.Toggle(invertY, "Invert camera Y");
+            Switch("Invert camera Y", ref invertY);
+            Switch("Camera shake", ref shake);
+            Switch("Hit-stop and slow motion", ref hitStop);
 
             HudGui.SectionHeader("Display");
-            vsync = GUILayout.Toggle(vsync, "VSync (match your monitor; ignores the cap)");
-            GUI.enabled = !vsync;
-            Row("Frame-rate cap", () =>
+            Row("Frame cap", () =>
             {
-                if (GUILayout.Button("<", GUILayout.Width(34), GUILayout.Height(26))) fpsIndex = Mathf.Max(0, fpsIndex - 1);
-                GUILayout.Label(GameSettings.FrameRateLabel(GameSettings.FrameRateOptions[fpsIndex]), HudGui.Center, GUILayout.Width(90), GUILayout.Height(26));
-                if (GUILayout.Button(">", GUILayout.Width(34), GUILayout.Height(26))) fpsIndex = Mathf.Min(GameSettings.FrameRateOptions.Length - 1, fpsIndex + 1);
-                GUILayout.FlexibleSpace();
+                GUI.enabled = !vsync;
+                if (GUILayout.Button("◂", GUILayout.Width(32), GUILayout.Height(32))) fpsIndex = Mathf.Max(0, fpsIndex - 1);
+                GUILayout.Label(GameSettings.FrameRateLabel(GameSettings.FrameRateOptions[fpsIndex]), new GUIStyle(ValueStyle) { alignment = TextAnchor.MiddleCenter, normal = { textColor = HudGui.Bone } },
+                    GUILayout.Width(96), GUILayout.Height(32));
+                if (GUILayout.Button("▸", GUILayout.Width(32), GUILayout.Height(32))) fpsIndex = Mathf.Min(GameSettings.FrameRateOptions.Length - 1, fpsIndex + 1);
+                GUI.enabled = true;
             });
-            GUI.enabled = true;
-            showFps = GUILayout.Toggle(showFps, "Show FPS counter");
-
-            HudGui.SectionHeader("Game feel");
-            shake = GUILayout.Toggle(shake, "Camera shake");
-            hitStop = GUILayout.Toggle(hitStop, "Hit-stop and slow motion");
+            Switch("VSync", ref vsync, "matches your monitor, ignores the cap");
+            Switch("Show FPS counter", ref showFps);
 
             HudGui.SectionHeader("Audio");
             Row("Sound effects", () =>
             {
-                sfxVolume = GUILayout.HorizontalSlider(sfxVolume, 0f, 1f);
-                GUILayout.Label(HudGui.Pct(sfxVolume), HudGui.Label, GUILayout.Width(52));
+                sfxVolume = HudGui.Slider(sfxVolume, 0f, 1f, GUILayout.Width(240));
+                GUILayout.Label(HudGui.Pct(sfxVolume), ValueStyle, GUILayout.Width(60));
             });
             Row("Music", () =>
             {
-                musicVolume = GUILayout.HorizontalSlider(musicVolume, 0f, 1f);
-                GUILayout.Label(HudGui.Pct(musicVolume), HudGui.Label, GUILayout.Width(52));
+                musicVolume = HudGui.Slider(musicVolume, 0f, 1f, GUILayout.Width(240));
+                GUILayout.Label(HudGui.Pct(musicVolume), ValueStyle, GUILayout.Width(60));
             });
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
 
             // OnGUI runs several times a frame: only persist when something actually changed.
             int fpsCap = GameSettings.FrameRateOptions[fpsIndex];
@@ -91,50 +138,40 @@ namespace HunterAwakening
                            || !Mathf.Approximately(musicVolume, GameSettings.MusicVolume);
             if (changed) GameSettings.Set(sensitivity, invertY, fpsCap, vsync, showFps, shake, hitStop, sfxVolume, musicVolume);
 
-            GUILayout.FlexibleSpace();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Resume", HudGui.PrimaryButton, GUILayout.Height(38))) session.SetPaused(false);
-            if (GUILayout.Button("Save", GUILayout.Width(96), GUILayout.Height(38)) && session.Save()) session.PushNotice("Game saved.");
-            if (GUILayout.Button("Title", GUILayout.Width(96), GUILayout.Height(38))) session.ReturnToTitle();
-            if (GUILayout.Button("Quit", GUILayout.Width(96), GUILayout.Height(38)))
-            {
-                session.Save();
-                Application.Quit();
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.Space(10);
-
-            // Starting over takes two clicks: the second, explicit one deletes the save.
-            if (confirmReset)
-            {
-                var box = GUILayoutUtility.GetRect(1f, 78f, GUILayout.ExpandWidth(true));
-                HudGui.Card(box, HudGui.Bad);
-                GUILayout.BeginArea(new Rect(box.x + 14, box.y + 8, box.width - 24, box.height - 12));
-                GUILayout.Label("Delete all progress and start a new Hunter? Settings are kept.", HudGui.Wrap);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Yes, start over", HudGui.DangerButton, GUILayout.Height(30))) session.DeleteSaveAndRestart();
-                if (GUILayout.Button("Cancel", GUILayout.Width(110), GUILayout.Height(30))) confirmReset = false;
-                GUILayout.EndHorizontal();
-                GUILayout.EndArea();
-            }
-            else
-            {
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Reset progress…", HudGui.DangerButton, GUILayout.Width(160), GUILayout.Height(28))) confirmReset = true;
-                GUILayout.FlexibleSpace();
-                GUILayout.Label("Esc to resume", HudGui.Small, GUILayout.Width(110));
-                GUILayout.EndHorizontal();
-            }
-            if (Application.isEditor) GUILayout.Label("In the Editor, Quit just saves — stop Play mode to exit.", HudGui.Small);
-            GUILayout.EndArea();
+            // ESC Resume, bottom right.
+            float hintW = HudGui.KeyHintWidth("ESC", "Resume");
+            HudGui.KeyHint(new Vector2(Screen.width - 40f - hintW, Screen.height - 52f), "ESC", "Resume", height: 26f);
         }
 
+        Vector2 scroll;
+
+        static GUIStyle valueStyle;
+        static GUIStyle ValueStyle => valueStyle ??= new GUIStyle(HudGui.MonoRight) { fontSize = 13, alignment = TextAnchor.MiddleRight, normal = { textColor = HudGui.Aura } };
+
+        /// <summary>A settings row: the label on the left, its control on the right, a hairline under it.</summary>
         static void Row(string label, System.Action control)
         {
+            GUILayout.BeginHorizontal(GUILayout.Height(48));
+            GUILayout.Label(label, new GUIStyle(HudGui.Label) { fontSize = 16, alignment = TextAnchor.MiddleLeft }, GUILayout.Height(48), GUILayout.Width(LabelWidth));
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginVertical();
+            GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, HudGui.Label, GUILayout.Width(LabelWidth));
             control();
             GUILayout.EndHorizontal();
+            GUILayout.FlexibleSpace();
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+            HudGui.Hairline();
+        }
+
+        /// <summary>A settings row with a square switch on the right.</summary>
+        static void Switch(string label, ref bool value, string note = null)
+        {
+            bool v = value;
+            string text = note == null ? label : $"{label} <size=13><color={HudGui.AshHex}>· {note}</color></size>";
+            Row(text, () => v = GUILayout.Toggle(v, GUIContent.none, GUILayout.Width(44)));
+            value = v;
         }
     }
 }
