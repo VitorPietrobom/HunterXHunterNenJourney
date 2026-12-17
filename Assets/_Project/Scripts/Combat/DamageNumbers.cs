@@ -55,7 +55,14 @@ namespace HunterAwakening
             if (session == null || session.Paused || session.DashboardOpen) return;
             var cam = Camera.main;
             if (cam == null) return;
-            style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            // Under the HUD: a foe's "LUNGE" floating near the screen's corner was printed over the vitals panel.
+            GUI.depth = 10;
+            // One line, never clipped: the default label wraps, so a callout longer than a number ("Evidence 3/5")
+            // broke onto a second line that the box cut in half.
+            style ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow,
+            };
 
             float now = Time.unscaledTime;
             numbers.RemoveAll(n => now - n.born > Lifetime);
