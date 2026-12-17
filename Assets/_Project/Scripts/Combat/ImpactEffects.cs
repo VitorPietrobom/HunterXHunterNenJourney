@@ -382,11 +382,31 @@ namespace HunterAwakening
         /// </summary>
         static readonly Dictionary<string, AudioClip[]> recorded = new Dictionary<string, AudioClip[]>();
         static readonly Dictionary<string, int> lastPicked = new Dictionary<string, int>();
+        static readonly Dictionary<string, float> emptyCheckedAt = new Dictionary<string, float>();
+
+        /// <summary>
+        /// Forget what was found on every Play: the editor here keeps static fields between Play sessions (domain
+        /// reload off), so a folder that was empty once stayed "empty" after new recordings were dropped in.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ForgetRecorded()
+        {
+            recorded.Clear();
+            lastPicked.Clear();
+            emptyCheckedAt.Clear();
+        }
 
         public static AudioClip Recorded(string slot)
         {
-            if (!recorded.TryGetValue(slot, out var clips))
+            // An empty slot is looked at again every couple of seconds, so a sound dropped in mid-play is picked up.
+            if (recorded.TryGetValue(slot, out var clips) && clips.Length == 0
+                && emptyCheckedAt.TryGetValue(slot, out float at) && Time.realtimeSinceStartup - at > 2f)
+                recorded.Remove(slot);
+            if (!recorded.TryGetValue(slot, out clips))
+            {
                 recorded[slot] = clips = Resources.LoadAll<AudioClip>("Sfx/" + slot);
+                if (clips.Length == 0) emptyCheckedAt[slot] = Time.realtimeSinceStartup;
+            }
             if (clips == null || clips.Length == 0) return null;
             if (clips.Length == 1) return clips[0];
             if (!lastPicked.TryGetValue(slot, out int last)) last = -1;
