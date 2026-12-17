@@ -181,9 +181,9 @@ namespace HunterAwakening
             if (!string.IsNullOrEmpty(o.endReason)) r.notes.Add(o.endReason);
             if (!auraOk) r.notes.Add("This exercise requires an awakened aura.");
             if (!completedEnough)
-                r.notes.Add($"Session too short ({o.completion:P0} complete, {def.minCompletionForAdaptation:P0} needed) — no adaptation, but fatigue still accrued.");
+                r.notes.Add($"Session too short ({o.completion:P0} complete, {def.minCompletionForAdaptation:P0} needed) — no gains, but it still tired you.");
             if (completedEnough && o.quality <= 0f)
-                r.notes.Add("No correctly executed repetitions — no adaptation.");
+                r.notes.Add("No clean repetitions — no gains.");
 
             if (o.intensity < 0.65f)
                 r.notes.Add($"Intensity {o.intensity:P0}: {(string.IsNullOrEmpty(def.lowIntensityHint) ? "this setting is too easy for you now." : def.lowIntensityHint)}");
@@ -195,7 +195,7 @@ namespace HunterAwakening
             if (o.readiness < 0.75f)
                 r.notes.Add($"Fatigue reduced effectiveness (readiness {o.readiness:P0}). Rest at the bench before the next hard set.");
             if (r.accumulatedFactor < 0.85f)
-                r.notes.Add($"Accumulated fatigue limited adaptation to {r.accumulatedFactor:P0}. A longer rest at the bench clears it.");
+                r.notes.Add($"Deep fatigue cut your gains to {r.accumulatedFactor:P0}. Rest longer, or sleep in a bed after 18:00.");
             if (sloppyFactor < 1f)
                 r.notes.Add("Repeated low-quality sessions give diminishing returns — focus on form over volume.");
 

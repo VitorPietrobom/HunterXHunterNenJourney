@@ -99,8 +99,8 @@ namespace HunterAwakening
                 ? $"Aura {player.Aura.Current:0} / {player.Aura.Capacity:0}{(player.Aura.Current >= player.Aura.Capacity * AuraCap ? " — a bench rest goes no further; sleep for the rest" : " — refilling")}\n"
                 : "";
             HudGui.DrillPanel("Resting", aura +
-                $"Immediate fatigue {f.Immediate:0} (readiness {HudGui.Pct(f.Readiness)})\n" +
-                $"Accumulated fatigue {f.Accumulated:0} (adaptation {HudGui.Pct(f.AdaptationEfficiency)}) — clears slowly; rest longer after hard days.\n" +
+                $"Fatigue {f.Immediate:0} — clears fast while you sit\n" +
+                $"Deep fatigue {f.Accumulated:0} — clears slowly; rest longer, or sleep in a bed after 18:00\n" +
                 (Progression.IsAuraAwakened && !restCounted && startFatigue >= RecoveryTraining.RestMinFatigue
                     ? "<color=#d9a45b>Stay until recovered: this rest trains Recovery Rate.</color>\n" : "") +
                 $"<size=11>Rested {restTime:0}s · move or [E] to stand up</size>");

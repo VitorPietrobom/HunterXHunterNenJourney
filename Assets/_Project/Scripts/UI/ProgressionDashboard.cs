@@ -86,7 +86,7 @@ namespace HunterAwakening
             GUILayout.BeginArea(area);
             float columnWidth = (area.width - 36f) / 3f;
             float columnHeight = area.height - footer - 30f;
-            GUILayout.Label($"ACTIVE PLAY {TimeSpan.FromSeconds(p.State.activePlaySeconds):hh\\:mm\\:ss}  ·  TRAINING SESSIONS {p.TrainingSessions}  ·  PROGRESS ONLY ACCRUES WHILE PLAYING",
+            GUILayout.Label($"PLAYED {TimeSpan.FromSeconds(p.State.activePlaySeconds):h\\:mm\\:ss}  ·  {p.TrainingSessions} TRAINING SESSIONS",
                 new GUIStyle(HudGui.Mono) { normal = { textColor = HudGui.Ash } });
             GUILayout.Space(8);
             GUILayout.BeginHorizontal();
@@ -152,10 +152,11 @@ namespace HunterAwakening
         {
             var f = p.Fatigue;
             HudGui.CardTitle("Condition");
-            GUILayout.Label($"Immediate fatigue <b>{f.Immediate:0}</b> → readiness {HudGui.Pct(f.Readiness)}, performance ×{f.PerformanceMultiplier:0.00}", HudGui.Wrap);
-            GUILayout.Label($"Accumulated fatigue <b>{f.Accumulated:0}</b> → adaptation efficiency {HudGui.Pct(f.AdaptationEfficiency)}", HudGui.Wrap);
-            string advice = f.Readiness < 0.6f ? "Readiness is low: execution and gains suffer. Rest at the bench."
-                : f.AdaptationEfficiency < 0.8f ? "Accumulated fatigue is cutting adaptation. A longer rest clears it."
+            // Two kinds of tiredness, in the same words as the HUD: today's fatigue and the deep fatigue that builds over days.
+            GUILayout.Label($"<b>Fatigue {f.Immediate:0}</b> — you perform at {HudGui.Pct(f.PerformanceMultiplier)}. Today's tiredness: a bench clears it fast.", HudGui.Wrap);
+            GUILayout.Label($"<b>Deep fatigue {f.Accumulated:0}</b> — training teaches you {HudGui.Pct(f.AdaptationEfficiency)} of what it could. It builds over days; long rests and a night's sleep clear it.", HudGui.Wrap);
+            string advice = f.Readiness < 0.6f ? "You're tired: you train badly and learn less. Sit on a bench (E)."
+                : f.AdaptationEfficiency < 0.8f ? "Deep fatigue is eating your gains. Rest longer, or sleep in a bed after 18:00."
                 : "Fresh enough to train hard.";
             GUILayout.Label(advice, HudGui.Small);
             foreach (var area in new[] { BodyArea.Upper, BodyArea.Lower })
@@ -212,11 +213,11 @@ namespace HunterAwakening
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(AttributeInfo.Label(id).ToUpperInvariant(), new GUIStyle(HudGui.Mono) { fontSize = 12, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
                 GUILayout.FlexibleSpace();
-                GUILayout.Label($"<color={HudGui.AshHex}>{MasteryMilestones.Tier(m).ToUpperInvariant()}</color>  M{m:0.0}", new GUIStyle(HudGui.MonoRight) { fontSize = 12, normal = { textColor = HudGui.Bone } });
+                GUILayout.Label($"<color={HudGui.AshHex}>{MasteryMilestones.Tier(m).ToUpperInvariant()}</color>  {m:0} / 100", new GUIStyle(HudGui.MonoRight) { fontSize = 12, normal = { textColor = HudGui.Bone } });
                 GUILayout.EndHorizontal();
                 var bar = GUILayoutUtility.GetRect(1f, 6f, GUILayout.ExpandWidth(true));
                 HudGui.Bar(bar, Mathf.Min(m, 100f) / 100f, m >= 100f ? HudGui.Gold : HudGui.Aura, null);
-                GUILayout.Label($"Next: {MasteryMilestones.Next(id, m)}", HudGui.Small);
+                GUILayout.Label(MasteryMilestones.Next(id, m), HudGui.Small);
                 GUILayout.Space(2);
             }
         }
@@ -288,8 +289,9 @@ namespace HunterAwakening
             for (int i = history.Count - 1; i >= Mathf.Max(0, history.Count - 10); i--)
             {
                 var h = history[i];
-                GUILayout.Label($"<b>{h.title}</b> <size=10>@ {TimeSpan.FromSeconds(h.activeTime):hh\\:mm\\:ss}</size>", HudGui.Label);
-                GUILayout.Label(h.summary, HudGui.Small);
+                GUILayout.Label($"<b>{h.title}</b>  <size=10><color={HudGui.AshHex}>{TimeSpan.FromSeconds(h.activeTime):h\\:mm\\:ss} played</color></size>", HudGui.Label);
+                // Older saves hold the old wording for a session that taught nothing.
+                GUILayout.Label(h.summary.Replace("no adaptation — see dashboard (Tab).", "no gains this time."), HudGui.Small);
             }
         }
 

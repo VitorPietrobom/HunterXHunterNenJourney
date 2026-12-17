@@ -66,10 +66,10 @@ namespace HunterAwakening
                 else HudGui.Card(row);
                 HudGui.Diamond(new Rect(row.x + 16f, row.y + 20f, 16f, 16f), done ? HudGui.Edge : q.main ? HudGui.Bronze : HudGui.Mist, filled: q.main && !done);
                 var titleStyle = new GUIStyle(HudGui.Strong) { fontSize = 16, wordWrap = false, normal = { textColor = done ? HudGui.Ash : HudGui.Bone } };
-                GUI.Label(new Rect(row.x + 44f, row.y + 8f, row.width - 120f, 24f), q.title, titleStyle);
-                string sub = done ? "Done" : $"{Mathf.Min(e.step + 1, q.steps.Length)} / {q.steps.Length}";
+                GUI.Label(new Rect(row.x + 44f, row.y + 8f, row.width - 150f, 24f), q.title, titleStyle);
+                string sub = done ? "Done" : $"Step {Mathf.Min(e.step + 1, q.steps.Length)} of {q.steps.Length}";
                 GUI.Label(new Rect(row.x + 44f, row.y + 30f, row.width - 120f, 20f), q.main ? "Main quest" : "Side quest", new GUIStyle(HudGui.Small) { wordWrap = false });
-                GUI.Label(new Rect(row.xMax - 80f, row.y, 66f, row.height), sub, new GUIStyle(HudGui.MonoRight) { alignment = TextAnchor.MiddleRight });
+                GUI.Label(new Rect(row.xMax - 104f, row.y, 90f, row.height), sub, new GUIStyle(HudGui.MonoRight) { alignment = TextAnchor.MiddleRight, clipping = TextClipping.Overflow });
                 if (HudGui.Button(row, GUIContent.none, GUIStyle.none)) selected = q.id;
                 GUILayout.Space(8);
             }

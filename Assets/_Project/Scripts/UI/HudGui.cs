@@ -803,8 +803,12 @@ namespace HunterAwakening
             if (!string.IsNullOrEmpty(text))
             {
                 float e = Mathf.Min(r.width * 0.62f, 44f);
+                // The Hunter Level, captioned so it doesn't read as a stray number.
+                float ty = r.y + Mathf.Min(16f, r.width * 0.25f) + e;
+                var caption = new GUIStyle(BarText) { fontSize = 9, normal = { textColor = new Color(Aura.r, Aura.g, Aura.b, 0.75f) } };
+                GUI.Label(new Rect(r.x, ty, r.width, 12f), "LV", caption);
                 var style = new GUIStyle(BarText) { fontSize = 18, normal = { textColor = Aura } };
-                GUI.Label(new Rect(r.x, r.y + Mathf.Min(16f, r.width * 0.25f) + e + 2f, r.width, 26f), text, style);
+                GUI.Label(new Rect(r.x, ty + 10f, r.width, 26f), text, style);
             }
         }
 

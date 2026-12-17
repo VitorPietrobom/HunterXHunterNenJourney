@@ -59,7 +59,7 @@ namespace HunterAwakening
                 new Entry("Your goal",
                     "Become a Hunter. Train your body at the gyms, test yourself at the arena post, and apply for the Hunter Exam at the " +
                     "booth in town once you're strong enough. The world opens up as you earn it.\n" +
-                    "The panels under your health always show the next step."),
+                    "The quest panel at the top right always shows the next step (J opens the quest log)."),
                 new Entry("Training stations",
                     "<b>Lift Rack</b> — Strength. Press when the needle is in the green.\n" +
                     "<b>Sprint Course</b> — Speed and Endurance. Hold Shift through the posts.\n" +

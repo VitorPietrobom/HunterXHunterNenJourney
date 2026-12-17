@@ -88,8 +88,8 @@ namespace HunterAwakening
         public static string Next(TechniqueId id, float mastery)
         {
             foreach (var m in For(id))
-                if (mastery < m.threshold) return $"{m.threshold:0}: {m.description}";
-            return mastery < 100f ? "100: Mastered tier" : "Advanced tier — slow, continued refinement";
+                if (mastery < m.threshold) return $"Next at {m.threshold:0}: {m.description}";
+            return mastery < 100f ? "Next at 100: Mastered" : "Mastered — it keeps refining, slowly";
         }
     }
 }

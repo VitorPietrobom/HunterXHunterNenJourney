@@ -63,7 +63,7 @@ namespace HunterAwakening
         {
             get
             {
-                if (!adapted) return $"{exerciseName}: no adaptation — see dashboard (Tab).";
+                if (!adapted) return $"{exerciseName}: no gains this time — the journal (Tab) says why.";
                 var parts = new List<string>();
                 foreach (var c in changes)
                     if (c.Delta >= 0.005) parts.Add($"{AttributeInfo.Label(c.attribute)} +{c.Delta:0.00}");

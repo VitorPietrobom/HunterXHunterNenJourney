@@ -189,15 +189,15 @@ namespace HunterAwakening
 
         public static string Describe(AttributeId id, double v) => id switch
         {
-            AttributeId.Strength => $"Damage ×{StrengthDamageFactor(v):0.00} · est. 1RM {OneRepMaxKg(v):0} kg",
+            AttributeId.Strength => $"Damage ×{StrengthDamageFactor(v):0.00} · lifts up to {OneRepMaxKg(v):0} kg",
             AttributeId.Speed => $"Run {RunSpeed(v):0.0} m/s · sprint {SprintSpeed(v):0.0} m/s",
-            AttributeId.Endurance => $"Stamina {MaxStamina(v):0} · regen {StaminaRegen(v):0}/s · comfortable laps {ComfortableLaps(v):0.0}",
-            AttributeId.Coordination => $"Pad reach {ComfortWindow(v, 10):0.00}s · dodge window +{DodgeWindowBonus(v) * 1000:0} ms",
+            AttributeId.Endurance => $"Stamina {MaxStamina(v):0} · refills {StaminaRegen(v):0}/s · {ComfortableLaps(v):0.0} easy laps of the Sprint Course",
+            AttributeId.Coordination => $"Dodge window +{DodgeWindowBonus(v) * 1000:0} ms · {ComfortWindow(v, 10):0.00} s to reach each Precision Pad",
             AttributeId.Mobility => $"Jump height {JumpHeight(v):0.00} m",
             AttributeId.Durability => $"Damage taken −{DamageReduction(v) * 100:0}%",
             AttributeId.AuraCapacity => $"Aura reserve {AuraCapacity(v):0}",
             AttributeId.MaxOutput => $"Ren output {RenOutput(v):0}/s · guard −{(1f - RenDamageTakenMultiplier(v)) * 100:0}% damage · speed +{(RenSpeedMultiplier(v) - 1f) * 100:0}% · attacks +{(RenAttackSpeedMultiplier(v) - 1f) * 100:0}%",
-            AttributeId.SustainedOutput => $"Ren strain {RenFatiguePerSecond(v):0.00} fatigue/s · moving drain ×{RenMovingDrainMultiplier(v):0.00}",
+            AttributeId.SustainedOutput => $"Holding Ren tires you {RenFatiguePerSecond(v):0.00}/s · aura cost on the move ×{RenMovingDrainMultiplier(v):0.00}",
             AttributeId.ControlPrecision => $"Stable band ±{TenBand(v) * 100:0}% · Ren ceiling {RenControlCeiling(v) * 100:0}% (keep ahead of Max Output)",
             AttributeId.Efficiency => $"Efficiency ×{Efficiency(v):0.00}",
             AttributeId.Perception => $"With Gyo: parry window +{GyoParryBonus(v) * 1000:0} ms · dodge window +{GyoDodgeBonus(v) * 1000:0} ms",

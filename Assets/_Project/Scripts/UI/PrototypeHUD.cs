@@ -327,22 +327,22 @@ namespace HunterAwakening
                 float auraFill = a.Current / Mathf.Max(1f, a.Capacity);
                 string note = a.ZetsuRecovering ? " · RECOVERING" : auraFill < 0.25f ? " · REST TO REFILL" : "";
                 // The output (mouse wheel) is the bone mark on the bar.
-                HudGui.Meter(new Rect(x, y, inner, 22f), $"AURA · OUTPUT {a.Output * 100f:0}%{note}", $"{a.Current:0} / {a.Capacity:0}",
+                HudGui.Meter(new Rect(x, y, inner, 22f), $"AURA · OUTPUT {a.Output * 100f:0}%{(note.Length > 0 ? note : " (WHEEL)")}", $"{a.Current:0} / {a.Capacity:0}",
                     auraFill, HudGui.Aura, HudGui.Aura, a.Output);
                 y += 32f;
 
-                // A chip per technique: filled while it's up, outlined while it's known but down.
+                // A chip per technique with the key that toggles it: filled while it's up, outlined while it's down.
                 float cx = x;
                 void Chip(string name, bool known, bool on)
                 {
                     if (!known) return;
-                    cx += (on ? HudGui.Chip(new Vector2(cx, y), name, HudGui.Aura) : HudGui.ChipOutline(new Vector2(cx, y), name, HudGui.Edge)) + 6f;
+                    cx += (on ? HudGui.Chip(new Vector2(cx, y), name, HudGui.Aura) : HudGui.ChipOutline(new Vector2(cx, y), name, HudGui.Edge)) + 4f;
                 }
-                Chip("TEN", true, a.TenActive);
-                Chip(a.RenBroken ? "REN BROKEN" : "REN", true, a.RenActive);
-                Chip("ZETSU", a.ZetsuUnlocked, a.ZetsuActive);
-                Chip("GYO", a.GyoUnlocked, a.GyoActive);
-                Chip("KEN", a.KenUnlocked, a.KenActive);
+                Chip("T TEN", true, a.TenActive);
+                Chip(a.RenBroken ? "R REN BROKEN" : "R REN", true, a.RenActive);
+                Chip("Z ZETSU", a.ZetsuUnlocked, a.ZetsuActive);
+                Chip("G GYO", a.GyoUnlocked, a.GyoActive);
+                Chip("KEN", a.KenUnlocked, a.KenActive); // Ten and Ren together
                 y += 28f;
             }
 
@@ -354,7 +354,7 @@ namespace HunterAwakening
             // Condition: two slim meters side by side.
             float half = (inner - 12f) / 2f;
             HudGui.Meter(new Rect(x, y, half, 22f), "FATIGUE", $"{f.Immediate:0}", f.Immediate / 100f, HudGui.Ember);
-            HudGui.Meter(new Rect(x + half + 12f, y, half, 22f), "LOAD", $"{f.Accumulated:0}", f.Accumulated / 100f, HudGui.Mist);
+            HudGui.Meter(new Rect(x + half + 12f, y, half, 22f), "DEEP FATIGUE", $"{f.Accumulated:0}", f.Accumulated / 100f, HudGui.Mist);
             y += 30f;
 
             GUI.Label(new Rect(x, y, inner, hintH), hints, hintStyle);
