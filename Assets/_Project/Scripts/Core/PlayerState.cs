@@ -230,6 +230,11 @@ namespace HunterAwakening
             if (double.IsNaN(activePlaySeconds) || activePlaySeconds < 0) activePlaySeconds = 0;
             if (float.IsNaN(position.x) || float.IsNaN(position.y) || float.IsNaN(position.z)) hasPosition = false;
             while (history.Count > MaxHistory) history.RemoveAt(0);
+            if (hunter != null)
+            {
+                hunter.hatsuSource = HatsuLibrary.Newlines(hunter.hatsuSource);
+                hunter.generatedSource = HatsuLibrary.Newlines(hunter.generatedSource);
+            }
         }
 
         static float SafeClamp(float v, float min, float max) => float.IsNaN(v) ? min : Mathf.Clamp(v, min, max);

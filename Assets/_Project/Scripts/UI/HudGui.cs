@@ -357,6 +357,33 @@ namespace HunterAwakening
         }
 
         /// <summary>
+        /// GUI.Button for a fixed rect: when the label (spaced capitals) is wider than the button, the font steps down
+        /// until it fits, instead of the text being cut off at both ends.
+        /// </summary>
+        public static bool Button(Rect r, string text, GUIStyle style = null) => Button(r, new GUIContent(text), style);
+
+        public static bool Button(Rect r, GUIContent content, GUIStyle style = null)
+        {
+            Use();
+            style ??= GUI.skin.button;
+            float room = r.width - 2f;
+            if (style.CalcSize(content).x > room)
+            {
+                var fitted = new GUIStyle(style);
+                int size = style.fontSize > 0 ? style.fontSize : 15;
+                while (size > 10)
+                {
+                    fitted.fontSize = --size;
+                    if (fitted.CalcSize(content).x <= room) break;
+                }
+                // Still too long: let the padding go before cutting letters.
+                if (fitted.CalcSize(content).x > room) fitted.padding = new RectOffset(4, 4, fitted.padding.top, fitted.padding.bottom);
+                style = fitted;
+            }
+            return GUI.Button(r, content, style);
+        }
+
+        /// <summary>
         /// A width for a fixed-size button that never cuts its label: at least <paramref name="min"/>, wider when the
         /// spaced capitals need it.
         /// </summary>

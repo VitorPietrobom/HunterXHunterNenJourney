@@ -165,6 +165,7 @@ namespace HunterAwakening
             // Line numbers in a gutter with the editor's own font and padding, so they line up with the code.
             GUILayout.Label(LineNumbers(draft ?? ""), Gutter, GUILayout.Width(34), GUILayout.ExpandHeight(true));
             draft = GUILayout.TextArea(draft ?? "", MonoArea, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            if (draft.IndexOf('\r') >= 0) draft = HatsuLibrary.Newlines(draft); // a Windows paste brings \r\r\n
             GUILayout.EndHorizontal();
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(status)) GUILayout.Label($"<size=12>{status}</size>", HudGui.Wrap);
@@ -229,7 +230,7 @@ namespace HunterAwakening
                 draft = hunter.hatsuSource;
                 status = "Back to the saved version.";
             }
-            if (GUILayout.Button("Restore the interview's", HudGui.Fit("Restore the interview's", 190), GUILayout.Height(30)))
+            if (GUILayout.Button("Restore the interview's version", HudGui.Fit("Restore the interview's version", 190), GUILayout.Height(30)))
             {
                 draft = hunter.generatedSource;
                 status = "The interview's version is in the editor — Save & use to keep it.";

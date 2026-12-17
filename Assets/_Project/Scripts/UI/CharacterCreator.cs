@@ -106,7 +106,7 @@ namespace HunterAwakening
                     if (selected) HudGui.Outline(new Rect(cell.x - 4, cell.y - 4, size + 8, size + 8), HudGui.Bronze);
                     HudGui.Fill(cell, new Color(shown.r, shown.g, shown.b, 1f));
                     HudGui.Outline(cell, selected ? HudGui.BronzeLight : HudGui.Granite);
-                    if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
+                    if (HudGui.Button(cell, GUIContent.none, GUIStyle.none))
                     {
                         profile.SetSlotColor(slot, i == 0 ? Color.clear : c);
                         Preview();
@@ -166,7 +166,7 @@ namespace HunterAwakening
         static Rect Card(float w, float h, float yFrac = 0.5f)
         {
             var r = new Rect((Screen.width - w) / 2f, Mathf.Max(20f, Screen.height * yFrac - h / 2f), w, h);
-            HudGui.Panel(r, HudGui.Bronze);
+            HudGui.LintelCard(r); // solid: a see-through modal let the screen behind read through the text
             return r;
         }
 
@@ -192,13 +192,13 @@ namespace HunterAwakening
             GUI.Label(new Rect(mine.x + 14, mine.y + 10, mine.width - 28, 24), "<b>Create your Hunter</b>", HudGui.Header);
             GUI.Label(new Rect(mine.x + 14, mine.y + 36, mine.width - 28, 70),
                 "Your name and your look. Everything else, you earn.", HudGui.Wrap);
-            if (GUI.Button(new Rect(gon.x + 14, gon.yMax - 44, gon.width - 28, 32), "Play as Gon", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(gon.x + 14, gon.yMax - 44, gon.width - 28, 32), "Play as Gon", HudGui.PrimaryButton))
             {
                 var bodies = Bodies;
                 if (bodies != null) bodies.Show("Gon", 1f);
                 Finish(new HunterProfile());
             }
-            if (GUI.Button(new Rect(mine.x + 14, mine.yMax - 44, mine.width - 28, 32), "Create a Hunter", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(mine.x + 14, mine.yMax - 44, mine.width - 28, 32), "Create a Hunter", HudGui.PrimaryButton))
             {
                 page = Page.Customize;
                 Preview();
@@ -252,14 +252,14 @@ namespace HunterAwakening
             }
             else
             {
-                if (GUI.Button(new Rect(x, y, 44, 44), "◂"))
+                if (HudGui.Button(new Rect(x, y, 44, 44), "◂"))
                 {
                     bodyIndex = (bodyIndex + names.Length - 1) % names.Length;
                     profile.body = names[bodyIndex];
                     Preview();
                 }
                 GUI.Label(new Rect(x + 50, y, fw - 100, 44), HudGui.Track(profile.body), new GUIStyle(HudGui.Header) { alignment = TextAnchor.MiddleCenter });
-                if (GUI.Button(new Rect(x + fw - 44, y, 44, 44), "▸"))
+                if (HudGui.Button(new Rect(x + fw - 44, y, 44, 44), "▸"))
                 {
                     bodyIndex = (bodyIndex + 1) % names.Length;
                     profile.body = names[bodyIndex];
@@ -287,9 +287,9 @@ namespace HunterAwakening
             GUI.Label(new Rect(x, bottom - 100f, fw, 44), "Your Nen type and Hatsu aren't chosen here. They're revealed later, at your first Water Divination.", HudGui.Small);
 
             bool named = !string.IsNullOrWhiteSpace(profile.name);
-            if (GUI.Button(new Rect(x, bottom - 50, 110, 50), HudGui.Track("Back"))) page = Page.Choice;
+            if (HudGui.Button(new Rect(x, bottom - 50, 110, 50), HudGui.Track("Back"))) page = Page.Choice;
             GUI.enabled = named;
-            if (GUI.Button(new Rect(x + 122, bottom - 50, fw - 122, 50), HudGui.Track(named ? $"Begin as {profile.name.Trim()}" : "Choose a name"), new GUIStyle(HudGui.PrimaryButton) { fontSize = 18 }))
+            if (HudGui.Button(new Rect(x + 122, bottom - 50, fw - 122, 50), HudGui.Track(named ? $"Begin as {profile.name.Trim()}" : "Choose a name"), new GUIStyle(HudGui.PrimaryButton) { fontSize = 18 }))
             {
                 profile.name = profile.name.Trim();
                 Finish(profile);
@@ -308,18 +308,18 @@ namespace HunterAwakening
                 "<b>Kite:</b> \"The water shows what kind of Nen user you are — but your aura only answers truthfully if you know " +
                 "who you are. So first, a few questions. Answer honestly. What comes out of this is yours alone: your type, and " +
                 "the ability you'll build from it.\"", HudGui.Wrap);
-            if (GUI.Button(new Rect(x, r.yMax - 96f, w, 36), $"Kite's interview ({HatsuLibrary.Interview.Length} questions about you)", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(x, r.yMax - 96f, w, 36), $"Kite's interview ({HatsuLibrary.Interview.Length} questions about you)", HudGui.PrimaryButton))
             {
                 picks.Clear();
                 page = Page.Interview;
             }
-            if (GUI.Button(new Rect(x, r.yMax - 52f, w * 0.62f, 34), "Interview with my own AI (open questions)"))
+            if (HudGui.Button(new Rect(x, r.yMax - 52f, w * 0.62f, 34), "Interview with my own AI (open questions)"))
             {
                 aiPrompt = HatsuLibrary.AiPrompt(profile);
                 promptScroll = Vector2.zero;
                 page = Page.AiPrompt;
             }
-            if (GUI.Button(new Rect(x + w * 0.62f + 10f, r.yMax - 52f, w * 0.38f - 10f, 34), "Not now"))
+            if (HudGui.Button(new Rect(x + w * 0.62f + 10f, r.yMax - 52f, w * 0.38f - 10f, 34), "Not now"))
             {
                 page = Page.Closed;
                 session.NenInterviewOpen = false;
@@ -340,16 +340,18 @@ namespace HunterAwakening
             var text = new GUIStyle(HudGui.Wrap) { fontSize = 17 };
             GUI.Label(new Rect(r.x + 28, r.y + 72, r.width - 56, 60), question.text, text);
             float y = r.y + 140f;
+            // Answers are sentences: plain body text, left-aligned, not spaced capitals.
+            var answer = new GUIStyle(GUI.skin.button) { font = HudGui.Serif, fontSize = 16, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(20, 16, 6, 7) };
             for (int i = 0; i < question.answers.Length; i++)
             {
-                if (GUI.Button(new Rect(r.x + 28, y, r.width - 56, 44), question.answers[i].text))
+                if (HudGui.Button(new Rect(r.x + 28, y, r.width - 56, 44), question.answers[i].text, answer))
                 {
                     picks.Add(i);
                     if (picks.Count >= HatsuLibrary.Interview.Length) Conclude();
                 }
                 y += 52f;
             }
-            if (GUI.Button(new Rect(r.x + 28, r.yMax - 46, 110, 30), "Back"))
+            if (HudGui.Button(new Rect(r.x + 28, r.yMax - 46, 110, 30), "Back"))
             {
                 if (picks.Count > 0) picks.RemoveAt(picks.Count - 1);
                 else page = Start;
@@ -376,6 +378,11 @@ namespace HunterAwakening
 
         // ------------------------------------------------------------------ Your own AI
 
+        readonly System.Collections.Generic.List<string> promptChunks = new System.Collections.Generic.List<string>();
+        readonly System.Collections.Generic.List<float> promptChunkHeights = new System.Collections.Generic.List<float>();
+        string promptChunksFor;
+        float promptChunksWidth;
+
         void DrawAiPrompt()
         {
             var r = Card(Mathf.Min(980f, Screen.width - 40f), Mathf.Min(660f, Screen.height - 40f));
@@ -389,21 +396,51 @@ namespace HunterAwakening
             y += 72f;
             var area = new Rect(x, y, w, r.yMax - 60f - y);
             HudGui.Fill(area, new Color(0f, 0f, 0f, 0.35f));
+            // The prompt is tens of thousands of characters: one IMGUI label that long draws nothing at all, so it goes
+            // in chunks of whole lines, and only the chunks in view are drawn.
             var mono = HatsuPage.Mono;
-            float textH = mono.CalcHeight(new GUIContent(aiPrompt), w - 30f);
+            if (promptChunksFor != aiPrompt || !Mathf.Approximately(promptChunksWidth, w))
+            {
+                promptChunksFor = aiPrompt;
+                promptChunksWidth = w;
+                promptChunks.Clear();
+                var sb = new System.Text.StringBuilder();
+                foreach (var line in (aiPrompt ?? "").Split('\n'))
+                {
+                    if (sb.Length > 0 && sb.Length + line.Length > 1500)
+                    {
+                        promptChunks.Add(sb.ToString());
+                        sb.Clear();
+                    }
+                    if (sb.Length > 0) sb.Append('\n');
+                    sb.Append(line);
+                }
+                if (sb.Length > 0) promptChunks.Add(sb.ToString());
+                promptChunkHeights.Clear();
+                foreach (var c in promptChunks) promptChunkHeights.Add(mono.CalcHeight(new GUIContent(c), w - 30f));
+            }
+            float textH = 0f;
+            foreach (var h in promptChunkHeights) textH += h;
             promptScroll = GUI.BeginScrollView(area, promptScroll, new Rect(0, 0, w - 20f, textH + 10f));
-            GUI.Label(new Rect(6, 4, w - 30f, textH), aiPrompt, mono);
+            float cy = 4f;
+            for (int i = 0; i < promptChunks.Count; i++)
+            {
+                float h = promptChunkHeights[i];
+                if (cy + h >= promptScroll.y && cy <= promptScroll.y + area.height)
+                    GUI.Label(new Rect(6, cy, w - 30f, h), promptChunks[i], mono);
+                cy += h;
+            }
             GUI.EndScrollView();
 
-            if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Start;
-            if (GUI.Button(new Rect(x + 120, r.yMax - 50, 170, 34), "Copy the prompt", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Start;
+            if (HudGui.Button(new Rect(x + 120, r.yMax - 50, 170, 34), "Copy the prompt", HudGui.PrimaryButton))
             {
                 GUIUtility.systemCopyBuffer = aiPrompt;
                 session.PushNotice("Prompt copied — paste it into your AI.", 3f);
             }
-            if (GUI.Button(new Rect(x + 300, r.yMax - 50, 190, 34), "Open the Hatsu folder"))
+            if (HudGui.Button(new Rect(x + 300, r.yMax - 50, 190, 34), "Open the Hatsu folder"))
                 Application.OpenURL("file:///" + HatsuLibrary.HatsuFolder.Replace('\\', '/'));
-            if (GUI.Button(new Rect(r.xMax - 26 - 250, r.yMax - 50, 250, 34), "I have my Hatsu script →", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(r.xMax - 26 - 250, r.yMax - 50, 250, 34), "I have my Hatsu script →", HudGui.PrimaryButton))
             {
                 importStatus = null;
                 importOk = false;
@@ -440,7 +477,7 @@ namespace HunterAwakening
             {
                 string file = System.IO.Path.GetFileName(files[i]);
                 float bw = Mathf.Min(220f, HudGui.Label.CalcSize(new GUIContent(file)).x + 40f);
-                if (GUI.Button(new Rect(fx, y, bw, 28), file))
+                if (HudGui.Button(new Rect(fx, y, bw, 28), file))
                 {
                     imported = System.IO.File.ReadAllText(files[i]);
                     CheckImport();
@@ -464,20 +501,20 @@ namespace HunterAwakening
             }
             if (!string.IsNullOrEmpty(importStatus)) GUI.Label(new Rect(x, r.yMax - 98, w, 40), $"<size=13>{importStatus}</size>", HudGui.Wrap);
 
-            if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.AiPrompt;
-            if (GUI.Button(new Rect(x + 120, r.yMax - 50, 170, 34), "Paste from clipboard"))
+            if (HudGui.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.AiPrompt;
+            if (HudGui.Button(new Rect(x + 120, r.yMax - 50, 170, 34), "Paste from clipboard"))
             {
                 imported = GUIUtility.systemCopyBuffer ?? "";
                 CheckImport();
             }
-            if (GUI.Button(new Rect(x + 300, r.yMax - 50, 110, 34), "Check")) CheckImport();
-            if (!importOk && !string.IsNullOrEmpty(lastError) && GUI.Button(new Rect(x + 420, r.yMax - 50, 210, 34), "Copy the error for my AI"))
+            if (HudGui.Button(new Rect(x + 300, r.yMax - 50, 110, 34), "Check")) CheckImport();
+            if (!importOk && !string.IsNullOrEmpty(lastError) && HudGui.Button(new Rect(x + 420, r.yMax - 50, 210, 34), "Copy the error for my AI"))
             {
                 GUIUtility.systemCopyBuffer = $"The game rejected the Hatsu script with this error: {lastError}\nPlease fix it and send the complete corrected script again in one ```lua block.";
                 session.PushNotice("Error copied — paste it to your AI.", 3f);
             }
             GUI.enabled = importOk;
-            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 50, 220, 34), importOk ? "Pour your aura" : "Check it first", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(r.xMax - 26 - 220, r.yMax - 50, 220, 34), importOk ? "Pour your aura" : "Check it first", HudGui.PrimaryButton))
             {
                 var chosenColor = profile.auraColor;
                 HatsuLibrary.Adopt(profile, imported, importMeta); // takes the aura the AI gave them, if it did
@@ -540,13 +577,13 @@ namespace HunterAwakening
             GUI.Label(new Rect(6, 4, half - 26f, codeH), profile.hatsuSource, mono);
             GUI.EndScrollView();
 
-            if (GUI.Button(new Rect(x, r.yMax - 52, 180, 34), "Retake the interview"))
+            if (HudGui.Button(new Rect(x, r.yMax - 52, 180, 34), "Retake the interview"))
             {
                 picks.Clear();
                 page = Page.Interview;
             }
-            if (GUI.Button(new Rect(x + 190, r.yMax - 52, 140, 34), "Back")) page = Start;
-            if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 52, 220, 34), "Pour your aura", HudGui.PrimaryButton))
+            if (HudGui.Button(new Rect(x + 190, r.yMax - 52, 140, 34), "Back")) page = Start;
+            if (HudGui.Button(new Rect(r.xMax - 26 - 220, r.yMax - 52, 220, 34), "Pour your aura", HudGui.PrimaryButton))
                 Finish(profile);
         }
     }

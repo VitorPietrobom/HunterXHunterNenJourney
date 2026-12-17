@@ -70,7 +70,7 @@ namespace HunterAwakening
                 string sub = done ? "Done" : $"{Mathf.Min(e.step + 1, q.steps.Length)} / {q.steps.Length}";
                 GUI.Label(new Rect(row.x + 44f, row.y + 30f, row.width - 120f, 20f), q.main ? "Main quest" : "Side quest", new GUIStyle(HudGui.Small) { wordWrap = false });
                 GUI.Label(new Rect(row.xMax - 80f, row.y, 66f, row.height), sub, new GUIStyle(HudGui.MonoRight) { alignment = TextAnchor.MiddleRight });
-                if (GUI.Button(row, GUIContent.none, GUIStyle.none)) selected = q.id;
+                if (HudGui.Button(row, GUIContent.none, GUIStyle.none)) selected = q.id;
                 GUILayout.Space(8);
             }
             return header;

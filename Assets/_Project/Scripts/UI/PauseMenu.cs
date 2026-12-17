@@ -50,13 +50,13 @@ namespace HunterAwakening
             y += 42f;
 
             const float bh = 48f, gap = 8f;
-            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Resume"), HudGui.PrimaryButton)) session.SetPaused(false);
+            if (HudGui.Button(new Rect(x, y, bw, bh), HudGui.Track("Resume"), HudGui.PrimaryButton)) session.SetPaused(false);
             y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Save game")) && session.Save()) session.PushNotice("Game saved.");
+            if (HudGui.Button(new Rect(x, y, bw, bh), HudGui.Track("Save game")) && session.Save()) session.PushNotice("Game saved.");
             y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Title screen"))) session.ReturnToTitle();
+            if (HudGui.Button(new Rect(x, y, bw, bh), HudGui.Track("Title screen"))) session.ReturnToTitle();
             y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), HudGui.Track("Quit")))
+            if (HudGui.Button(new Rect(x, y, bw, bh), HudGui.Track("Quit")))
             {
                 session.Save();
                 Application.Quit();
@@ -73,10 +73,10 @@ namespace HunterAwakening
                 GUI.Label(new Rect(box.x + 16f, box.y + 14f, box.width - 32f, 26f), HudGui.Track("Start over?"), HudGui.Header);
                 GUI.Label(new Rect(box.x + 16f, box.y + 46f, box.width - 32f, 40f), "Your save is deleted. Settings are kept.", HudGui.Wrap);
                 float half = (box.width - 40f) / 2f;
-                if (GUI.Button(new Rect(box.x + 16f, box.yMax - 54f, half, 40f), "Cancel")) confirmReset = false;
-                if (GUI.Button(new Rect(box.x + 24f + half, box.yMax - 54f, half, 40f), "Yes, start over", HudGui.DangerButton)) session.DeleteSaveAndRestart();
+                if (HudGui.Button(new Rect(box.x + 16f, box.yMax - 54f, half, 40f), "Cancel")) confirmReset = false;
+                if (HudGui.Button(new Rect(box.x + 24f + half, box.yMax - 54f, half, 40f), "Yes, start over", HudGui.DangerButton)) session.DeleteSaveAndRestart();
             }
-            else if (GUI.Button(new Rect(x, by, bw, 44f), HudGui.Track("Reset progress…"), new GUIStyle(HudGui.DangerButton) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(20, 14, 6, 7) }))
+            else if (HudGui.Button(new Rect(x, by, bw, 44f), HudGui.Track("Reset progress…"), new GUIStyle(HudGui.DangerButton) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(20, 14, 6, 7) }))
                 confirmReset = true;
 
             // Settings: a stone card with a bronze lintel.

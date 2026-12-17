@@ -241,7 +241,7 @@ namespace HunterAwakening
                     new GUIStyle(HudGui.Strong) { fontSize = 16, alignment = TextAnchor.MiddleLeft, normal = { textColor = on ? HudGui.Bone : HudGui.Ash } });
                 GUI.Label(new Rect(row.xMax - 70f, row.y, 56f, row.height), $"{known} / {Chapters[i].entries.Length}",
                     new GUIStyle(HudGui.MonoRight) { alignment = TextAnchor.MiddleRight });
-                if (GUI.Button(row, GUIContent.none, GUIStyle.none))
+                if (HudGui.Button(row, GUIContent.none, GUIStyle.none))
                 {
                     chapter = i;
                     scroll = Vector2.zero;

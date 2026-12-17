@@ -857,10 +857,17 @@ Start the interview now with your first question.";
         /// Takes what the player pasted (often a whole AI reply) and returns just the Lua: the first ```lua (or ```)
         /// block when there is one, the text as-is otherwise.
         /// </summary>
+        /// <summary>
+        /// Line endings as plain \n. A Windows paste can arrive as \r\r\n, and the editor draws each stray \r as its
+        /// own line, so the script showed with a blank line after every line.
+        /// </summary>
+        public static string Newlines(string text) =>
+            string.IsNullOrEmpty(text) ? text ?? "" : text.Replace("\r\n", "\n").Replace("\r", "");
+
         public static string CleanPasted(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
-            text = text.Replace("\r\n", "\n");
+            text = Newlines(text);
             int fence = text.IndexOf("```", System.StringComparison.Ordinal);
             if (fence < 0) return text.Trim();
             int start = text.IndexOf('\n', fence);

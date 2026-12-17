@@ -60,7 +60,7 @@ namespace HunterAwakening
             var close = new GUIContent("Close");
             float closeW = HudGui.GhostButton.CalcSize(close).x;
             rx -= closeW;
-            if (GUI.Button(new Rect(rx, 22f, closeW, 32f), close, new GUIStyle(HudGui.GhostButton) { font = HudGui.Serif, padding = new RectOffset(4, 0, 6, 6) }))
+            if (HudGui.Button(new Rect(rx, 22f, closeW, 32f), close, new GUIStyle(HudGui.GhostButton) { font = HudGui.Serif, padding = new RectOffset(4, 0, 6, 6) }))
                 session.DashboardOpen = false;
             string closeKey = page == GameSession.DashboardPage.Quests ? "J" : "TAB";
             rx -= HudGui.KeyHintWidth(closeKey, "") - 10f + 6f;

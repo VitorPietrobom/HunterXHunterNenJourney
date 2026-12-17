@@ -134,7 +134,7 @@ namespace HunterAwakening
                     string label = $"{item.price:N0} J";
                     var old = GUI.color;
                     if (!affordable) GUI.color = new Color(1f, 1f, 1f, 0.55f);
-                    if (GUI.Button(button, label, affordable ? priceStyle : priceOutline)) Buy(item);
+                    if (HudGui.Button(button, label, affordable ? priceStyle : priceOutline)) Buy(item);
                     GUI.color = old;
                 }
                 y += 100f;
@@ -142,7 +142,7 @@ namespace HunterAwakening
             HudGui.Fill(new Rect(box.x + 1, box.yMax - 78, w - 2, 1), HudGui.Granite);
             GUI.Label(new Rect(box.x + 28, box.yMax - 78, w - 200, 78), "Earn Jenny at the arena post and the odd-jobs board.",
                 new GUIStyle(HudGui.Small) { alignment = TextAnchor.MiddleLeft });
-            if (GUI.Button(new Rect(box.xMax - 124, box.yMax - 62, 96, 44), HudGui.Track("Leave")) ||
+            if (HudGui.Button(new Rect(box.xMax - 124, box.yMax - 62, 96, 44), HudGui.Track("Leave")) ||
                 (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.E)))
             {
                 Close();
@@ -253,12 +253,12 @@ namespace HunterAwakening
             GUILayout.EndScrollView();
             GUILayout.EndArea();
 
-            if (total > 0 && GUI.Button(new Rect(box.x + 24, box.yMax - 54, 280, 40), $"Sell all materials  +{total:N0} J", HudGui.PrimaryButton))
+            if (total > 0 && HudGui.Button(new Rect(box.x + 24, box.yMax - 54, 280, 40), $"Sell all materials  +{total:N0} J", HudGui.PrimaryButton))
             {
                 long earned = Inventory.SellAllMaterials(s);
                 if (earned > 0) AfterSale(earned, "the lot");
             }
-            if (GUI.Button(new Rect(box.xMax - 124, box.yMax - 54, 100, 40), HudGui.Track("Leave")) ||
+            if (HudGui.Button(new Rect(box.xMax - 124, box.yMax - 54, 100, 40), HudGui.Track("Leave")) ||
                 (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.E)))
             {
                 Close();

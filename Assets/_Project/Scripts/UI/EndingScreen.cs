@@ -90,7 +90,7 @@ namespace HunterAwakening
             GUI.Label(new Rect(cx - w / 2, y, w, 80), $"<size=12>{credits}</size>", new GUIStyle(HudGui.Small) { alignment = TextAnchor.UpperCenter });
             y += 96;
 
-            if (t > 3f && GUI.Button(new Rect(cx - 150, Mathf.Min(y, Screen.height - 70), 300, 44), "Keep training", HudGui.PrimaryButton))
+            if (t > 3f && HudGui.Button(new Rect(cx - 150, Mathf.Min(y, Screen.height - 70), 300, 44), "Keep training", HudGui.PrimaryButton))
                 Close();
             GUI.color = old;
         }

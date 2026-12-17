@@ -177,7 +177,7 @@ namespace HunterAwakening
                 {
                     var content = new GUIContent(HudGui.Track(label));
                     float bw = Mathf.Max(150f, style.CalcSize(content).x + 24f);
-                    bool hit = GUI.Button(new Rect(bx, y, bw, bh), content, style);
+                    bool hit = HudGui.Button(new Rect(bx, y, bw, bh), content, style);
                     bx += bw + 10f;
                     return hit;
                 }
@@ -207,8 +207,8 @@ namespace HunterAwakening
                 GUI.Label(new Rect(box.x + 20, box.y + 16, box.width - 40, 28), HudGui.Track("Start over?"), HudGui.Header);
                 GUI.Label(new Rect(box.x + 20, box.y + 50, box.width - 40, 44),
                     $"Your Hunter's progress ({session.Progression.TrainingSessions} sessions) will be deleted.", HudGui.Wrap);
-                if (GUI.Button(new Rect(box.x + 20, box.yMax - 56, 150, 40), "Cancel")) confirmNewGame = false;
-                if (GUI.Button(new Rect(box.x + 180, box.yMax - 56, 240, 40), "Yes, start over", HudGui.DangerButton))
+                if (HudGui.Button(new Rect(box.x + 20, box.yMax - 56, 150, 40), "Cancel")) confirmNewGame = false;
+                if (HudGui.Button(new Rect(box.x + 180, box.yMax - 56, 240, 40), "Yes, start over", HudGui.DangerButton))
                 {
                     session.DeleteSaveAndRestart(); // reopens on "Who are you?"
                 }
@@ -268,22 +268,22 @@ namespace HunterAwakening
                     GUI.Label(b1, "PLAYING", new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Aura } });
                 else if (confirmDeleteSlot == slot)
                 {
-                    if (GUI.Button(b1, "Delete it", HudGui.DangerButton))
+                    if (HudGui.Button(b1, "Delete it", HudGui.DangerButton))
                     {
                         SaveService.ForSlot(slot).Delete();
                         confirmDeleteSlot = 0;
                         PeekSlots();
                     }
-                    if (GUI.Button(b2, "Keep")) confirmDeleteSlot = 0;
+                    if (HudGui.Button(b2, "Keep")) confirmDeleteSlot = 0;
                 }
                 else
                 {
-                    if (GUI.Button(b1, empty ? "Create" : "Play", HudGui.PrimaryButton)) session.SwitchSlot(slot);
-                    if (!empty && GUI.Button(b2, "Delete")) confirmDeleteSlot = slot;
+                    if (HudGui.Button(b1, empty ? "Create" : "Play", HudGui.PrimaryButton)) session.SwitchSlot(slot);
+                    if (!empty && HudGui.Button(b2, "Delete")) confirmDeleteSlot = slot;
                 }
                 ry += rowH + 6f;
             }
-            if (GUI.Button(new Rect(cx - 70, ry + 4, 140, 32), "Back"))
+            if (HudGui.Button(new Rect(cx - 70, ry + 4, 140, 32), "Back"))
             {
                 showSlots = false;
                 confirmDeleteSlot = 0;

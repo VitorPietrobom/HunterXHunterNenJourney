@@ -278,6 +278,18 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void HatsuScripts_PastedOnWindows_DontGainBlankLines()
+        {
+            // A Windows paste can arrive as \r\r\n; the editor drew each stray \r as an extra line.
+            Assert.AreEqual("a\nb\nc", HatsuLibrary.Newlines("a\r\r\nb\r\nc"));
+            Assert.AreEqual("x = 1\ny = 2", HatsuLibrary.CleanPasted("x = 1\r\r\ny = 2\r\n"));
+            var state = new PlayerState();
+            state.hunter.hatsuSource = "-- one\r\r\n-- two";
+            state.Sanitize(); // saves written before the fix are repaired on load
+            Assert.AreEqual("-- one\n-- two", state.hunter.hatsuSource);
+        }
+
+        [Test]
         public void Enemies_HaveVariedMovesAndTheKingGrowsByPhase()
         {
             // Everyone keeps the plain strike; the tougher fighters know more, and no move is repeated in a set.
