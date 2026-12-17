@@ -99,8 +99,40 @@ namespace HunterAwakening
             if (string.IsNullOrEmpty(name)) return -1;
             var m = Regex.Match(s, @"name\s*=\s*(['""])" + Regex.Escape(name) + @"\1");
             if (!m.Success) return -1;
-            int fn = s.IndexOf("function", m.Index, System.StringComparison.Ordinal);
-            return fn < 0 ? -1 : m.Index; // from the name, so the comment above the entry is found too
+            // The technique's own entry, up to the brace that closes it: its activate is either written inline or
+            // names a function defined elsewhere ("activate = safe_haven"). Taking the first "function" after the
+            // name used to read whatever came next in the script instead (often hatsu.on_charge's looks).
+            int close = EntryEnd(s, m.Index);
+            string entry = s.Substring(m.Index, close - m.Index);
+            var named = Regex.Match(entry, @"\bactivate\s*=\s*([A-Za-z_][\w.]*)\s*(?:[,;\n]|$)");
+            if (named.Success && named.Groups[1].Value != "function")
+            {
+                int at = FunctionNamed(s, named.Groups[1].Value);
+                if (at >= 0) return at;
+            }
+            int inline = entry.IndexOf("function", System.StringComparison.Ordinal);
+            return inline < 0 ? -1 : m.Index; // from the name, so the comment above the entry is found too
+        }
+
+        /// <summary>Where the table entry holding <paramref name="from"/> closes (its unmatched '}'), strings skipped.</summary>
+        static int EntryEnd(string s, int from)
+        {
+            int depth = 0;
+            for (int i = from; i < s.Length; i++)
+            {
+                int skip = WeaponSketch.SkipQuoted(s, i);
+                if (skip >= 0) { i = skip - 1; continue; }
+                if (s[i] == '{') depth++;
+                else if (s[i] == '}' && depth-- == 0) return i;
+            }
+            return s.Length;
+        }
+
+        /// <summary>Where a function of that name is defined ("local function x", "function x", "x = function"), or -1.</summary>
+        static int FunctionNamed(string s, string fn)
+        {
+            var m = Regex.Match(s, $@"(?:local\s+)?function\s+{Regex.Escape(fn)}\s*\(|(?:local\s+)?\b{Regex.Escape(fn)}\s*=\s*function\b");
+            return m.Success ? m.Index : -1;
         }
 
         /// <summary>
@@ -115,7 +147,9 @@ namespace HunterAwakening
             if (comment != null && IsTitle(comment)) { title = TitleCase(comment.TrimEnd('.')); comment = null; }
             if (comment != null) return Sentence(comment);
             int fn = s.IndexOf("function", at, System.StringComparison.Ordinal);
-            return fn < 0 ? null : FromCalls(Body(s, fn));
+            if (fn < 0) return null;
+            string own = Body(s, fn);
+            return FromCalls(WithHelpers(s, own), own);
         }
 
         static bool IsTitle(string text) => text.Split(' ').Length <= 4 && text.IndexOfAny(new[] { '.', ',', ':' }) < 0;
@@ -185,23 +219,52 @@ namespace HunterAwakening
             ("stagger", "staggers foes"), ("root", "holds foes in place"), ("freeze", "freezes foes in place"), ("slow", "slows foes"),
             ("pull", "drags foes"), ("push", "moves foes"), ("tether", "ties your aura to a foe"), ("weaken", "makes foes hit softer"),
             ("expose", "leaves foes open to your blows"), ("mark", "marks a foe"), ("dot", "hurts a foe over time"),
-            ("zone", "leaves a field of aura on the ground"),
+            ("zone", "leaves a field of aura on the ground"), ("unmark", "clears a foe's mark"),
         };
 
-        static string FromCalls(string body)
+        /// <summary>
+        /// The body plus the bodies of the script's own functions it calls (one level): a move written as
+        /// "add_evidence(foe, 1)" does what add_evidence does.
+        /// </summary>
+        static string WithHelpers(string s, string body)
+        {
+            var sb = new StringBuilder(body);
+            var seen = new HashSet<string>();
+            foreach (Match call in Regex.Matches(body, @"(?<![\w.:])([A-Za-z_]\w*)\s*\("))
+            {
+                string fn = call.Groups[1].Value;
+                if (fn == "function" || !seen.Add(fn)) continue;
+                int at = FunctionNamed(s, fn);
+                if (at < 0) continue;
+                int start = s.IndexOf("function", at, System.StringComparison.Ordinal);
+                if (start >= 0) sb.Append('\n').Append(Body(s, start));
+            }
+            return sb.ToString();
+        }
+
+        /// <param name="body">The move with its helpers, for what it does.</param>
+        /// <param name="own">The move's own code, for its reach (a helper's range is often the HUD's, not the move's).</param>
+        static string FromCalls(string body, string own)
         {
             var found = new List<string>();
             bool weapon = Regex.IsMatch(body, @"nen\.conjure\s*\(\s*\{[^}]*\bweapon\s*=");
-            if (Regex.IsMatch(body, @"nen\.conjure\b")) found.Add(weapon ? "conjures a weapon in your hand" : "conjures something solid out of aura");
+            var shape = Regex.Match(body, @"nen\.conjure\s*\(\s*\{[^}]*\bshape\s*=\s*['""](\w+)['""]");
+            if (Regex.IsMatch(body, @"nen\.conjure\b"))
+                found.Add(weapon ? "conjures a weapon in your hand"
+                    : shape.Success && shape.Groups[1].Value == "dome" ? "raises a dome of aura around you"
+                    : shape.Success && shape.Groups[1].Value == "wall" ? "conjures a wall of aura"
+                    : "conjures something solid out of aura");
             foreach (var (call, phrase) in Effects)
                 if (Regex.IsMatch(body, $@"nen\.{call}\s*\(") && !found.Contains(phrase)) found.Add(phrase);
             // Only looks: say so plainly rather than inventing a fight effect.
+            if (found.Count == 0 && Regex.IsMatch(body, @"nen\.hud\s*\("))
+                found.Add("keeps its gauges on screen up to date");
             if (found.Count == 0 && Regex.IsMatch(body, @"nen\.(effect|flash|tint|sound|melody|callout|shake)\s*\("))
                 found.Add("shows a flash of aura");
             if (found.Count == 0) return null;
             string on = Regex.IsMatch(body, @"nen\.marked\s*\(") ? " on foes you've marked" : "";
             if (found.Count > 5) found.RemoveRange(5, found.Count - 5);
-            var near = Regex.Match(body, @"nen\.(?:nearest|enemies|ahead)\s*\(\s*(\d+(?:\.\d+)?)");
+            var near = Regex.Match(own, @"nen\.(?:nearest|enemies|ahead)\s*\(\s*(\d+(?:\.\d+)?)");
             var sb = new StringBuilder("It ");
             for (int i = 0; i < found.Count; i++)
             {

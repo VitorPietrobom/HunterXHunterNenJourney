@@ -275,6 +275,30 @@ end
             Assert.AreEqual("Leap at the nearest foe and smash them into the ground.", moves[0].how);
             Assert.AreEqual("Iron Skin", moves[1].name);
             StringAssert.Contains("shield", moves[1].how);
+
+            // A technique whose activate names a function defined elsewhere is read from that function, not from
+            // whatever function happens to follow its entry (here the charge looks).
+            const string named = @"hatsu = { name = 'Named', type = 'Conjurer', cost = 30, cooldown = 4 }
+function hatsu.activate(power) nen.strike(nen.nearest(5), 1) end
+-- KEY 1: SAFE HAVEN
+local function safe_haven(power)
+  nen.conjure({ shape = 'dome', at = 'me', seconds = 5 })
+  nen.shield(20, 5)
+  nen.heal(10)
+end
+hatsu.techniques = {
+  { name = 'Safe Haven', cost = 45, cooldown = 14, activate = safe_haven },
+}
+function hatsu.on_charge(progress, name)
+  nen.effect('ring', { at = 'me' })
+end
+";
+            Assert.IsTrue(HatsuRuntime.Validate(named, out var namedMeta, out err), err);
+            var haven = HatsuExplain.Moves(namedMeta, named)[1];
+            Assert.AreEqual("Safe Haven", haven.name);
+            StringAssert.Contains("dome", haven.how);
+            StringAssert.Contains("shield", haven.how);
+            StringAssert.Contains("heals", haven.how);
         }
 
         [Test]
