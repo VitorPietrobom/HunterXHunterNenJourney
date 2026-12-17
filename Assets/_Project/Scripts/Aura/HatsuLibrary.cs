@@ -325,7 +325,7 @@ namespace HunterAwakening
 -- Key 1: harden the body for a moment.
 hatsu.techniques = {
   { name = 'Iron Body', cost = 25, cooldown = 10, activate = function(power)
-      nen.shield(45, 5)
+      nen.shield(45, 5, { look = 'aura' })
       nen.buff({ defense = 0.8, seconds = 5 })
       nen.callout('Iron Body')
     end },
@@ -892,7 +892,11 @@ FISTS   nen.imbue({ damage (x1-2), stagger (+0-1.5), knockback (+0-8), hits (1-2
           what the use can't afford it doesn't get. The fists glow and streak (show = false hides it). A new imbue
           replaces the last. info = { damage, heavy, guarded, guard_broken, hits_left }. Call it in hatsu.on_attack
           with hits = 1 to empower just that punch (paid from the passive reserve).
-SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds) (15 per power)  nen.buff({ damage, speed, defense, seconds })
+SELF    nen.heal(amount) (15 hp per power)  nen.shield(amount, seconds [, look]) (15 per power)  nen.buff({ damage, speed, defense, seconds })
+          A shield's look (only how it looks): { look = 'bubble' (round you) | 'aura' (hugging your body) | 'dome'
+          (on the ground over you) | 'wall' (in front, turning with you) | 'buckler' (on the left forearm), size = 1,
+          color, glow = 0.6, opacity = 0.1..1, pulse, spin } — or a shape of its own with profile / outline / parts
+          as in nen.conjure, placed the look's way (a wall by default). The player can style it in-game too.
         nen.dash(metres)  nen.blink(foe | object [, behind] | x, z | metres) (<=10 m, 0.5 power)  nen.face(foe | object)
         nen.spend(aura) -> true/false (pay more aura for more power this use)
         nen.cancel() -> inside activate: the use fizzled, refund its aura and cooldown

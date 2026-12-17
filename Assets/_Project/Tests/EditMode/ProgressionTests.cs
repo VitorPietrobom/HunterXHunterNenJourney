@@ -265,6 +265,38 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void ShieldStyle_IsWrittenIntoTheShieldCalls()
+        {
+            string src = "function a() nen.shield(45, 5) end\n" +
+                         "function b() nen.shield(20, 3, { look = 'dome', pulse = 0.1, parts = { { shape = 'sphere', size = 0.2 } } }) end\n" +
+                         "-- nen.shield(1, 1) in a comment stays\n" +
+                         "function c() nen.shield(10) end\n";
+            Assert.AreEqual(3, ShieldStyle.Calls(src).Count);
+            Assert.AreEqual("bubble", ShieldStyle.Read(src).look, "the first shield says nothing: the default");
+
+            var style = new ShieldStyle.Style { look = "wall", size = 1.3f, color = "#5ee6ff", glow = 1.2f, opacity = 0.5f };
+            string written = ShieldStyle.Apply(src, style);
+            StringAssert.Contains("nen.shield(45, 5, { look = 'wall', size = 1.3, color = '#5ee6ff', glow = 1.2, opacity = 0.5 })", written);
+            StringAssert.Contains("nen.shield(10, 6, { look = 'wall'", written);
+            StringAssert.Contains("-- nen.shield(1, 1) in a comment stays", written);
+            // The second keeps its own pulse and parts (and their size), with the new look in front.
+            StringAssert.Contains("pulse = 0.1", written);
+            StringAssert.Contains("parts = { { shape = 'sphere', size = 0.2 } }", written);
+            StringAssert.DoesNotContain("'dome'", written);
+
+            var back = ShieldStyle.Read(written);
+            Assert.AreEqual("wall", back.look);
+            Assert.AreEqual(1.3f, back.size, 1e-4f);
+            Assert.AreEqual("#5ee6ff", back.color);
+            Assert.AreEqual(0.5f, back.opacity, 1e-4f);
+            Assert.AreEqual(written, ShieldStyle.Apply(written, back), "styling it again the same way changes nothing");
+
+            // Every shield look is one the runtime knows.
+            foreach (var look in new[] { "bubble", "aura", "dome", "wall", "buckler" })
+                CollectionAssert.Contains(HatsuRuntime.ShieldLooks, look);
+        }
+
+        [Test]
         public void WeaponPhoto_TracesADrawingOnPaper()
         {
             // A sword drawn in outline on unevenly lit paper, lying on its side (tip to the right), with a gap in the

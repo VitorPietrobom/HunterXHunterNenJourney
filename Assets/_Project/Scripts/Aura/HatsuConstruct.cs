@@ -50,6 +50,9 @@ namespace HunterAwakening
         Vector3 velocity;
         float spin;
         float pulse, pulseRate;
+        bool turnWithFollow;
+        Quaternion followTurn = Quaternion.identity;
+        float opacity = 1f;
         Vector3 baseScale = Vector3.one;
         readonly List<PartMaterial> partMaterials = new List<PartMaterial>();
         readonly List<Piece> pieces = new List<Piece>();
@@ -390,6 +393,7 @@ namespace HunterAwakening
         /// <summary>Stays with <paramref name="target"/> (offset in its local frame), keeping its current height above it.</summary>
         public void Follow(Transform target, Vector3 localOffset)
         {
+            turnWithFollow = false;
             height = transform.position.y - target.position.y;
             follow = target;
             offset = localOffset;
@@ -397,8 +401,20 @@ namespace HunterAwakening
             glideDuration = 0f;
         }
 
+        /// <summary>Like Follow, and turns with it too (a wall that stays in front of you as you turn).</summary>
+        public void FollowFacing(Transform target, Vector3 localOffset)
+        {
+            Follow(target, localOffset);
+            turnWithFollow = true;
+            followTurn = Quaternion.Inverse(target.rotation) * transform.rotation;
+        }
+
+        /// <summary>How see-through it is: 1 = as it is, lower = fainter.</summary>
+        public void SetOpacity(float value) => opacity = Mathf.Clamp(value, 0.05f, 1f);
+
         public void Orbit(Transform center, float radius, float degreesPerSecond, float startAngle)
         {
+            turnWithFollow = false;
             height = transform.position.y - center.position.y;
             follow = center;
             orbitRadius = Mathf.Clamp(radius, 0.3f, 8f);
@@ -623,7 +639,11 @@ namespace HunterAwakening
                     var dir = Quaternion.Euler(0f, orbitAngle, 0f) * Vector3.forward;
                     transform.position = follow.position + dir * orbitRadius + Vector3.up * height;
                 }
-                else transform.position = follow.position + follow.rotation * offset + Vector3.up * height;
+                else
+                {
+                    transform.position = follow.position + follow.rotation * offset + Vector3.up * height;
+                    if (turnWithFollow) transform.rotation = follow.rotation * followTurn;
+                }
             }
             else if (glideDuration > 0f)
             {
@@ -674,6 +694,7 @@ namespace HunterAwakening
         void Fade(float alpha)
         {
             if (material == null) return;
+            alpha *= opacity;
             var c = color;
             c.a = alpha;
             material.SetColor("_Color", c);

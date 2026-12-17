@@ -28,7 +28,7 @@ namespace HunterAwakening
         // ------------------------------------------------------------------ a little Lua lexing
 
         /// <summary>If a string or comment starts at i, the index just past it; otherwise -1.</summary>
-        static int SkipQuoted(string s, int i)
+        internal static int SkipQuoted(string s, int i)
         {
             char c = s[i];
             if (c == '-' && i + 1 < s.Length && s[i + 1] == '-')

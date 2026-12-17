@@ -1365,11 +1365,8 @@ namespace HunterAwakening
                 shield = amount;
                 shieldUntil = Time.time + Mathf.Clamp(Num(a, 1, 6f), 0.5f, 20f);
                 if (shieldVisual != null) shieldVisual.End();
-                var opts = Arg(a, 2);
-                shieldVisual = Register(HatsuConstruct.Create(HatsuConstruct.Shape.Sphere, transform.position, Vector3.one * 2.3f,
-                    ParseColor(OptValue(opts, "color")), shieldUntil - Time.time));
-                shieldVisual.Follow(transform, Vector3.up * 0.9f);
-                shieldVisual.SetGlow(0.45f); // a bubble you can see through
+                shieldVisual = ShieldVisual(Arg(a, 2), shieldUntil - Time.time);
+                if (shieldVisual != null) Register(shieldVisual);
                 return DynValue.NewNumber(amount);
             });
             Fn("dash", a =>

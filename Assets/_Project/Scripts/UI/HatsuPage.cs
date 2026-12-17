@@ -83,8 +83,9 @@ namespace HunterAwakening
         string draft;
         string status;
         readonly WeaponSketchPad sketchPad = new WeaponSketchPad();
+        readonly ShieldStylePanel shieldPanel = new ShieldStylePanel();
         string weaponsFor;
-        bool hasWeapon;
+        bool hasWeapon, hasShield;
 
         /// <summary>Whether the draft conjures a weapon (worked out once per change).</summary>
         bool DraftHasWeapon()
@@ -93,6 +94,7 @@ namespace HunterAwakening
             {
                 weaponsFor = draft;
                 hasWeapon = WeaponSketch.FindWeapons(draft).Count > 0;
+                hasShield = ShieldStyle.Calls(draft).Count > 0;
             }
             return hasWeapon;
         }
@@ -107,6 +109,11 @@ namespace HunterAwakening
             if (sketchPad.Open)
             {
                 sketchPad.Draw(area);
+                return;
+            }
+            if (shieldPanel.Open)
+            {
+                shieldPanel.Draw(area);
                 return;
             }
 
@@ -198,6 +205,17 @@ namespace HunterAwakening
             {
                 GUIUtility.keyboardControl = 0;
                 sketchPad.Begin(draft, (script, line) =>
+                {
+                    if (script == null) return;
+                    draft = script;
+                    status = line;
+                });
+            }
+            DraftHasWeapon(); // also works out whether it has a shield
+            if (hasShield && GUILayout.Button("Style its shield", GUILayout.Width(140), GUILayout.Height(30)))
+            {
+                GUIUtility.keyboardControl = 0;
+                shieldPanel.Begin(draft, hunter.auraColor, (script, line) =>
                 {
                     if (script == null) return;
                     draft = script;

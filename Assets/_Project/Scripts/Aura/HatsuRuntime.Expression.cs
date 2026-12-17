@@ -249,6 +249,100 @@ namespace HunterAwakening
         /// Makes the body of a conjured thing: a built-in shape, or the script's own — profile (a lathe), outline (an
         /// extruded flat shape) and/or parts (pieces assembled in its frame).
         /// </summary>
+        /// <summary>The shield looks nen.shield's third argument can pick (look = ...).</summary>
+        public static readonly string[] ShieldLooks = { "bubble", "aura", "dome", "wall", "buckler" };
+
+        /// <summary>
+        /// What a shield looks like: { look = 'bubble' | 'aura' | 'dome' | 'wall' | 'buckler', size = 1, color, glow,
+        /// opacity, pulse, spin } — or its own shape (profile / outline / parts, as in nen.conjure) placed the look's way.
+        /// It sits on the body: a bubble round it, an aura hugging it, a dome over you on the ground, a wall in front that
+        /// turns with you, a buckler on the left forearm.
+        /// </summary>
+        HatsuConstruct ShieldVisual(DynValue opts, float seconds)
+        {
+            string look = (OptValue(opts, "look").CastToString() ?? "").Trim().ToLowerInvariant();
+            bool own = !OptValue(opts, "profile").IsNil() || !OptValue(opts, "outline").IsNil() || !OptValue(opts, "parts").IsNil();
+            if (System.Array.IndexOf(ShieldLooks, look) < 0) look = own ? "wall" : "bubble";
+            float size = Mathf.Clamp(Opt(opts, "size", 1f), 0.3f, 3f);
+            var color = ParseColor(OptValue(opts, "color"));
+
+            // The body it covers: its middle and height (the Hunter's origin isn't at the feet).
+            Vector3 middle = transform.position;
+            float tall = 1.8f;
+            var skins = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (skins.Length > 0)
+            {
+                var b = skins[0].bounds;
+                foreach (var r in skins) b.Encapsulate(r.bounds);
+                if (b.size.y > 0.8f && b.size.y < 4f) { middle = b.center; tall = b.size.y; }
+            }
+            middle.x = transform.position.x;
+            middle.z = transform.position.z;
+            float feet = middle.y - tall * 0.5f;
+
+            HatsuConstruct c;
+            string error = null;
+            Vector3 Shaped(Vector3 dims) => dims * size;
+            HatsuConstruct Make(HatsuConstruct.Shape shape, Vector3 at, Vector3 dims)
+            {
+                if (!own) return HatsuConstruct.Create(shape, at, dims, color, seconds);
+                var built = BuildConstruct(opts, shape, at, dims, seconds, out error);
+                return built;
+            }
+            switch (look)
+            {
+                case "aura": // hugging the body, a hardened skin of aura
+                    c = Make(HatsuConstruct.Shape.Sphere, middle, Shaped(new Vector3(tall * 0.42f, tall * 1.04f, tall * 0.34f)));
+                    if (c == null) break;
+                    c.FollowFacing(transform, Vector3.zero);
+                    c.SetOpacity(Opt(opts, "opacity", 0.3f));
+                    c.Pulse(Opt(opts, "pulse", 0.04f), 2.5f);
+                    break;
+                case "dome": // over you, standing on the ground
+                    c = Make(HatsuConstruct.Shape.Dome, new Vector3(middle.x, feet, middle.z), Shaped(new Vector3(tall * 1.2f, tall * 2.3f, tall * 1.2f)) /* a dome is half as tall as its height: 1.15 x the body */);
+                    if (c == null) break;
+                    c.Follow(transform, Vector3.zero);
+                    c.SetOpacity(Opt(opts, "opacity", 0.4f));
+                    break;
+                case "wall": // a panel in front that turns with you
+                {
+                    float ahead = 0.75f * Mathf.Max(1f, size);
+                    var at = middle + transform.forward * ahead;
+                    c = Make(HatsuConstruct.Shape.Cube, at, Shaped(new Vector3(tall * 0.75f, tall * 1.05f, 0.06f)));
+                    if (c == null) break;
+                    c.Face(transform.forward);
+                    c.FollowFacing(transform, new Vector3(0f, 0f, ahead));
+                    c.SetOpacity(Opt(opts, "opacity", 0.55f));
+                    break;
+                }
+                case "buckler": // a round shield on the left forearm
+                {
+                    var hand = Bone("left_hand");
+                    c = Make(HatsuConstruct.Shape.Disc, hand != null ? hand.position : middle, Shaped(new Vector3(0.55f, 0.55f, 0.55f)));
+                    if (c == null) break;
+                    if (hand != null) c.Attach(hand, AimFrom("left_hand"), transform, -0.12f, new Vector3(0f, 0f, 90f));
+                    else c.FollowFacing(transform, new Vector3(-0.35f, 0f, 0.2f));
+                    c.SetOpacity(Opt(opts, "opacity", 0.8f));
+                    break;
+                }
+                default: // a bubble round you, centred on the body
+                    c = Make(HatsuConstruct.Shape.Sphere, middle, Shaped(new Vector3(tall * 0.72f, tall * 1.12f, tall * 0.72f)));
+                    if (c == null) break;
+                    c.Follow(transform, Vector3.zero);
+                    c.SetOpacity(Opt(opts, "opacity", 0.35f));
+                    break;
+            }
+            if (c == null)
+            {
+                Log("nen.shield: " + (error ?? "couldn't build that look"));
+                return null;
+            }
+            c.SetGlow(Opt(opts, "glow", 0.6f));
+            if (OptValue(opts, "spin").Type == DataType.Number) c.Spin(Opt(opts, "spin", 0f));
+            if (look != "aura" && OptValue(opts, "pulse").Type == DataType.Number) c.Pulse(Opt(opts, "pulse", 0.05f), Opt(opts, "pulse_rate", 1.5f));
+            return c;
+        }
+
         HatsuConstruct BuildConstruct(DynValue opts, HatsuConstruct.Shape shape, Vector3 at, Vector3 dims, float seconds, out string error)
         {
             error = null;
