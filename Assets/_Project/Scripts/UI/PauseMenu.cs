@@ -62,7 +62,7 @@ namespace HunterAwakening
                 Application.Quit();
             }
             if (Application.isEditor)
-                GUI.Label(new Rect(x, y + bh + 6f, bw, 36f), "In the Editor, Quit just saves. Stop Play mode to exit.", HudGui.Small);
+                GUI.Label(new Rect(x, y + bh + 8f, bw, 44f), "In the Editor, Quit just saves. Stop Play mode to exit.", HudGui.Small);
 
             // Starting over takes two clicks: the second, explicit one deletes the save.
             float by = Screen.height - 40f - 44f;
@@ -154,7 +154,8 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal(GUILayout.Height(48));
             GUILayout.Label(label, new GUIStyle(HudGui.Label) { fontSize = 16, alignment = TextAnchor.MiddleLeft }, GUILayout.Height(48), GUILayout.Width(LabelWidth));
             GUILayout.FlexibleSpace();
-            GUILayout.BeginVertical();
+            // The column must be as tall as the row, or the flexible spaces collapse and the control rides high.
+            GUILayout.BeginVertical(GUILayout.Height(48));
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             control();

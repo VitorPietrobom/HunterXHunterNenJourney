@@ -188,7 +188,7 @@ namespace HunterAwakening
                             "(nen.shield's third argument takes them like nen.conjure), or ask your own AI.</color></size>", HudGui.Wrap);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Cancel", GUILayout.Width(110), GUILayout.Height(32)))
+            if (GUILayout.Button("Cancel", HudGui.Fit("Cancel", 110), GUILayout.Height(32)))
             {
                 Open = false;
                 done?.Invoke(null, null);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HunterAwakening
@@ -108,6 +109,16 @@ namespace HunterAwakening
                 return;
             }
 
+            // Paused: only the menu. The HUD under the veil showed through and its corners collided with the menu's.
+            if (session.Paused)
+            {
+                if (!pauseMenuOpen) pauseMenu.Open(); // re-read settings each time the menu opens
+                pauseMenuOpen = true;
+                pauseMenu.Draw(session);
+                return;
+            }
+            pauseMenuOpen = false;
+
             DrawHurtVignette();
             DrawCounterPrompt();
             DrawWorldLabels();
@@ -118,19 +129,11 @@ namespace HunterAwakening
             DrawHatsu();
             if (!DialogueBox.IsOpen)
             {
-                DrawPrompt();
+                if (Shop.Current == null) DrawPrompt(); // the open stall already says who you're talking to
                 DrawNotices(session);
             }
             if (session.ShowHelp) DrawHelp(session.Progression);
             if (GameSettings.ShowFps) DrawFrameRate();
-
-            if (session.Paused)
-            {
-                if (!pauseMenuOpen) pauseMenu.Open(); // re-read settings each time the menu opens
-                pauseMenuOpen = true;
-                pauseMenu.Draw(session);
-            }
-            else pauseMenuOpen = false;
         }
 
         /// <summary>The goal under the vitals: clear the ant camps, then take the castle, with the way to the next one.</summary>
@@ -456,8 +459,12 @@ namespace HunterAwakening
                 HudGui.Diamond(c, ready ? HudGui.Bronze : HudGui.Edge);
                 HudGui.Diamond(new Rect(c.x + 3f, c.y + 3f, c.width - 6f, c.height - 6f), HudGui.Deep);
                 GUI.Label(c, cd > 0f ? $"{cd:0}s" : "V", new GUIStyle(HudGui.Display) { fontSize = 20, normal = { textColor = ready ? HudGui.Aura : HudGui.Edge } });
-                GUI.Label(new Rect(c.x - 30f, y + slot + 4f, c.width + 60f, 16f), $"V · {Short(v.name).ToUpperInvariant()}",
-                    new GUIStyle(HudGui.MonoCenter) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
+                // Centred under the diamond, but kept on screen: a long Hatsu name used to run off the right edge.
+                var vStyle = new GUIStyle(HudGui.MonoCenter) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } };
+                var vText = new GUIContent($"V · {Short(v.name).ToUpperInvariant()}");
+                float vw = vStyle.CalcSize(vText).x + 4f;
+                float vx = Mathf.Min(c.center.x - vw * 0.5f, Screen.width - EdgeMargin * 0.5f - vw);
+                GUI.Label(new Rect(vx, y + slot + 4f, vw, 16f), vText, vStyle);
             }
             float cx = Screen.width * 0.5f;
             if (HatsuPractice.Current != null)
@@ -548,9 +555,26 @@ namespace HunterAwakening
         void DrawWorldLabels()
         {
             if (worldCamera == null) return;
+            // Place names, nearest first; one that would land on top of a nearer name is skipped, so a cluster of
+            // stations across the field doesn't print as one unreadable line.
+            labelSpots.Clear();
+            nearbyLabels.Clear();
             foreach (var i in Interactable.All)
                 if ((i.Position - player.transform.position).sqrMagnitude <= i.LabelRange * i.LabelRange)
-                    DrawLabel(i.Position + Vector3.up * 2.6f, i.DisplayName, null);
+                    nearbyLabels.Add(i);
+            nearbyLabels.Sort((a, b) => (a.Position - player.transform.position).sqrMagnitude.CompareTo((b.Position - player.transform.position).sqrMagnitude));
+            foreach (var i in nearbyLabels)
+            {
+                Vector3 at = i.Position + Vector3.up * 2.6f;
+                Vector3 sp = worldCamera.WorldToScreenPoint(at);
+                if (sp.z <= 0f) continue;
+                bool crowded = false;
+                foreach (var o in labelSpots)
+                    if (Mathf.Abs(o.x - sp.x) < 150f && Mathf.Abs(o.y - sp.y) < 22f) { crowded = true; break; }
+                if (crowded) continue;
+                labelSpots.Add(sp);
+                DrawLabel(at, i.DisplayName, null);
+            }
 
             bool gyo = player.Aura.GyoActive;
             foreach (var e in EnemyController.All)
@@ -577,6 +601,9 @@ namespace HunterAwakening
             if (player.Aura.ZetsuActive)
                 DrawLabel(player.transform.position + Vector3.up * 1.4f, "", null, "<color=#999999>ZETSU — next strike is an ambush</color>");
         }
+
+        readonly List<Interactable> nearbyLabels = new List<Interactable>();
+        readonly List<Vector3> labelSpots = new List<Vector3>();
 
         void DrawLabel(Vector3 world, string text, Health health, string extra = null, float impactIn = -1f)
         {

@@ -68,7 +68,7 @@ namespace HunterAwakening
             GUILayout.EndArea();
         }
 
-        static bool Button(string label, float width) => GUILayout.Button(label, GUILayout.Width(width), GUILayout.Height(26));
+        static bool Button(string label, float width) => GUILayout.Button(label, HudGui.Fit(label, width), GUILayout.Height(26));
 
         /// <summary>A button sized to share its row evenly with <paramref name="perRow"/> − 1 others.</summary>
         bool Button(string label, int perRow = 1) => Button(label, (inner - 4f * (perRow - 1)) / perRow);

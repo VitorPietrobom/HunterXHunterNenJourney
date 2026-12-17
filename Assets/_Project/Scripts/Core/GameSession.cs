@@ -57,7 +57,16 @@ namespace HunterAwakening
         public bool CheatsOpen { get; set; }
         /// <summary>The ending screen is up (see EndingScreen).</summary>
         public bool EndingOpen { get; set; }
-        public bool ShowHelp { get; set; } = true;
+        bool? helpChoice;
+        /// <summary>
+        /// The controls card on the right of the HUD. Up by default only for a new Hunter's first ten minutes; after that
+        /// it's F1 (the vitals card says so), so the big block of text doesn't sit over every scene.
+        /// </summary>
+        public bool ShowHelp
+        {
+            get => helpChoice ?? (Progression == null || Progression.State.activePlaySeconds < 600);
+            set => helpChoice = value;
+        }
         public bool IsResting { get; set; }
         public TrainingReport LastTrainingReport { get; private set; }
         public CombatReport LastCombatReport { get; private set; }

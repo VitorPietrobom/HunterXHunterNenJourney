@@ -226,7 +226,7 @@ namespace HunterAwakening
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"Weapon {index + 1} of {weapons.Count} in the script", HudGui.Label);
-                if (GUILayout.Button("Next", GUILayout.Width(70))) Select(index + 1);
+                if (GUILayout.Button("Next", HudGui.Fit("Next", 70))) Select(index + 1);
                 GUILayout.EndHorizontal();
             }
             GUILayout.Label("HOW TO DRAW", HudGui.Section);
@@ -268,13 +268,13 @@ namespace HunterAwakening
             }
             GUILayout.Space(6);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Cancel", GUILayout.Width(110), GUILayout.Height(32)))
+            if (GUILayout.Button("Cancel", HudGui.Fit("Cancel", 110), GUILayout.Height(32)))
             {
                 ClosePhoto();
                 Open = false;
                 done?.Invoke(null, null);
             }
-            if (GUILayout.Button("Clear", GUILayout.Width(90), GUILayout.Height(32)))
+            if (GUILayout.Button("Clear", HudGui.Fit("Clear", 90), GUILayout.Height(32)))
             {
                 outline = null;
                 status = "Draw its blade above the hilt.";
@@ -448,15 +448,15 @@ namespace HunterAwakening
                         if (GUILayout.Button($"{System.IO.Path.GetFileName(file)}   <size=11><color=#b9b3a6>{when:dd MMM HH:mm}</color></size>", GUILayout.Height(24)))
                             LoadPhoto(file);
                     }
-                if (GUILayout.Button("Look again", GUILayout.Width(110))) recent = RecentPictures();
+                if (GUILayout.Button("Look again", HudGui.Fit("Look again", 110))) recent = RecentPictures();
                 GUILayout.Space(6);
                 GUILayout.Label("OR ITS PATH", HudGui.Section);
                 pathField = GUILayout.TextField(pathField);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Paste", GUILayout.Width(70))) pathField = GUIUtility.systemCopyBuffer ?? "";
-                if (GUILayout.Button("Open", GUILayout.Width(70))) LoadPhoto(pathField);
+                if (GUILayout.Button("Paste", HudGui.Fit("Paste", 70))) pathField = GUIUtility.systemCopyBuffer ?? "";
+                if (GUILayout.Button("Open", HudGui.Fit("Open", 70))) LoadPhoto(pathField);
 #if UNITY_EDITOR
-                if (GUILayout.Button("Browse…", GUILayout.Width(90)))
+                if (GUILayout.Button("Browse…", HudGui.Fit("Browse…", 90)))
                 {
                     string chosen = UnityEditor.EditorUtility.OpenFilePanel("The photo of your drawing", "", "png,jpg,jpeg");
                     if (!string.IsNullOrEmpty(chosen)) LoadPhoto(chosen);
@@ -478,13 +478,13 @@ namespace HunterAwakening
                 float l = GUILayout.HorizontalSlider(length, 0.2f, 1.3f);
                 if (Mathf.Abs(l - length) > 0.004f) { length = Mathf.Round(l * 100f) / 100f; Retrace(); }
                 GUILayout.Label("<size=12><color=#b9b3a6>dagger ~0.3 · sword ~0.85 · greatsword ~1.2</color></size>", HudGui.Wrap);
-                if (GUILayout.Button("Another photo", GUILayout.Width(130))) { photo = null; if (photoTex != null) Object.Destroy(photoTex); photoTex = null; guardPx = tipPx = null; edgePx = traced = null; recent = RecentPictures(); }
+                if (GUILayout.Button("Another photo", HudGui.Fit("Another photo", 130))) { photo = null; if (photoTex != null) Object.Destroy(photoTex); photoTex = null; guardPx = tipPx = null; edgePx = traced = null; recent = RecentPictures(); }
             }
             GUILayout.Space(8);
             if (!string.IsNullOrEmpty(photoStatus)) GUILayout.Label(photoStatus, HudGui.Wrap);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Back to drawing", GUILayout.Width(140), GUILayout.Height(32))) ClosePhoto();
+            if (GUILayout.Button("Back to drawing", HudGui.Fit("Back to drawing", 140), GUILayout.Height(32))) ClosePhoto();
             GUI.enabled = traced != null;
             if (GUILayout.Button("Use this tracing", HudGui.PrimaryButton, GUILayout.Height(32)))
             {

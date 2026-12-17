@@ -244,8 +244,8 @@ namespace HunterAwakening
                 GUILayout.BeginHorizontal(HudGui.RowBox);
                 GUILayout.Label($"{item.name} ×{n}  <color=#b9b3a6><size=13>{item.sellValue:N0} J each</size></color>", HudGui.Strong);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Sell 1", GUILayout.Width(90), GUILayout.Height(36))) SellItem(item, 1);
-                if (n > 1 && GUILayout.Button($"Sell {n}", GUILayout.Width(96), GUILayout.Height(36))) SellItem(item, n);
+                if (GUILayout.Button("Sell 1", HudGui.Fit("Sell 1", 90), GUILayout.Height(36))) SellItem(item, 1);
+                if (n > 1 && GUILayout.Button($"Sell {n}", HudGui.Fit($"Sell {n}", 96), GUILayout.Height(36))) SellItem(item, n);
                 GUILayout.EndHorizontal();
                 GUILayout.Space(2);
             }

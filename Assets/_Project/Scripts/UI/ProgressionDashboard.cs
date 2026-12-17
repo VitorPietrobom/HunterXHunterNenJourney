@@ -136,15 +136,16 @@ namespace HunterAwakening
         static void AttributeRow(ProgressionService p, AttributeId id)
         {
             double v = p.GetAttribute(id);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(AttributeInfo.Label(id), HudGui.Strong);
+            // Name and value share one line (they used to sit at different heights, leaving a gap under the name).
+            GUILayout.BeginHorizontal(GUILayout.Height(28));
+            GUILayout.Label(AttributeInfo.Label(id), new GUIStyle(HudGui.Strong) { alignment = TextAnchor.LowerLeft }, GUILayout.Height(28));
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"{v:0.00}", new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.MiddleRight });
+            GUILayout.Label($"{v:0.00}", new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.LowerRight }, GUILayout.Height(28));
             GUILayout.EndHorizontal();
-            GUILayout.Label(StatEffects.Describe(id, v), HudGui.Small);
-            GUILayout.Space(4);
+            GUILayout.Label(StatEffects.Describe(id, v), new GUIStyle(HudGui.Small) { margin = new RectOffset(4, 4, 0, 2) });
+            GUILayout.Space(6);
             HudGui.Hairline();
-            GUILayout.Space(4);
+            GUILayout.Space(2);
         }
 
         static void DrawFatigue(ProgressionService p)
@@ -274,7 +275,7 @@ namespace HunterAwakening
             if (w.Count <= 2) return;
             if (!showAllWeaknesses)
             {
-                if (GUILayout.Button($"Show {w.Count - 2} more", GUILayout.Width(140f))) showAllWeaknesses = true;
+                if (GUILayout.Button($"Show {w.Count - 2} more", HudGui.Fit($"Show {w.Count - 2} more", 140f))) showAllWeaknesses = true;
                 return;
             }
             for (int i = 2; i < w.Count; i++) GUILayout.Label("▸ " + w[i], HudGui.Small);
@@ -295,18 +296,18 @@ namespace HunterAwakening
         void DrawFooter(GameSession session)
         {
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Save (F5)", GUILayout.Width(120), GUILayout.Height(28)) && session.Save()) session.PushNotice("Game saved.");
-            if (GUILayout.Button("Reload save (F9)", GUILayout.Width(150), GUILayout.Height(28))) session.ReloadFromDisk();
+            if (GUILayout.Button("Save (F5)", HudGui.Fit("Save (F5)", 120), GUILayout.Height(28)) && session.Save()) session.PushNotice("Game saved.");
+            if (GUILayout.Button("Reload save (F9)", HudGui.Fit("Reload save (F9)", 150), GUILayout.Height(28))) session.ReloadFromDisk();
             GUILayout.Space(20);
             if (!confirmDelete)
             {
-                if (GUILayout.Button("Delete save…", HudGui.DangerButton, GUILayout.Width(130), GUILayout.Height(30))) confirmDelete = true;
+                if (GUILayout.Button("Delete save…", HudGui.DangerButton, HudGui.Fit("Delete save…", 130, HudGui.DangerButton), GUILayout.Height(30))) confirmDelete = true;
             }
             else
             {
                 GUILayout.Label("Erase all progress?", HudGui.Label, GUILayout.Width(150));
-                if (GUILayout.Button("Yes, delete", HudGui.DangerButton, GUILayout.Width(110), GUILayout.Height(30))) session.DeleteSaveAndRestart();
-                if (GUILayout.Button("Cancel", GUILayout.Width(80), GUILayout.Height(28))) confirmDelete = false;
+                if (GUILayout.Button("Yes, delete", HudGui.DangerButton, HudGui.Fit("Yes, delete", 110, HudGui.DangerButton), GUILayout.Height(30))) session.DeleteSaveAndRestart();
+                if (GUILayout.Button("Cancel", HudGui.Fit("Cancel", 80), GUILayout.Height(28))) confirmDelete = false;
             }
             GUILayout.FlexibleSpace();
             GUILayout.Label($"SAVE FILE  {session.Saves.FilePath}", new GUIStyle(HudGui.Mono) { fontSize = 10, normal = { textColor = HudGui.Edge } });

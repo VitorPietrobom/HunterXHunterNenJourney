@@ -160,7 +160,7 @@ namespace HunterAwakening
             HudGui.ShadowLabel(new Rect(x - 4f, top, 1200, 110 * k), HudGui.Track("Nen Journey"), big);
             float lineY = top + 122 * k;
             HudGui.Fill(new Rect(x, lineY + 11f, 64f, 1f), HudGui.Bronze);
-            GUI.Label(new Rect(x + 78f, lineY, 600, 24), "Earn every inch of your strength.", new GUIStyle(HudGui.Italic) { fontSize = 19, wordWrap = false });
+            GUI.Label(new Rect(x + 78f, lineY - 4f, 600, 32), "Earn every inch of your strength.", new GUIStyle(HudGui.Italic) { fontSize = 19, wordWrap = false, clipping = TextClipping.Overflow });
 
             float y = lineY + 58f * k;
             bool hasSave = session.Progression.TrainingSessions > 0 || session.Progression.IsAuraAwakened;
@@ -225,7 +225,7 @@ namespace HunterAwakening
         {
             var p = session.Progression;
             var player = session.Player;
-            const float w = 330f, h = 150f;
+            const float w = 330f, h = 128f;
             var r = new Rect(Screen.width - Screen.width * 0.07f - w, Screen.height - 64f - h - 10f, w, h);
             HudGui.Panel(r, HudGui.Bronze);
             float x = r.x + 20f, inner = w - 40f;

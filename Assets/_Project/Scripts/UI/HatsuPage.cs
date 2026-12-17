@@ -174,18 +174,18 @@ namespace HunterAwakening
                 int from = Mathf.Max(0, HatsuRuntime.Output.Count - 5);
                 GUILayout.Label(string.Join("\n", HatsuRuntime.Output.GetRange(from, HatsuRuntime.Output.Count - from)), Mono, GUILayout.MaxHeight(90));
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Copy output for my AI", GUILayout.Width(180), GUILayout.Height(22)))
+                if (GUILayout.Button("Copy output for my AI", HudGui.Fit("Copy output for my AI", 180), GUILayout.Height(22)))
                     GUIUtility.systemCopyBuffer = "My Hatsu script printed this in the game (newest last). Please fix any errors and send the whole script again in one ```lua block:\n\n"
                                                   + string.Join("\n", HatsuRuntime.Output);
-                if (GUILayout.Button("Clear", GUILayout.Width(70), GUILayout.Height(22))) HatsuRuntime.Output.Clear();
+                if (GUILayout.Button("Clear", HudGui.Fit("Clear", 70), GUILayout.Height(22))) HatsuRuntime.Output.Clear();
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Check", GUILayout.Width(110), GUILayout.Height(30)))
+            if (GUILayout.Button("Check", HudGui.Fit("Check", 110), GUILayout.Height(30)))
                 status = HatsuRuntime.Validate(draft, out var meta, out var error)
                     ? $"<color=#9fd49f>Looks good:</color> {meta.name} — {meta.Summary()}"
                     : $"<color=#ff8a80>Problem:</color> {WithLine(error, draft)}";
-            if (GUILayout.Button("Save & use", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30)))
+            if (GUILayout.Button("Save & use", HudGui.PrimaryButton, HudGui.Fit("Save & use", 130, HudGui.PrimaryButton), GUILayout.Height(30)))
             {
                 if (HatsuRuntime.Validate(draft, out var meta, out var error))
                 {
@@ -203,7 +203,7 @@ namespace HunterAwakening
                 }
                 else status = $"<color=#ff8a80>Not saved — fix this first:</color> {WithLine(error, draft)}";
             }
-            if (DraftHasWeapon() && GUILayout.Button("Draw its weapon", GUILayout.Width(140), GUILayout.Height(30)))
+            if (DraftHasWeapon() && GUILayout.Button("Draw its weapon", HudGui.Fit("Draw its weapon", 140), GUILayout.Height(30)))
             {
                 GUIUtility.keyboardControl = 0;
                 sketchPad.Begin(draft, (script, line) =>
@@ -214,7 +214,7 @@ namespace HunterAwakening
                 });
             }
             DraftHasWeapon(); // also works out whether it has a shield
-            if (hasShield && GUILayout.Button("Style its shield", GUILayout.Width(140), GUILayout.Height(30)))
+            if (hasShield && GUILayout.Button("Style its shield", HudGui.Fit("Style its shield", 140), GUILayout.Height(30)))
             {
                 GUIUtility.keyboardControl = 0;
                 shieldPanel.Begin(draft, hunter.auraColor, (script, line) =>
@@ -224,12 +224,12 @@ namespace HunterAwakening
                     status = line;
                 });
             }
-            if (GUILayout.Button("Discard changes", GUILayout.Width(140), GUILayout.Height(30)))
+            if (GUILayout.Button("Discard changes", HudGui.Fit("Discard changes", 140), GUILayout.Height(30)))
             {
                 draft = hunter.hatsuSource;
                 status = "Back to the saved version.";
             }
-            if (GUILayout.Button("Restore the interview's", GUILayout.Width(190), GUILayout.Height(30)))
+            if (GUILayout.Button("Restore the interview's", HudGui.Fit("Restore the interview's", 190), GUILayout.Height(30)))
             {
                 draft = hunter.generatedSource;
                 status = "The interview's version is in the editor — Save & use to keep it.";

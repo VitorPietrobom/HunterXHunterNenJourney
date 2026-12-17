@@ -14,13 +14,14 @@ namespace HunterAwakening
         {
             var p = session.Progression;
             var s = p.State;
-            GUILayout.BeginArea(area);
-            GUILayout.BeginHorizontal();
-            HudGui.CardTitle("Bag");
-            GUILayout.FlexibleSpace();
+            // A stone card like the other pages (the title used to be squeezed to a sliver beside the hint line).
+            var card = new Rect(area.x, area.y + 22f, area.width, area.height - 22f);
+            HudGui.LintelCard(card);
+            GUILayout.BeginArea(new Rect(card.x + 28f, card.y + 22f, card.width - 56f, card.height - 40f));
+            HudGui.CardTitle("Inventory");
             string cd = ItemUse.CooldownLeft > 0f ? $"Next item in {ItemUse.CooldownLeft:0.0} s · " : "";
-            GUILayout.Label($"{cd}H uses a healing item. Enemies drop materials: sell them at the Trader in Whale Cove's plaza.", new GUIStyle(HudGui.Small) { alignment = TextAnchor.MiddleRight }, GUILayout.Height(34));
-            GUILayout.EndHorizontal();
+            GUILayout.Label($"{cd}H uses a healing item. Enemies drop materials: sell them at the Trader in Whale Cove's plaza.", HudGui.Small);
+            GUILayout.Space(6);
             if (note.Length > 0) GUILayout.Label($"<i>{note}</i>", HudGui.Wrap);
             scroll = GUILayout.BeginScrollView(scroll);
 
@@ -38,9 +39,9 @@ namespace HunterAwakening
                 GUILayout.Label(d.blurb, HudGui.Small);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Use", HudGui.PrimaryButton, GUILayout.Width(100), GUILayout.Height(40)))
+                if (GUILayout.Button("Use", HudGui.PrimaryButton, HudGui.Fit("Use", 100, HudGui.PrimaryButton), GUILayout.Height(40)))
                     ItemUse.TryUse(d.id, session.Player, out note);
-                if (GUILayout.Button("Drop 1", GUILayout.Width(100), GUILayout.Height(40)))
+                if (GUILayout.Button("Drop 1", HudGui.Fit("Drop 1", 100), GUILayout.Height(40)))
                 {
                     Inventory.Remove(s, d.id);
                     note = $"You leave a {d.name} behind.";

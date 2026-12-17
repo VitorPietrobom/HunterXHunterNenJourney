@@ -11,11 +11,12 @@ namespace HunterAwakening
         [SerializeField] protected string displayName = "Interactable";
         [SerializeField] protected float interactRadius = 2.5f;
 
-        public string DisplayName => displayName;
+        /// <summary>The floating name; an object left with the placeholder name shows its scene name instead.</summary>
+        public string DisplayName => displayName == "Interactable" ? gameObject.name : displayName;
         public float InteractRadius => interactRadius;
         public virtual Vector3 Position => transform.position;
         /// <summary>How close you must be to see its floating name (passers-by in the street don't all wear one).</summary>
-        public virtual float LabelRange => float.MaxValue;
+        public virtual float LabelRange => 30f;
 
         /// <summary>While busy, the interactor keeps routing input here regardless of distance.</summary>
         public virtual bool IsBusy => false;

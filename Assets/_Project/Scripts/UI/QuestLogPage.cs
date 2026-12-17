@@ -148,7 +148,7 @@ namespace HunterAwakening
             var style = new GUIStyle(HudGui.Wrap) { fontSize = 16, normal = { textColor = textColor } };
             GUILayout.BeginHorizontal();
             var b = GUILayoutUtility.GetRect(20f, 20f, GUILayout.Width(20f), GUILayout.Height(24f));
-            var sq = new Rect(b.x, b.y + 3f, 18f, 18f);
+            var sq = new Rect(b.x, b.y + 7f, 18f, 18f); // level with the first line of text (the label sits below its margin)
             if (filled) HudGui.Fill(sq, box);
             else HudGui.Outline(sq, box);
             GUILayout.Space(12);

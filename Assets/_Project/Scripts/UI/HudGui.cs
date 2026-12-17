@@ -253,7 +253,9 @@ namespace HunterAwakening
             dangerButton.hover.textColor = dangerButton.active.textColor = Hex(0xFFC2BC);
 
             ghostButton = new GUIStyle(button);
-            ghostButton.normal.background = ghostButton.hover.background = ghostButton.active.background = ghostButton.focused.background = null;
+            // A transparent texture, not null: a null background falls back to Unity's own grey button art.
+            ghostButton.normal.background = ghostButton.hover.background = ghostButton.active.background = ghostButton.focused.background = tabTex;
+            ghostButton.onNormal.background = ghostButton.onHover.background = ghostButton.onActive.background = ghostButton.onFocused.background = tabTex;
             ghostButton.normal.textColor = ghostButton.focused.textColor = Ash;
             ghostButton.hover.textColor = ghostButton.active.textColor = BronzeLight;
 
@@ -339,6 +341,30 @@ namespace HunterAwakening
                 padding = new RectOffset(8, 8, 3, 3)
             };
             glowStyle = new GUIStyle { normal = { background = glowTex }, border = new RectOffset(20, 20, 20, 20) };
+
+            // The built-in skin carries high-DPI copies of its grey art; with them left in, a style whose background
+            // we cleared (ghost buttons, tabs, the scrollbar track) still drew Unity's grey button.
+            foreach (var s in new[] { button, primaryButton, dangerButton, ghostButton, tabButton, toggle, slider, thumb, scroll, scrollThumb,
+                         skin.horizontalScrollbar, skin.horizontalScrollbarThumb, skin.textField, skin.textArea, skin.box, skin.label, skin.window })
+                NoScaledArt(s);
+        }
+
+        static void NoScaledArt(GUIStyle s)
+        {
+            if (s == null) return;
+            foreach (var st in new[] { s.normal, s.hover, s.active, s.focused, s.onNormal, s.onHover, s.onActive, s.onFocused })
+                st.scaledBackgrounds = System.Array.Empty<Texture2D>();
+        }
+
+        /// <summary>
+        /// A width for a fixed-size button that never cuts its label: at least <paramref name="min"/>, wider when the
+        /// spaced capitals need it.
+        /// </summary>
+        public static GUILayoutOption Fit(string text, float min, GUIStyle style = null)
+        {
+            Use();
+            float w = (style ?? GUI.skin.button).CalcSize(new GUIContent(text)).x + 2f;
+            return GUILayout.Width(Mathf.Max(min, w));
         }
 
         // ------------------------------------------------------------------ Generated textures
@@ -581,10 +607,23 @@ namespace HunterAwakening
         {
             if (Event.current.type != EventType.Repaint) return;
             Use();
-            var old = GUI.color;
-            GUI.color = color;
-            glowStyle.Draw(new Rect(r.x - spread, r.y - spread, r.width + spread * 2f, r.height + spread * 2f), false, false, false, false);
-            GUI.color = old;
+            var outer = new Rect(r.x - spread, r.y - spread, r.width + spread * 2f, r.height + spread * 2f);
+            if (outer.width >= 44f && outer.height >= 44f)
+            {
+                var old = GUI.color;
+                GUI.color = color;
+                glowStyle.Draw(outer, false, false, false, false);
+                GUI.color = old;
+                return;
+            }
+            // Thin shapes (meters): concentric rects fading out. The 9-sliced texture smeared below them there.
+            const int layers = 5;
+            for (int i = layers; i >= 1; i--)
+            {
+                float g = spread * i / layers;
+                float a = color.a * (1f - (i - 0.5f) / layers) * 0.55f;
+                Fill(new Rect(r.x - g, r.y - g * 0.6f, r.width + g * 2f, r.height + g * 1.2f), new Color(color.r, color.g, color.b, a));
+            }
         }
 
         /// <summary>
@@ -600,7 +639,7 @@ namespace HunterAwakening
                 var filled = new Rect(r.x, r.y, r.width * f, r.height);
                 if (filled.width > 0.5f)
                 {
-                    if (IsAura(color)) GlowAround(filled, new Color(color.r, color.g, color.b, 0.35f), Mathf.Min(8f, r.height + 4f));
+                    if (IsAura(color)) GlowAround(filled, new Color(color.r, color.g, color.b, 0.3f), Mathf.Min(5f, r.height));
                     Fill(filled, color);
                 }
                 Outline(r, new Color(Granite.r, Granite.g, Granite.b, 0.8f));
@@ -616,12 +655,13 @@ namespace HunterAwakening
         /// </summary>
         public static float Meter(Rect r, string caption, string value, float fill, Color color, Color? captionColor = null, float mark = -1f)
         {
-            var cap = new GUIStyle(Mono) { normal = { textColor = captionColor ?? Ash } };
-            GUI.Label(new Rect(r.x, r.y, r.width, 16f), caption, cap);
-            if (!string.IsNullOrEmpty(value)) GUI.Label(new Rect(r.x, r.y, r.width, 16f), value, new GUIStyle(MonoRight) { normal = { textColor = captionColor ?? Ash } });
-            var bar = new Rect(r.x, r.y + 16f, r.width, 6f);
+            var cap = new GUIStyle(Mono) { padding = new RectOffset(), clipping = TextClipping.Overflow, normal = { textColor = captionColor ?? Ash } };
+            GUI.Label(new Rect(r.x, r.y - 2f, r.width, 15f), caption, cap);
+            if (!string.IsNullOrEmpty(value))
+                GUI.Label(new Rect(r.x, r.y - 2f, r.width, 15f), value, new GUIStyle(MonoRight) { padding = new RectOffset(), clipping = TextClipping.Overflow, normal = { textColor = captionColor ?? Ash } });
+            var bar = new Rect(r.x, r.y + 17f, r.width, 5f);
             Bar(bar, fill, color, null);
-            if (mark >= 0f) Fill(new Rect(bar.x + bar.width * Mathf.Clamp01(mark) - 1f, bar.y - 3f, 2f, bar.height + 6f), Bone);
+            if (mark >= 0f) Fill(new Rect(Mathf.Clamp(bar.x + bar.width * Mathf.Clamp01(mark) - 1f, bar.x, bar.xMax - 2f), bar.y - 3f, 2f, bar.height + 6f), Bone);
             return 22f;
         }
 
