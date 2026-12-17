@@ -35,6 +35,13 @@ namespace HunterAwakening.EditorTools
             { "Belly", new Color(0.42f, 0.35f, 0.25f) }, { "Bone", new Color(0.86f, 0.8f, 0.66f) },
             { "BeastEye", new Color(1f, 0.55f, 0.15f) }, { "Moss", new Color(0.24f, 0.34f, 0.15f) },
             { "Claw", new Color(0.1f, 0.09f, 0.08f) }, { "Mouth", new Color(0.36f, 0.08f, 0.07f) },
+            // The places round Whale Cove and along the exam course (Blender/build_places.py).
+            { "Fish", new Color(0.62f, 0.68f, 0.72f) }, { "FishDark", new Color(0.3f, 0.4f, 0.5f) },
+            { "Ice", new Color(0.85f, 0.92f, 0.95f) }, { "Net", new Color(0.3f, 0.28f, 0.22f) },
+            { "Soil", new Color(0.33f, 0.24f, 0.16f) }, { "Crop", new Color(0.3f, 0.52f, 0.2f) },
+            { "Wheat", new Color(0.86f, 0.72f, 0.36f) }, { "Thatch", new Color(0.42f, 0.36f, 0.22f) },
+            { "Crystal", new Color(0.45f, 0.8f, 1f) }, { "Driftwood", new Color(0.6f, 0.55f, 0.46f) },
+            { "Badge", new Color(0.95f, 0.95f, 0.92f) },
         };
 
         static Material PropMaterial(string slot)
@@ -42,7 +49,7 @@ namespace HunterAwakening.EditorTools
             var color = PropPalette.TryGetValue(slot, out var c) ? c : Color.gray;
             var mat = Mat("Prop" + slot, color);
             if (slot == "Glass") mat.SetFloat("_Smoothness", 0.9f);
-            if (slot == "Lamp" || slot == "BeastEye")
+            if (slot == "Lamp" || slot == "BeastEye" || slot == "Crystal")
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", color * 2.5f);

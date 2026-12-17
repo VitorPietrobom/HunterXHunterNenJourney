@@ -173,8 +173,14 @@ blender -b --factory-startup --python Blender/build_hunter.py -- <out.blend> <Hu
 
 `build_hunter.py` writes `Art/Characters/Rivals/Hunter/Hunter.fbx` (a Mixamo-named Humanoid rig) and its face texture.
 `build_props.py`, `build_gym.py` and `build_beast.py` take only the `.blend` path and build the scene; their objects
-are exported to FBX in `Art/Props` by hand. After a re-export, run **Hunter Awakening → Build All Areas** to pick the
-changes up.
+are exported to FBX in `Art/Props` by hand. `build_places.py` (the lighthouse, windmill, fish market, shrine, ruins,
+stilt huts and the other pieces of the places round Whale Cove and along the exam course) can export them itself:
+
+```bash
+blender -b --factory-startup --python Blender/build_places.py -- places.blend Assets/_Project/Art/Props
+```
+
+After a re-export, run **Hunter Awakening → Build All Areas** to pick the changes up.
 
 Characters are rigged in Blender by the scripts in `Assets/_Project/Art/Characters/` (`prepare_characters`,
 `autorig`, `prepare_kite`, `prepare_ants`), then imported as Unity Humanoids so they all share one set of animations.

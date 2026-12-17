@@ -272,55 +272,29 @@ namespace HunterAwakening.EditorTools
             root.SetParent(parent, false);
             var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
             var roof = Mat("RoofSlate", new Color(0.25f, 0.27f, 0.32f));
-            var ice = Mat("FishIce", new Color(0.86f, 0.92f, 0.95f));
-            var fishA = Mat("FishSilver", new Color(0.7f, 0.74f, 0.78f));
-            var fishB = Mat("FishBlue", new Color(0.3f, 0.42f, 0.55f));
-            var net = Mat("FishingNet", new Color(0.3f, 0.28f, 0.22f));
-            var floatMat = Mat("NetFloat", new Color(0.9f, 0.45f, 0.15f));
-            var rng = new System.Random(515);
 
-            // The fish market: an open shed facing the path (north), a counter of fish on ice.
-            var market = Empty("Fish Market", root, Ground(40f, -165f), 0f).transform;
-            foreach (float x in new[] { -3f, 3f })
-                foreach (float z in new[] { -1.9f, 1.9f })
-                    Prim(PrimitiveType.Cube, "Post", market, new Vector3(x, 1.3f, z), new Vector3(0.2f, 2.6f, 0.2f), wood);
-            Prim(PrimitiveType.Cube, "Roof N", market, new Vector3(0f, 3f, 1.05f), new Vector3(6.8f, 0.12f, 2.4f), roof, false).transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
-            Prim(PrimitiveType.Cube, "Roof S", market, new Vector3(0f, 3f, -1.05f), new Vector3(6.8f, 0.12f, 2.4f), roof, false).transform.localRotation = Quaternion.Euler(-20f, 0f, 0f);
-            Prim(PrimitiveType.Cube, "Back Wall", market, new Vector3(0f, 1.2f, -1.9f), new Vector3(6f, 2.4f, 0.1f), wood);
-            Prim(PrimitiveType.Cube, "Counter", market, new Vector3(0f, 0.45f, 1.3f), new Vector3(5.6f, 0.9f, 0.7f), wood);
-            Prim(PrimitiveType.Cube, "Ice", market, new Vector3(0f, 0.95f, 1.3f), new Vector3(5.2f, 0.1f, 0.6f), ice, false);
-            for (int i = 0; i < 14; i++)
+            // The fish market (modelled): an open shed facing the path to the north, fish on ice along the counter.
+            var market = Prop("SM_FishMarket", root, Ground(40f, -165f), 0f, 1f, PropCollider.Box);
+            if (market != null)
             {
-                var fish = Prim(PrimitiveType.Capsule, "Fish", market, new Vector3(-2.4f + i * 0.36f, 1.04f, 1.3f + (i % 2 == 0 ? -0.12f : 0.12f)),
-                    new Vector3(0.12f, 0.22f, 0.12f), i % 3 == 0 ? fishB : fishA, false);
-                fish.transform.localRotation = Quaternion.Euler(0f, 90f + (float)rng.NextDouble() * 30f - 15f, 90f);
+                market.name = "Fish Market";
+                // Lettering on the hanging board under the front beam (the board is at (0, 2.25, 1.85) in the model).
+                var sign = new GameObject("Sign Text").AddComponent<TextMesh>();
+                sign.transform.SetParent(market.transform, false);
+                sign.transform.SetLocalPositionAndRotation(new Vector3(0f, 2.25f, 1.9f), Quaternion.Euler(0f, 180f, 0f));
+                sign.text = "FISH MARKET";
+                sign.anchor = TextAnchor.MiddleCenter;
+                sign.characterSize = 0.06f;
+                sign.fontSize = 48;
+                sign.fontStyle = FontStyle.Bold;
+                sign.color = new Color(0.22f, 0.14f, 0.08f);
+                var monger = Person("SM_CandidateBig", "Fishmonger", market.transform, market.transform.TransformPoint(new Vector3(0f, 0f, 0.2f)), 0f, 14, false);
+                if (monger != null) Talker(monger, Villager.Role.Generic, "Fishmonger", 45);
             }
-            Prim(PrimitiveType.Cube, "Sign Board", market, new Vector3(0f, 2.75f, 2.05f), new Vector3(2.6f, 0.5f, 0.08f), wood, false);
-            var sign = new GameObject("Sign Text").AddComponent<TextMesh>();
-            sign.transform.SetParent(market, false);
-            sign.transform.SetLocalPositionAndRotation(new Vector3(0f, 2.75f, 2.1f), Quaternion.Euler(0f, 180f, 0f));
-            sign.text = "FISH MARKET";
-            sign.anchor = TextAnchor.MiddleCenter;
-            sign.characterSize = 0.06f;
-            sign.fontSize = 48;
-            sign.fontStyle = FontStyle.Bold;
-            sign.color = new Color(0.95f, 0.88f, 0.7f);
-            foreach (var (x, z) in new[] { (-3.8f, 0.6f), (3.7f, 1.2f), (3.9f, -0.4f) })
-                Prop(rng.NextDouble() < 0.5 ? "SM_Crate" : "SM_Barrel", market, new Vector3(x, 0f, z), (float)rng.NextDouble() * 360f, 1f, PropCollider.Box, local: true);
-            var monger = Person("SM_CandidateBig", "Fishmonger", market, market.position + market.forward * 0.6f, 0f, 14, false);
-            if (monger != null) Talker(monger, Villager.Role.Generic, "Fishmonger", 45);
 
-            // Net racks: posts, a crossbar, a hanging net with floats along the top.
+            // Net racks drying between the market and the jetty.
             for (int i = 0; i < 3; i++)
-            {
-                var rack = Empty("Net Rack", root, Ground(46.5f + i * 3.4f, -168.5f + i * 0.4f), 6f * i).transform;
-                foreach (float x in new[] { -1.3f, 1.3f })
-                    Prim(PrimitiveType.Cube, "Post", rack, new Vector3(x, 1.1f, 0f), new Vector3(0.12f, 2.2f, 0.12f), wood);
-                Prim(PrimitiveType.Cube, "Bar", rack, new Vector3(0f, 2.15f, 0f), new Vector3(2.8f, 0.1f, 0.1f), wood, false);
-                Prim(PrimitiveType.Cube, "Net", rack, new Vector3(0f, 1.35f, 0f), new Vector3(2.5f, 1.5f, 0.03f), net, false);
-                for (int k = 0; k < 5; k++)
-                    Prim(PrimitiveType.Sphere, "Float", rack, new Vector3(-1f + k * 0.5f, 2.02f, 0f), Vector3.one * 0.14f, floatMat, false);
-            }
+                Prop("SM_NetRack", root, Ground(46.5f + i * 3.4f, -168.5f + i * 0.4f), 180f + 6f * i, 1f, PropCollider.Box);
 
             // The boathouse: weathered planks, a slate roof, its doors on the water; a rowboat drawn up in front.
             var planks = Mat("BoathousePlanks", new Color(0.52f, 0.45f, 0.36f));
@@ -330,13 +304,14 @@ namespace HunterAwakening.EditorTools
             var beached = Prop("SM_Rowboat", root, Ground(29f, -178f), 170f, 1f, PropCollider.Box);
             if (beached != null) beached.transform.rotation = Quaternion.Euler(-4f, 170f, 8f);
 
-            // A second, smaller jetty with a rowboat tied up.
+            // A second, smaller jetty (built like the main pier) with a rowboat and a fishing boat tied up.
             var jetty = Empty("Small Jetty", root, new Vector3(50f, 0f, -182f), 0f).transform;
             Prim(PrimitiveType.Cube, "Deck", jetty, new Vector3(0f, 1.1f, -9f), new Vector3(2.4f, 0.22f, 18f), wood);
             for (float z = 0f; z <= 18f; z += 4.5f)
                 foreach (float x in new[] { -1.1f, 1.1f })
                     Prim(PrimitiveType.Cylinder, "Pile", jetty, new Vector3(x, -0.6f, -z), new Vector3(0.26f, 2.2f, 0.26f), wood, false);
             Prop("SM_LampPost", jetty, new Vector3(-1f, 1.21f, -16f), 90f, 0.9f, PropCollider.None, local: true);
+            Prop("SM_Crate", jetty, new Vector3(0.7f, 1.21f, -4f), 15f, 1f, PropCollider.Box, local: true);
             Afloat(Prop("SM_Rowboat", jetty, new Vector3(2.5f, 0.25f, -13f), 5f, 1f, PropCollider.Box, local: true), 1f, 1.3f);
             Afloat(Prop("SM_FishingBoat", jetty, new Vector3(-4.8f, 0.45f, -14f), 180f, 0.9f, PropCollider.Box, local: true), 0.9f, 1f);
         }
@@ -345,32 +320,15 @@ namespace HunterAwakening.EditorTools
         {
             var center = Ground(FarmCenter);
             var root = Empty("Farm", parent, center, 0f).transform;
-            var soil = Mat("FieldSoil", new Color(0.33f, 0.24f, 0.16f));
-            var crop = Mat("FieldCrop", new Color(0.3f, 0.52f, 0.2f));
-            var wheat = Mat("FieldWheat", new Color(0.86f, 0.72f, 0.36f));
-            var wood = Mat("VillageWood", new Color(0.36f, 0.25f, 0.16f));
-            var straw = Mat("Haystack", new Color(0.8f, 0.68f, 0.38f));
-            var stone = Mat("WindmillStone", new Color(0.82f, 0.79f, 0.72f));
-            var cap = Mat("WindmillCap", new Color(0.4f, 0.22f, 0.16f));
-            var sail = Mat("WindmillSail", new Color(0.9f, 0.86f, 0.76f));
 
-            // Three fields in rows: two of greens, one of wheat. Laid flat on the carved ground.
+            // Three fields (modelled rows of greens and wheat), each fenced along its long sides.
             foreach (var (offset, isWheat) in new[] { (new Vector3(-8f, 0f, -9f), false), (new Vector3(7f, 0f, -11f), true), (new Vector3(-9f, 0f, 8f), false) })
             {
-                var field = Empty(isWheat ? "Wheat Field" : "Vegetable Field", root, offset, 0f, true).transform;
-                Prim(PrimitiveType.Cube, "Soil", field, new Vector3(0f, 0.04f, 0f), new Vector3(12f, 0.12f, 8f), soil, false);
-                for (int i = 0; i < 6; i++)
-                    Prim(PrimitiveType.Cube, "Row", field, new Vector3(0f, isWheat ? 0.45f : 0.22f, -3f + i * 1.2f),
-                        new Vector3(11.4f, isWheat ? 0.8f : 0.36f, 0.55f), isWheat ? wheat : crop, false);
-                // A rail fence along two sides.
-                for (int side = 0; side < 2; side++)
-                {
-                    float z = side == 0 ? -4.4f : 4.4f;
-                    for (float x = -6f; x <= 6f; x += 2f)
-                        Prim(PrimitiveType.Cube, "Fence Post", field, new Vector3(x, 0.5f, z), new Vector3(0.12f, 1f, 0.12f), wood);
-                    Prim(PrimitiveType.Cube, "Fence Rail", field, new Vector3(0f, 0.75f, z), new Vector3(12f, 0.08f, 0.06f), wood, false);
-                    Prim(PrimitiveType.Cube, "Fence Rail", field, new Vector3(0f, 0.4f, z), new Vector3(12f, 0.08f, 0.06f), wood, false);
-                }
+                var field = Prop(isWheat ? "SM_FieldWheat" : "SM_FieldVeg", root, offset, 0f, 1f, PropCollider.None, local: true);
+                if (field == null) continue;
+                foreach (float z in new[] { -4.4f, 4.4f })
+                    for (int k = 0; k < 4; k++)
+                        Prop("SM_FenceSection", field.transform, new Vector3(-4.5f + 3f * k, 0f, z), 0f, 1f, PropCollider.Box, local: true);
             }
 
             // The barn: a big house, barn-red, facing the path in from the west.
@@ -379,37 +337,28 @@ namespace HunterAwakening.EditorTools
             var barn = Prop("SM_HouseA", root, new Vector3(13f, 0f, 9f), -90f, 1.35f, PropCollider.Box,
                 new Dictionary<string, Material> { { "Plaster", barnRed }, { "Roof", barnRoof } }, local: true);
             if (barn != null) barn.name = "Barn";
-            foreach (var at in new[] { new Vector3(7f, 0.55f, 14f), new Vector3(9.5f, 0.5f, 16f), new Vector3(5f, 0.45f, 17f) })
-                Prim(PrimitiveType.Sphere, "Haystack", root, at, new Vector3(2.2f, 1.4f, 2.2f), straw);
+            Prop("SM_Haystack", root, new Vector3(7.5f, 0f, 15f), 20f, 1f, PropCollider.Box, local: true);
+            Prop("SM_Haystack", root, new Vector3(9.5f, 0f, 18.5f), -35f, 0.9f, PropCollider.Box, local: true);
 
-            // The windmill: a white stone tower, a dark cap, four sails that turn.
-            var mill = Empty("Windmill", root, new Vector3(4f, 0f, 17f), -110f, true).transform;
-            Prim(PrimitiveType.Cylinder, "Tower", mill, new Vector3(0f, 4f, 0f), new Vector3(4f, 4f, 4f), stone);
-            Prim(PrimitiveType.Cylinder, "Tower Top", mill, new Vector3(0f, 8.4f, 0f), new Vector3(3.4f, 0.4f, 3.4f), stone, false);
-            SceneLook.Part(mill, "Cap", SceneLook.ConeMesh(), cap, mill.TransformPoint(new Vector3(0f, 10f, 0f)), new Vector3(4f, 2.8f, 4f), mill.rotation);
-            Prim(PrimitiveType.Cube, "Door", mill, new Vector3(0f, 1.1f, 1.98f), new Vector3(1.1f, 2.2f, 0.1f), wood, false);
-            var hub = Empty("Sails", mill, new Vector3(0f, 7.6f, 2.3f), 0f, true).transform;
-            Prim(PrimitiveType.Cylinder, "Hub", hub, Vector3.zero, new Vector3(0.5f, 0.3f, 0.5f), wood, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            for (int i = 0; i < 4; i++)
+            // The windmill (modelled); its sails are a separate model, turned by Spin about the windshaft.
+            var mill = Prop("SM_Windmill", root, new Vector3(3f, 0f, 17f), -110f, 1f, PropCollider.Mesh, local: true);
+            if (mill != null)
             {
-                var arm = Empty("Arm", hub, Vector3.zero, 0f, true).transform;
-                arm.localRotation = Quaternion.Euler(0f, 0f, 90f * i + 20f);
-                Prim(PrimitiveType.Cube, "Spar", arm, new Vector3(0f, 2.9f, 0f), new Vector3(0.14f, 5.8f, 0.14f), wood, false);
-                Prim(PrimitiveType.Cube, "Sail", arm, new Vector3(0.5f, 3.3f, 0.05f), new Vector3(0.85f, 4.6f, 0.05f), sail, false);
+                mill.name = "Windmill";
+                var sails = Prop("SM_WindmillSails", mill.transform, new Vector3(0f, 7.6f, 2.55f), 0f, 1f, PropCollider.None, local: true);
+                if (sails != null)
+                {
+                    foreach (var t in sails.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+                    sails.AddComponent<Spin>().Configure(Vector3.forward, 24f);
+                }
             }
-            hub.gameObject.AddComponent<Spin>().Configure(Vector3.forward, 24f);
 
             // A scarecrow in the wheat, and the farmer about the yard.
-            var scarecrow = Empty("Scarecrow", root, new Vector3(7f, 0f, -11f), 20f, true).transform;
-            Prim(PrimitiveType.Cube, "Pole", scarecrow, new Vector3(0f, 1f, 0f), new Vector3(0.1f, 2f, 0.1f), wood, false);
-            Prim(PrimitiveType.Cube, "Arms", scarecrow, new Vector3(0f, 1.5f, 0f), new Vector3(1.6f, 0.1f, 0.1f), wood, false);
-            Prim(PrimitiveType.Cube, "Coat", scarecrow, new Vector3(0f, 1.3f, 0f), new Vector3(0.6f, 0.7f, 0.25f), Mat("ScarecrowCoat", new Color(0.35f, 0.4f, 0.55f)), false);
-            Prim(PrimitiveType.Sphere, "Head", scarecrow, new Vector3(0f, 2.05f, 0f), Vector3.one * 0.4f, straw, false);
-            Prim(PrimitiveType.Cylinder, "Hat", scarecrow, new Vector3(0f, 2.28f, 0f), new Vector3(0.7f, 0.03f, 0.7f), straw, false);
+            Prop("SM_Scarecrow", root, new Vector3(7f, 0f, -11f), 20f, 1f, PropCollider.Trunk, local: true);
             var farmer = Person("SM_Candidate", "Farmer", root, center + new Vector3(2f, 0f, 2f), 250f, 16, false);
             if (farmer != null)
             {
-                farmer.AddComponent<Wanderer>().Configure(12f, 1.1f, new Vector2(5f, 12f), 0.5f);
+                farmer.AddComponent<Wanderer>().Configure(8f, 1.1f, new Vector2(5f, 12f), 0.5f);
                 Talker(farmer, Villager.Role.Generic, "Farmer", 46);
             }
         }
@@ -420,29 +369,18 @@ namespace HunterAwakening.EditorTools
             // The door looks back inland, towards the path.
             float yaw = Mathf.Atan2(-lighthouseAt.x, -lighthouseAt.y) * Mathf.Rad2Deg;
             var root = Empty("Lighthouse Point", parent, center, yaw).transform;
-            var white = Mat("LighthouseWhite", new Color(0.92f, 0.91f, 0.88f));
-            var red = Mat("LighthouseRed", new Color(0.7f, 0.15f, 0.12f));
-            var iron = Mat("BrazierIron", new Color(0.16f, 0.15f, 0.14f));
-            var glass = Mat("LighthouseGlass", new Color(1f, 0.92f, 0.7f));
-            glass.EnableKeyword("_EMISSION");
-            glass.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.55f) * 0.4f);
 
-            Prim(PrimitiveType.Cylinder, "Base", root, new Vector3(0f, 0.3f, 0f), new Vector3(5f, 0.3f, 5f), Mat("ExamStone", new Color(0.5f, 0.48f, 0.45f)));
-            Prim(PrimitiveType.Cylinder, "Tower Low", root, new Vector3(0f, 3.6f, 0f), new Vector3(3.6f, 3f, 3.6f), white);
-            Prim(PrimitiveType.Cylinder, "Tower Band", root, new Vector3(0f, 9.6f, 0f), new Vector3(3.2f, 3f, 3.2f), red);
-            Prim(PrimitiveType.Cylinder, "Tower High", root, new Vector3(0f, 15.1f, 0f), new Vector3(2.8f, 2.5f, 2.8f), white);
-            Prim(PrimitiveType.Cylinder, "Gallery", root, new Vector3(0f, 17.7f, 0f), new Vector3(4.2f, 0.12f, 4.2f), iron, false);
-            for (int i = 0; i < 14; i++)
-            {
-                float a = i / 14f * Mathf.PI * 2f;
-                Prim(PrimitiveType.Cube, "Rail Post", root, new Vector3(Mathf.Cos(a) * 2f, 18.25f, Mathf.Sin(a) * 2f), new Vector3(0.06f, 1f, 0.06f), iron, false);
-            }
-            var lantern = Prim(PrimitiveType.Cylinder, "Lantern", root, new Vector3(0f, 18.9f, 0f), new Vector3(1.9f, 1.1f, 1.9f), glass, false);
-            SceneLook.Part(root, "Cap", SceneLook.ConeMesh(), red, root.TransformPoint(new Vector3(0f, 21f, 0f)), new Vector3(2.5f, 1.6f, 2.5f), root.rotation);
-            Prim(PrimitiveType.Cube, "Door", root, new Vector3(0f, 1.6f, 1.8f), new Vector3(1f, 2f, 0.1f), Mat("VillageWood", new Color(0.36f, 0.25f, 0.16f)), false);
-
-            // Two beams sweeping round after dark.
-            var pivot = Empty("Beam Pivot", root, new Vector3(0f, 18.9f, 0f), 0f, true).transform;
+            var tower = Prop("SM_Lighthouse", root, Vector3.zero, 0f, 1f, PropCollider.Mesh, local: true);
+            // The lantern room's glass is the model's "Lamp" slot: it brightens after dark (NightLight) as two beams sweep round.
+            Renderer glass = null;
+            int glassSlot = -1;
+            if (tower != null)
+                foreach (var r in tower.GetComponentsInChildren<MeshRenderer>())
+                {
+                    int slot = System.Array.FindIndex(r.sharedMaterials, mat => mat != null && mat.name == "PropLamp");
+                    if (slot >= 0) { glass = r; glassSlot = slot; break; }
+                }
+            var pivot = Empty("Beam Pivot", root, new Vector3(0f, 19.4f, 0f), 0f, true).transform;
             pivot.gameObject.AddComponent<Spin>().Configure(Vector3.up, 36f);
             for (int i = 0; i < 2; i++)
             {
@@ -455,10 +393,12 @@ namespace HunterAwakening.EditorTools
                 beam.color = new Color(1f, 0.93f, 0.75f);
                 beam.shadows = LightShadows.None;
                 beam.enabled = false;
-                beam.gameObject.AddComponent<NightLight>().Configure(beam, i == 0 ? lantern.GetComponent<Renderer>() : null, i == 0 ? 0 : -1);
+                beam.gameObject.AddComponent<NightLight>().Configure(beam, i == 0 ? glass : null, i == 0 ? glassSlot : -1);
             }
 
             // The keeper's cottage beside it, a bench looking out to sea.
+            var white = Mat("LighthouseWhite", new Color(0.92f, 0.91f, 0.88f));
+            var red = Mat("LighthouseRed", new Color(0.7f, 0.15f, 0.12f));
             var cottage = Prop("SM_HouseC", root, new Vector3(-6.5f, 0f, 2.5f), 30f, 0.9f, PropCollider.Box,
                 new Dictionary<string, Material> { { "Plaster", white }, { "Roof", red } }, local: true);
             if (cottage != null) cottage.name = "Keeper's Cottage";
@@ -485,10 +425,9 @@ namespace HunterAwakening.EditorTools
                 wreck.name = "Wreck";
                 wreck.transform.rotation = Quaternion.Euler(-7f, wreckYaw, 26f);
             }
-            var driftwood = Mat("Driftwood", new Color(0.6f, 0.55f, 0.46f));
-            var mast = Prim(PrimitiveType.Cylinder, "Broken Mast", root, new Vector3(wreckAt.x, 0.4f, wreckAt.y) + (Vector3)(Quaternion.Euler(0f, wreckYaw, 0f) * new Vector3(2.5f, 0f, -3f)),
-                new Vector3(0.22f, 2.6f, 0.22f), driftwood, false);
-            mast.transform.rotation = Quaternion.Euler(70f, wreckYaw + 40f, 0f);
+            // The snapped mast, washed against the hull.
+            var mast = Prop("SM_Driftwood2", root, new Vector3(wreckAt.x, -0.2f, wreckAt.y) + Quaternion.Euler(0f, wreckYaw, 0f) * new Vector3(2.5f, 0f, -3f), wreckYaw + 40f, 1.3f, PropCollider.None);
+            if (mast != null) mast.transform.rotation = Quaternion.Euler(-18f, wreckYaw + 40f, 6f);
 
             // Driftwood, rocks and the odd washed-up barrel along the beach.
             var rock = SceneLook.Mat("Rock", new Color(0.44f, 0.45f, 0.44f), 0.15f);
@@ -498,8 +437,7 @@ namespace HunterAwakening.EditorTools
             for (int i = 0; i < 10; i++)
             {
                 var p = wreckShore + along * R(-22f, 22f) + outward * R(-6f, 2f);
-                var log = Prim(PrimitiveType.Capsule, "Driftwood", root, Ground(p) + Vector3.up * 0.15f, new Vector3(0.35f, R(1f, 2.2f), 0.35f), driftwood, false);
-                log.transform.rotation = Quaternion.Euler(90f, R(0f, 180f), 0f);
+                Prop(i % 2 == 0 ? "SM_Driftwood1" : "SM_Driftwood2", root, Ground(p) + Vector3.down * 0.1f, R(0f, 360f), R(0.7f, 1.1f), PropCollider.None);
             }
             for (int i = 0; i < 9; i++)
             {
@@ -529,50 +467,23 @@ namespace HunterAwakening.EditorTools
         static void BuildSummit(Transform parent)
         {
             var center = Ground(SummitCenter);
-            var root = Empty("Summit Lookout", parent, center, 200f).transform;
-            var stone = Mat("ExamStone", new Color(0.5f, 0.48f, 0.45f));
-            var wood = Mat("ShrineWood", new Color(0.62f, 0.18f, 0.12f));
-            var roof = Mat("RoofSlate", new Color(0.25f, 0.27f, 0.32f));
-
-            Prim(PrimitiveType.Cylinder, "Platform", root, new Vector3(0f, 0.15f, 0f), new Vector3(11f, 0.15f, 11f), stone);
-            // A low wall round the seaward half.
-            for (int i = 0; i < 9; i++)
-            {
-                float a = Mathf.PI * (0.05f + i / 8f * 0.9f);
-                var at = new Vector3(Mathf.Cos(a) * 5.3f, 0.6f, Mathf.Sin(a) * 5.3f);
-                var block = Prim(PrimitiveType.Cube, "Wall", root, at, new Vector3(2f, 0.9f, 0.5f), stone);
-                block.transform.localRotation = Quaternion.Euler(0f, 90f - a * Mathf.Rad2Deg, 0f);
-            }
-            // The shrine: a gate of two posts and two beams, and a little roofed altar behind it.
-            var shrine = Empty("Shrine", root, new Vector3(0f, 0.3f, -2.5f), 0f, true).transform;
-            foreach (float x in new[] { -1.4f, 1.4f })
-                Prim(PrimitiveType.Cylinder, "Gate Post", shrine, new Vector3(x, 1.6f, 2.2f), new Vector3(0.3f, 1.6f, 0.3f), wood);
-            Prim(PrimitiveType.Cube, "Gate Beam", shrine, new Vector3(0f, 3.3f, 2.2f), new Vector3(4f, 0.25f, 0.35f), wood, false);
-            Prim(PrimitiveType.Cube, "Gate Tie", shrine, new Vector3(0f, 2.75f, 2.2f), new Vector3(3.2f, 0.18f, 0.2f), wood, false);
-            Prim(PrimitiveType.Cube, "Altar", shrine, new Vector3(0f, 0.5f, 0f), new Vector3(1.2f, 1f, 0.9f), stone);
-            Prim(PrimitiveType.Cube, "Altar Roof L", shrine, new Vector3(-0.45f, 1.45f, 0f), new Vector3(1.1f, 0.08f, 1.3f), roof, false).transform.localRotation = Quaternion.Euler(0f, 0f, 28f);
-            Prim(PrimitiveType.Cube, "Altar Roof R", shrine, new Vector3(0.45f, 1.45f, 0f), new Vector3(1.1f, 0.08f, 1.3f), roof, false).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
-            foreach (float x in new[] { -2.6f, 2.6f })
-            {
-                Prim(PrimitiveType.Cube, "Lantern Foot", shrine, new Vector3(x, 0.5f, 1.2f), new Vector3(0.35f, 1f, 0.35f), stone);
-                Prim(PrimitiveType.Cube, "Lantern Box", shrine, new Vector3(x, 1.2f, 1.2f), new Vector3(0.6f, 0.45f, 0.6f), stone, false);
-                Prim(PrimitiveType.Cube, "Lantern Top", shrine, new Vector3(x, 1.5f, 1.2f), new Vector3(0.8f, 0.12f, 0.8f), stone, false);
-            }
-            var bench = Empty("Bench", root, new Vector3(0f, 0.3f, 3.2f), 180f, true);
+            // The lookout's opening faces back down the last stretch of the trail.
+            var last = islandPaths[4][islandPaths[4].Length - 2] - SummitCenter;
+            var root = Empty("Summit Lookout", parent, center, Mathf.Atan2(last.x, last.y) * Mathf.Rad2Deg).transform;
+            Prop("SM_Lookout", root, Vector3.zero, 0f, 1f, PropCollider.Mesh, local: true);
+            // The shrine stands at the back of the platform, its gate towards the arriving trail.
+            Prop("SM_Shrine", root, new Vector3(0f, 0.31f, -2.2f), 0f, 1f, PropCollider.Mesh, local: true);
+            var bench = Empty("Bench", root, new Vector3(2.6f, 0.31f, 1.2f), 135f, true);
             StationProps.Bench(bench);
-            WorldSignBoard(root, "WHALE COVE SUMMIT", new Vector3(3.6f, 0.3f, -1.5f), 140f);
+            WorldSignBoard(root, "WHALE COVE SUMMIT", new Vector3(-3.4f, 0.31f, 2.6f), 160f);
         }
 
-        /// <summary>A standing board with painted lettering on both faces.</summary>
+        /// <summary>A signpost with one arm bearing <paramref name="text"/> on both faces.</summary>
         static void WorldSignBoard(Transform parent, string text, Vector3 localPosition, float yaw)
         {
-            var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
-            var board = Empty("Sign", parent, localPosition, yaw, true).transform;
-            foreach (float x in new[] { -0.8f, 0.8f })
-                Prim(PrimitiveType.Cube, "Post", board, new Vector3(x, 0.7f, 0f), new Vector3(0.1f, 1.4f, 0.1f), wood);
-            Prim(PrimitiveType.Cube, "Board", board, new Vector3(0f, 1.2f, 0f), new Vector3(1.9f, 0.45f, 0.06f), Mat("SignPaint", new Color(0.82f, 0.74f, 0.55f)), false);
-            WorldSign(board, text, new Vector3(0f, 1.2f, -0.04f), 0.035f, 0f);
-            WorldSign(board, text, new Vector3(0f, 1.2f, 0.04f), 0.035f, 180f);
+            var at = Empty("Sign", parent, localPosition, yaw, true).transform;
+            Prop("SM_SignPost", at, Vector3.zero, 0f, 1f, PropCollider.Trunk, local: true);
+            SignArm(at, text, 2.3f, 0f);
         }
 
         /// <summary>Fingerposts where the paths fork: one arm per destination, pointing down its path.</summary>
@@ -591,21 +502,25 @@ namespace HunterAwakening.EditorTools
 
         static void Fingerpost(Transform parent, Vector2 at, params (string text, Vector2 direction)[] arms)
         {
-            var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
-            var paint = Mat("SignPaint", new Color(0.82f, 0.74f, 0.55f));
             var post = Empty("Fingerpost", parent, Ground(at), 0f).transform;
-            Prim(PrimitiveType.Cube, "Post", post, new Vector3(0f, 1.3f, 0f), new Vector3(0.14f, 2.6f, 0.14f), wood);
+            Prop("SM_SignPost", post, Vector3.zero, 0f, 1f, PropCollider.Trunk, local: true);
             for (int i = 0; i < arms.Length; i++)
             {
                 var d = arms[i].direction.normalized;
-                // An arm's local +X points down its path.
-                var arm = Empty("Arm", post, new Vector3(0f, 2.3f - i * 0.38f, 0f), Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg, true).transform;
-                Prim(PrimitiveType.Cube, "Board", arm, new Vector3(0.85f, 0f, 0f), new Vector3(1.5f, 0.3f, 0.05f), paint, false);
-                Prim(PrimitiveType.Cube, "Tip", arm, new Vector3(1.62f, 0f, 0f), new Vector3(0.21f, 0.21f, 0.05f), paint, false).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                float size = arms[i].text.Length > 11 ? 0.022f : 0.028f;
-                WorldSign(arm, arms[i].text, new Vector3(0.85f, 0f, -0.03f), size, 0f);
-                WorldSign(arm, arms[i].text, new Vector3(0.85f, 0f, 0.03f), size, 180f);
+                // The arm model points along its local -X (Blender's +X): turn that down the path.
+                SignArm(post, arms[i].text, 2.45f - i * 0.38f, Mathf.Atan2(d.y, -d.x) * Mathf.Rad2Deg);
             }
+        }
+
+        /// <summary>One modelled fingerpost arm (SM_SignArm) at a height on a post, lettered on both faces.</summary>
+        static void SignArm(Transform post, string text, float height, float yaw)
+        {
+            var arm = Prop("SM_SignArm", post, new Vector3(0f, height, 0f), yaw, 1f, PropCollider.None, local: true);
+            if (arm == null) return;
+            float size = text.Length > 11 ? 0.022f : 0.028f;
+            // The board's faces are 0.025 m either side of the arm, centred 0.85 m out along -X.
+            WorldSign(arm.transform, text, new Vector3(-0.85f, 0f, -0.035f), size, 0f);
+            WorldSign(arm.transform, text, new Vector3(-0.85f, 0f, 0.035f), size, 180f);
         }
     }
 }
