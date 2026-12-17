@@ -27,6 +27,9 @@ tells you *why* you lost and what to train next.
 - **The Hunter Exam**: apply at the booth in town once you're strong enough, then run the Marathon, survive the
   swamp beasts of the Wilds and win the Final Duel. Fail, and you can retake it at once. Passing grants the
   **Hunter License**.
+- **Items and money**: fallen wolves, chimera ants, exam beasts and the King leave a glowing pouch of materials (and
+  street fighters sometimes a salve or a few coins). Sell materials to the **Trader** in Whale Cove's plaza for
+  Jenny, and buy consumables there for health, stamina and a little aura. The bag is on Tab → Bag; **H** quick-heals.
 
 **Training**
 - The gym is physical only. Drills: **Lift Rack** (Strength), **Sprint Course** (Speed, Endurance) and **Precision Pads**
@@ -106,6 +109,7 @@ tells you *why* you lost and what to train next.
 | Jajanken: chant, then Rock / Paper / Scissors | hold V, then release / RMB / LMB |
 | A created Hunter's Hatsu · its techniques | V · 1 2 3 |
 | Dashboard and Hunter's Guide · quest log · pause · controls | Tab · J · Esc · F1 |
+| Quick heal from the bag | H |
 | Save · reload | F5 · F9 |
 | Cheat menu (stats, unlocks, XP, god mode, teleports) | `,` + `.` together |
 
@@ -187,7 +191,7 @@ Characters are rigged in Blender by the scripts in `Assets/_Project/Art/Characte
 
 ## Tests
 Open **Window → General → Test Runner** and run the **EditMode** tests. They cover progression, fatigue, stat
-effects, combat math, the aura budget and Hunter levels.
+effects, combat math, the aura budget, Hunter levels, and the bag, trading and drop tables.
 
 ## Roadmap
 What's done, what needs playtesting and what's next: see [ROADMAP.md](ROADMAP.md).

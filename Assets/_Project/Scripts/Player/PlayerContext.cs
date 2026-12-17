@@ -37,6 +37,7 @@ namespace HunterAwakening
         {
             if (GetComponent<BreakthroughTracker>() == null) gameObject.AddComponent<BreakthroughTracker>();
             if (GetComponent<Footsteps>() == null) gameObject.AddComponent<Footsteps>();
+            if (GetComponent<ItemUse>() == null) gameObject.AddComponent<ItemUse>();
             Animation = GetComponent<PlayerAnimator>();
             Input = GetComponent<InputReader>();
             Motor = GetComponent<PlayerMotor>();

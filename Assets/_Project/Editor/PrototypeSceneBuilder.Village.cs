@@ -3,7 +3,8 @@ using UnityEngine;
 namespace HunterAwakening.EditorTools
 {
     /// <summary>
-    /// The village plaza's market (two staffed stalls: food and gear) and the lamps that light up at dusk.
+    /// The village plaza's market (three staffed stalls: food, gear, and the trader who sells supplies and buys
+    /// materials) and the lamps that light up at dusk.
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
@@ -14,6 +15,9 @@ namespace HunterAwakening.EditorTools
                 new Color(0.85f, 0.45f, 0.15f), VillageCenter + new Vector3(7f, 0f, 9f), 180f, root, 12);
             Stall("Outfitter", Shop.Stock.Outfitter, "Mr. Ito", "Kit for anyone serious about the Exam. Quality costs, mind.",
                 new Color(0.2f, 0.45f, 0.35f), VillageCenter + new Vector3(14f, 0f, -1f), -90f, root, 13);
+            // GUESS: the west side of the plaza, facing the Outfitter across the well.
+            Stall("Trader", Shop.Stock.Trader, "Old Bram", "Supplies for the road, and coin for whatever the wilds leave behind.",
+                new Color(0.55f, 0.3f, 0.55f), VillageCenter + new Vector3(-14f, 0f, -1f), 90f, root, 14);
 
             // Lamp posts: a warm light and glowing glass after dark.
             foreach (var r in Object.FindObjectsByType<MeshRenderer>())
