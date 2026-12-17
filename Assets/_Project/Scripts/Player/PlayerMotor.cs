@@ -79,6 +79,15 @@ namespace HunterAwakening
         /// <summary>Current ground-plane velocity (m/s).</summary>
         public Vector3 PlanarVelocity => planarVelocity;
 
+        Vector3 shove;
+
+        /// <summary>Throws the body along the ground (a slam's shock, a throw, a roar); it slides to a stop.</summary>
+        public void Shove(Vector3 velocity)
+        {
+            velocity.y = 0f;
+            shove = Vector3.ClampMagnitude(shove + velocity, 18f);
+        }
+
         float IFrameEnd
         {
             get
@@ -155,7 +164,8 @@ namespace HunterAwakening
             float rate = grounded ? (targetSpeed > current ? groundAccel : groundDecel) : airAccel;
             current = Mathf.MoveTowards(current, targetSpeed, rate * dt);
             planarVelocity = heading * current;
-            Vector3 horizontal = planarVelocity;
+            Vector3 horizontal = planarVelocity + shove;
+            shove = Vector3.MoveTowards(shove, Vector3.zero, 16f * dt);
 
             dodgeCooldownTimer -= dt;
             if (!blocked && input.DodgePressed && !IsDodging && dodgeCooldownTimer <= 0f && controller.isGrounded

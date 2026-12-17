@@ -80,6 +80,61 @@ namespace HunterAwakening
         bool power, followUp;
         int chainLeft;
 
+        // ------------------------------------------------------------------ Moves (EnemyMoves)
+        EnemyMove[] moves = { EnemyMove.Strike };
+        EnemyMove move;
+        readonly Dictionary<EnemyMove, float> moveReadyAt = new Dictionary<EnemyMove, float>();
+        DangerZone zone;
+        Vector3 slamPoint, slamFrom, lungeDir;
+        float lungeLength;
+        bool leapt;
+        float flareUntil, kenUntil;
+        bool boss;
+        int phase = 1;
+        string tierId = "";
+        float circleSign = 1f;
+
+        const float SlamRadius = 2.6f;
+
+        /// <summary>The move being wound up (or the last one).</summary>
+        public EnemyMove CurrentMove => move;
+        /// <summary>What to call the wind-up in progress, over the opponent's head.</summary>
+        public string MoveLabel => EnemyMoves.Label(move, power);
+        /// <summary>Winding up something for itself (Ren, Ken), not an attack: nothing to dodge.</summary>
+        public bool IsGathering => state == State.Telegraph && (move == EnemyMove.Flare || move == EnemyMove.Ken);
+        /// <summary>Its aura erupted in Ren: harder, faster blows for a while.</summary>
+        public bool IsFlaring => Time.time < flareUntil;
+        /// <summary>Its aura is hardened in Ken: blows barely land until a Ren heavy breaks it.</summary>
+        public bool KenUp => Time.time < kenUntil;
+        /// <summary>A boss fighter: it turns to a new phase at 60% and 25% health.</summary>
+        public bool IsBoss => boss;
+        public int Phase => phase;
+        public string TierId => tierId;
+
+        /// <summary>Makes this fighter a boss (the King): phases, a roar between them, and a bar at the top of the screen.</summary>
+        public void SetBoss(bool value)
+        {
+            boss = value;
+            phase = 1;
+        }
+
+        float SpeedFactor => (boss ? 1f + 0.15f * (phase - 1) : 1f) * (IsFlaring ? 1.15f : 1f);
+        float WindFactor => (boss ? 1f - 0.1f * (phase - 1) : 1f) * (IsFlaring ? 0.9f : 1f);
+        float CoolFactor => boss ? 1f - 0.15f * (phase - 1) : 1f;
+        float DamageFactor => IsFlaring ? 1.25f : 1f;
+        int Chain => chain + (boss && phase >= 3 ? 1 : 0);
+
+        static bool NenKnown
+        {
+            get
+            {
+                var s = GameSession.Instance;
+                return s != null && Quests.NenKnown(s.Progression);
+            }
+        }
+
+        Color AuraColor => TryGetComponent(out RivalAura aura) ? aura.LookColor : new Color(1f, 0.4f, 0.3f);
+
         public string DisplayName => displayName;
         public Health Health => health;
         public float Radius => radius;
@@ -218,7 +273,11 @@ namespace HunterAwakening
         }
 
         void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnDisable()
+        {
+            All.Remove(this);
+            ClearZone();
+        }
 
         // A destroyed opponent (a practice dummy, say) must stop listening to the player's attacks.
         void OnDestroy()
@@ -246,6 +305,11 @@ namespace HunterAwakening
             chain = Mathf.Max(1, tier.chain);
             powerChance = tier.powerChance;
             ranged = tier.ranged;
+            tierId = tier.id ?? "";
+            moves = EnemyMoves.For(tierId);
+            phase = 1;
+            flareUntil = kenUntil = 0f;
+            moveReadyAt.Clear();
             if (TryGetComponent(out RivalModels models)) models.Show(tier.id);
             if (TryGetComponent(out RivalAura aura)) aura.SetTier(tier);
             health.SetMax(maxHealth, false);
@@ -275,6 +339,7 @@ namespace HunterAwakening
             recentPlayerAttacks.Clear();
             knockback = Vector3.zero;
             cooldown = 1.2f + UnityEngine.Random.Range(0f, 0.8f);
+            circleSign = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             Enter(State.Chase, 0f);
         }
 
@@ -297,6 +362,19 @@ namespace HunterAwakening
             knockback = Vector3.zero;
             Enter(State.Inactive, 0f);
             ClearNenEffects();
+            phase = 1;
+            if (boss) moves = EnemyMoves.For(tierId);
+            flareUntil = kenUntil = 0f;
+            moveReadyAt.Clear();
+        }
+
+        /// <summary>Shaken (its leader fell): it backs off and can't attack for a moment.</summary>
+        public void Falter(float seconds)
+        {
+            if (!IsActive || boss || state == State.Telegraph) return;
+            Enter(State.Recovery, seconds);
+            cooldown = Mathf.Max(cooldown, seconds + 0.5f);
+            DamageNumbers.Callout(transform.position + Vector3.up * 2.2f, "FALTERS");
         }
 
         /// <summary>Shoves the opponent (Hatsu effects); it slides and slows like any knockback.</summary>
@@ -383,6 +461,28 @@ namespace HunterAwakening
             if (!IsActive) return HitResult.None;
             float damage = hit.damage * (1f - damageReduction) * ExposeFactor;
             var result = HitResult.Landed;
+            if (state == State.Telegraph && move == EnemyMove.Roar)
+            {
+                // A boss turning to its next phase: its aura is erupting, nothing gets through.
+                damage = 0f;
+                DamageNumbers.Callout(transform.position + Vector3.up * 2.4f, "NO EFFECT");
+            }
+            else if (KenUp)
+            {
+                if (hit.heavy && hit.ren)
+                {
+                    kenUntil = 0f;
+                    DamageNumbers.Callout(transform.position + Vector3.up * 2.4f, "KEN BROKEN");
+                    ImpactEffects.GuardBreak(transform.position + Vector3.up * 0.8f);
+                    Enter(State.Stagger, 1f);
+                    result = HitResult.GuardBroken;
+                }
+                else
+                {
+                    damage *= 0.4f;
+                    result = HitResult.Guarded;
+                }
+            }
 
             if (hit.ambush)
             {
@@ -390,7 +490,7 @@ namespace HunterAwakening
                 bool longAmbush = GameSession.Instance.Progression.HasMastery(TechniqueId.Zetsu, MasteryMilestones.ZetsuLongAmbush);
                 Enter(State.Stagger, ambushStagger * (longAmbush ? 1.5f : 1f));
             }
-            else if (state == State.Guard)
+            else if (state == State.Guard && result == HitResult.Landed)
             {
                 if (hit.heavy || hit.ren)
                 {
@@ -429,6 +529,7 @@ namespace HunterAwakening
             if (health.IsDead) Speak(2);
             else if (result != HitResult.Guarded && dealt > 0f) Speak(1);
             if (result != HitResult.Guarded && dealt > 0f) hitFlash.Flash();
+            if (boss && !health.IsDead) CheckPhase();
             if (health.IsDead)
             {
                 Enter(State.Defeated, 0f);
@@ -456,7 +557,7 @@ namespace HunterAwakening
             {
                 case State.Chase: TickChase(dt); break;
                 case State.Telegraph:
-                    FaceTowards(player.transform.position, telegraphTurnSpeed * dt);
+                    TickWindUp(dt);
                     SetColor(Color.Lerp(baseColor, telegraphColor, TelegraphProgress));
                     if (stateTimer <= 0f) ResolveAttack();
                     break;
@@ -506,27 +607,214 @@ namespace HunterAwakening
 
             FaceTowards(player.transform.position, 540f * dt);
             Vector3 move = Vector3.zero;
+            float speed = moveSpeed * SpeedFactor;
+            Vector3 dir = distance > 0.01f ? to / distance : transform.forward;
+            // In a group, one wind-up at a time: the others circle and wait their turn.
+            // Only the two nearest press in; the rest hold the ring until one of them falls back.
+            int rank = ranged || boss ? 0 : PressRank(distance);
+            bool ready = cooldown <= 0f && !player.IsDefeated && !OtherIsWindingUp() && rank < 2;
             if (IsRooted) { }
             else if (ranged)
             {
                 // Keep a throwing distance: close in from afar, back off when rushed (slower than you run), drift sideways between.
-                Vector3 dir = distance > 0.01f ? to / distance : transform.forward;
-                if (distance > preferredRange + 1.5f) move = dir * moveSpeed;
-                else if (distance < preferredRange * 0.6f && distance > attackRange * 0.9f) move = -dir * moveSpeed * 0.7f;
-                else move = Vector3.Cross(Vector3.up, dir) * (Mathf.Sin(Time.time * 0.7f + spawnPosition.x) > 0f ? 1f : -1f) * moveSpeed * 0.35f;
+                if (distance > preferredRange + 1.5f) move = dir * speed;
+                else if (distance < preferredRange * 0.6f && distance > attackRange * 0.9f) move = -dir * speed * 0.7f;
+                else move = Vector3.Cross(Vector3.up, dir) * (Mathf.Sin(Time.time * 0.7f + spawnPosition.x) > 0f ? 1f : -1f) * speed * 0.35f;
             }
-            else if (distance > attackRange * 0.85f) move = to.normalized * moveSpeed;
+            else if (!ready && !boss && distance < attackRange + 5f)
+            {
+                // Waiting its turn: hold a ring just out of reach and circle, working round to your side or back.
+                float ring = attackRange + 1.4f + (rank >= 2 ? 1.2f : 0f);
+                float radial = Mathf.Clamp(distance - ring, -1f, 1f);
+                Vector3 side = Vector3.Cross(Vector3.up, dir) * FlankSign(dir);
+                move = (dir * radial * 0.9f + side * 0.5f) * speed;
+            }
+            else if (distance > attackRange * 0.85f) move = dir * speed;
             move += Separation() * moveSpeed;
             if (move.sqrMagnitude > 0.0001f) controller.Move(move * dt);
-            // In a group, one wind-up at a time: the others circle and wait their turn.
-            float reach = ranged ? preferredRange + 4f : attackRange;
-            if (distance <= reach && cooldown <= 0f && !player.IsDefeated && !OtherIsWindingUp())
+            if (!ready) return;
+            var pick = PickMove(distance);
+            if (pick.HasValue) Begin(pick.Value, distance);
+        }
+
+        /// <summary>
+        /// Which way to circle: round toward the player's flank or back when it stands in front of them (so a group
+        /// ends up around you, not in a line), otherwise keep going the way it was.
+        /// </summary>
+        float FlankSign(Vector3 dir)
+        {
+            // Try a small step each way round the player; keep the one that spreads the group out (and, alone, gets behind).
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            Vector3 fromPlayer = -dir;
+            float plus = SpreadScore(fromPlayer + side * 0.15f), minus = SpreadScore(fromPlayer - side * 0.15f);
+            if (Mathf.Abs(plus - minus) > 0.5f) circleSign = plus > minus ? 1f : -1f;
+            return circleSign;
+        }
+
+        /// <summary>How well placed a spot around the player is: far (in angle) from the others, and off the player's front.</summary>
+        float SpreadScore(Vector3 fromPlayer)
+        {
+            float mine = Mathf.Atan2(fromPlayer.x, fromPlayer.z) * Mathf.Rad2Deg;
+            float nearest = 180f;
+            foreach (var e in All)
             {
-                power = UnityEngine.Random.value < powerChance && !(ranged && distance > attackRange);
-                followUp = false;
-                chainLeft = power ? 0 : chain - 1;
-                BeginTelegraph(telegraphTime * (power ? 1.35f : 1f));
+                if (e == this || !e.IsActive || e.player != player) continue;
+                Vector3 v = e.transform.position - player.transform.position;
+                nearest = Mathf.Min(nearest, Mathf.Abs(Mathf.DeltaAngle(mine, Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg)));
             }
+            float offFront = Vector3.Angle(player.transform.forward, fromPlayer);
+            return nearest + 0.25f * offFront;
+        }
+
+        /// <summary>How many fighting allies (melee, after the same player) stand closer to the player than this one.</summary>
+        int PressRank(float myDistance)
+        {
+            int rank = 0;
+            foreach (var e in All)
+            {
+                if (e == this || !e.IsActive || e.player != player || e.ranged) continue;
+                Vector3 v = e.transform.position - player.transform.position;
+                v.y = 0f;
+                if (v.magnitude < myDistance - 0.01f) rank++;
+            }
+            return rank;
+        }
+
+        /// <summary>Picks a move that fits the distance, weighted, skipping ones used too recently.</summary>
+        EnemyMove? PickMove(float distance)
+        {
+            bool nen = NenKnown;
+            float total = 0f;
+            var options = new List<(EnemyMove m, float w)>();
+            foreach (var m in moves)
+            {
+                if (EnemyMoves.IsNen(m) && !nen) continue;
+                if (moveReadyAt.TryGetValue(m, out float at) && Time.time < at) continue;
+                float w = m switch
+                {
+                    EnemyMove.Strike => distance <= (ranged ? preferredRange + 4f : attackRange) ? 3f : 0f,
+                    EnemyMove.Lunge => distance > attackRange + 0.8f && distance < 7.5f ? 3f : 0f,
+                    EnemyMove.Sweep => distance <= attackRange + 0.6f ? 1.6f : 0f,
+                    EnemyMove.Slam => distance > 2.5f && distance < (tierId == "brawler" ? 5.5f : 9f) ? 2f : 0f,
+                    EnemyMove.Grab => distance <= attackRange ? 1.3f : 0f,
+                    EnemyMove.Blast => distance > 4.5f && distance < 16f ? 2.2f : 0f,
+                    EnemyMove.Flare => distance < 12f && !IsFlaring ? 1.5f : 0f,
+                    EnemyMove.Ken => health.Fraction < 0.7f && !KenUp && distance < 7f ? 1.2f : 0f,
+                    _ => 0f,
+                };
+                if (w <= 0f) continue;
+                options.Add((m, w));
+                total += w;
+            }
+            if (options.Count == 0) return null;
+            float r = UnityEngine.Random.value * total;
+            foreach (var (m, w) in options)
+            {
+                r -= w;
+                if (r <= 0f) return m;
+            }
+            return options[options.Count - 1].m;
+        }
+
+        /// <summary>Starts winding a move up, painting its danger area on the ground.</summary>
+        void Begin(EnemyMove m, float distance)
+        {
+            move = m;
+            power = m == EnemyMove.Strike && UnityEngine.Random.value < powerChance && !(ranged && distance > attackRange);
+            followUp = false;
+            chainLeft = m == EnemyMove.Strike && !power ? Chain - 1 : 0;
+            float again = EnemyMoves.Cooldown(m);
+            if (again > 0f) moveReadyAt[m] = Time.time + again;
+            ClearZone();
+            Vector3 me = transform.position;
+            Vector3 to = player.transform.position - me;
+            to.y = 0f;
+            Vector3 dir = to.sqrMagnitude > 0.001f ? to.normalized : transform.forward;
+            var red = new Color(1f, 0.12f, 0.05f);
+            switch (m)
+            {
+                case EnemyMove.Lunge:
+                    lungeDir = dir;
+                    lungeLength = Mathf.Min(distance + 1.5f, 8f);
+                    zone = DangerZone.Lane(me, dir, lungeLength, 1.4f, red);
+                    break;
+                case EnemyMove.Sweep:
+                    zone = DangerZone.Wedge(me, transform.forward, attackRange + 1.3f, 220f, new Color(1f, 0.5f, 0.05f));
+                    break;
+                case EnemyMove.Slam:
+                    slamPoint = player.transform.position;
+                    slamFrom = me;
+                    leapt = false;
+                    zone = DangerZone.Circle(slamPoint, SlamRadius, red);
+                    break;
+                case EnemyMove.Grab:
+                    zone = DangerZone.Wedge(me, transform.forward, attackRange + 0.4f, 70f, new Color(0.85f, 0.15f, 0.9f));
+                    break;
+                case EnemyMove.Blast:
+                    zone = DangerZone.Lane(me, dir, distance + 1f, 0.7f, AuraColor);
+                    break;
+                case EnemyMove.Roar:
+                    zone = DangerZone.Circle(me, 6f, AuraColor);
+                    break;
+            }
+            BeginTelegraph(telegraphTime * WindFactor * EnemyMoves.WindUp(m) * (power ? 1.35f : 1f));
+        }
+
+        /// <summary>Each frame of a wind-up: turn to the player, fill the danger area, keep a lane on target until late.</summary>
+        void TickWindUp(float dt)
+        {
+            float t = TelegraphProgress;
+            if (move != EnemyMove.Slam && move != EnemyMove.Roar) FaceTowards(player.transform.position, telegraphTurnSpeed * dt);
+            if (zone != null)
+            {
+                zone.Fill(t);
+                Vector3 to = player.transform.position - transform.position;
+                to.y = 0f;
+                // A lane tracks you until the last quarter: then it's committed, and a side-step beats it.
+                if ((move == EnemyMove.Lunge || move == EnemyMove.Blast) && t < 0.75f && to.sqrMagnitude > 0.01f)
+                {
+                    lungeDir = to.normalized;
+                    zone.Aim(transform.position, lungeDir);
+                }
+                if (move == EnemyMove.Sweep || move == EnemyMove.Grab) zone.Aim(transform.position, transform.forward);
+            }
+            if (move == EnemyMove.Slam && t >= 0.45f && !IsRooted)
+            {
+                // The leap: up and over onto the marked spot, landing as the wind-up ends.
+                float remaining = Mathf.Max(0.05f, stateTimer);
+                if (!leapt)
+                {
+                    leapt = true;
+                    verticalVelocity = 11f * remaining;
+                    ImpactEffects.Swing(true);
+                }
+                Vector3 flat = slamPoint - transform.position;
+                flat.y = 0f;
+                controller.Move(Vector3.ClampMagnitude(flat / remaining * dt, flat.magnitude));
+                FaceTowards(slamPoint, 720f * dt);
+            }
+        }
+
+        void ClearZone()
+        {
+            if (zone != null) Destroy(zone.gameObject);
+            zone = null;
+        }
+
+        /// <summary>A boss turns to its next phase at 60% and 25% health: it roars, its aura erupts for good, and it learns more.</summary>
+        void CheckPhase()
+        {
+            int next = health.Fraction <= 0.25f ? 3 : health.Fraction <= 0.6f ? 2 : 1;
+            if (next <= phase || player == null) return;
+            phase = next;
+            if (tierId == "king") moves = EnemyMoves.KingPhase(phase);
+            flareUntil = float.MaxValue;
+            kenUntil = 0f;
+            GameSession.Instance.PushNotice(phase == 2
+                ? $"{displayName}'s aura erupts — he's faster, and his tail is in play."
+                : $"{displayName} goes all out. Survive the storm: every flurry leaves him open.", 3.5f);
+            HitFeedback.Shake(0.7f);
+            Begin(EnemyMove.Roar, 0f);
         }
 
         void BeginTelegraph(float length)
@@ -535,7 +823,14 @@ namespace HunterAwakening
             Enter(State.Telegraph, length);
             TelegraphStarted?.Invoke();
             Vector3 fist = transform.position + Vector3.up * 1.3f + transform.forward * 0.4f;
-            if (power)
+            if (move != EnemyMove.Strike)
+            {
+                if (move == EnemyMove.Slam || move == EnemyMove.Grab || move == EnemyMove.Roar) ImpactEffects.PowerTell(fist);
+                else if (EnemyMoves.IsNen(move)) ImpactEffects.RivalFlare(Mathf.Clamp(presence / 12f, 1f, 4f));
+                else ImpactEffects.Tell(fist, true);
+                DamageNumbers.Callout(transform.position + Vector3.up * 2.5f, EnemyMoves.Label(move, false).Split(' ')[0]);
+            }
+            else if (power)
             {
                 // Red flare, a horn and a warning: this one goes through a guard.
                 ImpactEffects.PowerTell(fist);
@@ -571,10 +866,15 @@ namespace HunterAwakening
 
         void ResolveAttack()
         {
+            if (move != EnemyMove.Strike)
+            {
+                ResolveMove();
+                return;
+            }
             AttackLaunched?.Invoke();
             Vector3 to = player.transform.position - transform.position;
             to.y = 0f;
-            float damage = attackDamage * WeakenFactor * (power ? 1.6f : 1f) * (followUp ? 0.7f : 1f);
+            float damage = attackDamage * WeakenFactor * DamageFactor * (power ? 1.6f : 1f) * (followUp ? 0.7f : 1f);
             if (ranged && to.magnitude > attackRange + 0.4f)
             {
                 ThrownStone.Throw(this, player, transform.position + Vector3.up * 1.5f + transform.forward * 0.5f, damage);
@@ -582,21 +882,119 @@ namespace HunterAwakening
             }
             else if (to.magnitude <= attackRange + 0.4f && Vector3.Angle(transform.forward, to) < 70f)
                 player.ReceiveHit(damage, this, power);
-            cooldown = attackCooldown;
+            cooldown = attackCooldown * CoolFactor;
             if (state != State.Telegraph) return; // a parry may already have staggered us
             if (chainLeft > 0 && !player.IsDefeated)
             {
                 // Flurry: the next strike comes almost at once.
                 chainLeft--;
                 followUp = true;
-                BeginTelegraph(telegraphTime * 0.45f);
+                BeginTelegraph(telegraphTime * WindFactor * 0.45f);
                 return;
             }
-            Enter(State.Recovery, recoveryTime * (power ? 1.4f : 1f)); // a big swing leaves a big opening
+            // A big swing leaves a big opening; a boss at its last phase is spent after every flurry.
+            Enter(State.Recovery, recoveryTime * (power ? 1.4f : 1f) * (boss && phase >= 3 ? 1.5f : 1f));
+        }
+
+        /// <summary>Lands a special move: each checks its own area, and each leaves its own opening.</summary>
+        void ResolveMove()
+        {
+            var m = move;
+            Vector3 me = transform.position, pp = player.transform.position;
+            Vector3 to = pp - me;
+            to.y = 0f;
+            float distance = to.magnitude;
+            float damage = attackDamage * WeakenFactor * DamageFactor;
+            var motor = player.GetComponent<PlayerMotor>();
+            bool airborne = motor != null && !motor.IsGrounded;
+            zone?.Release();
+            zone = null;
+            if (m != EnemyMove.Flare && m != EnemyMove.Ken) AttackLaunched?.Invoke();
+            float recovery = recoveryTime;
+            switch (m)
+            {
+                case EnemyMove.Lunge:
+                {
+                    // Dash down the lane; anyone still in it is hit.
+                    knockback = lungeDir * Mathf.Sqrt(2f * 14f * lungeLength);
+                    Vector3 rel = pp - me;
+                    rel.y = 0f;
+                    float along = Vector3.Dot(rel, lungeDir);
+                    float across = (rel - lungeDir * along).magnitude;
+                    if (along > -0.5f && along < lungeLength + 0.5f && across < 1.1f) player.ReceiveHit(damage * 1.1f, this);
+                    ImpactEffects.Swing(true);
+                    recovery *= 1.2f;
+                    break;
+                }
+                case EnemyMove.Sweep:
+                    ImpactEffects.Swing(true, 1.5f);
+                    if (distance <= attackRange + 1.7f && Vector3.Angle(transform.forward, to) < 112f)
+                    {
+                        if (airborne) DamageNumbers.Callout(pp + Vector3.up * 1.8f, "OVER IT");
+                        else player.ReceiveHit(damage * 1.15f, this);
+                    }
+                    recovery *= 1.2f;
+                    break;
+                case EnemyMove.Slam:
+                {
+                    Vector3 flat = pp - slamPoint;
+                    flat.y = 0f;
+                    if (flat.magnitude <= SlamRadius + 0.3f && pp.y - slamPoint.y < 2.5f)
+                    {
+                        player.ReceiveHit(damage * 1.5f, this, true);
+                        motor?.Shove((flat.sqrMagnitude > 0.01f ? flat.normalized : -transform.forward) * 7f);
+                    }
+                    HitFeedback.Shake(0.6f);
+                    ImpactEffects.Land(DangerZone.Ground(slamPoint), 1f, ImpactEffects.Surface.Stone);
+                    ImpactEffects.Hit(slamPoint, true, false);
+                    recovery *= 1.6f; // it lands heavily: your opening
+                    break;
+                }
+                case EnemyMove.Grab:
+                    if (distance <= attackRange + 0.5f && Vector3.Angle(transform.forward, to) < 50f)
+                    {
+                        player.ReceiveHit(damage * 1.35f, this, true);
+                        motor?.Shove((distance > 0.01f ? to / distance : transform.forward) * 8f);
+                        DamageNumbers.Callout(pp + Vector3.up * 1.8f, "THROWN");
+                    }
+                    else ImpactEffects.Swing(false);
+                    recovery *= 1.3f;
+                    break;
+                case EnemyMove.Blast:
+                    NenBlast.Fire(this, player, me + Vector3.up * 0.4f + transform.forward * 0.6f, damage * 0.9f, AuraColor);
+                    ImpactEffects.Throw();
+                    break;
+                case EnemyMove.Flare:
+                    flareUntil = Mathf.Max(flareUntil, Time.time + 8f);
+                    DamageNumbers.Callout(me + Vector3.up * 2.5f, "REN — it hits harder");
+                    cooldown = 0.6f;
+                    Enter(State.Chase, 0f);
+                    return;
+                case EnemyMove.Ken:
+                    kenUntil = Time.time + 4.5f;
+                    DamageNumbers.Callout(me + Vector3.up * 2.5f, "KEN — break it with a Ren heavy");
+                    cooldown = 0.4f;
+                    Enter(State.Chase, 0f);
+                    return;
+                case EnemyMove.Roar:
+                    if (distance < 6f)
+                    {
+                        player.ReceiveHit(damage * 0.4f, this, true);
+                        motor?.Shove((distance > 0.01f ? to / distance : transform.forward) * 9f);
+                    }
+                    HitFeedback.Shake(1f);
+                    ImpactEffects.RivalFlare(4f);
+                    cooldown = 1f;
+                    Enter(State.Chase, 0f);
+                    return;
+            }
+            cooldown = attackCooldown * CoolFactor;
+            if (state == State.Telegraph) Enter(State.Recovery, recovery * (boss && phase >= 3 ? 1.3f : 1f));
         }
 
         void Enter(State next, float duration)
         {
+            if (next != State.Telegraph) ClearZone(); // a wind-up cut short leaves no mark behind
             state = next;
             stateTimer = duration;
             if (guardVisual != null) guardVisual.SetActive(next == State.Guard);

@@ -110,6 +110,7 @@ namespace HunterAwakening
                 var m = members[i];
                 int index = i;
                 if (i < stats.Length) m.ApplyTier(stats[i]);
+                m.SetBoss(isBoss);
                 m.Provoked += () => OnProvoked(m);
                 m.Defeated += () => OnMemberDefeated(index);
                 m.AttackLaunched += () => tracker?.RegisterEnemyAttack();
@@ -242,6 +243,19 @@ namespace HunterAwakening
             var session = GameSession.Instance;
             var progression = session.Progression;
             GrantXp((index < stats.Length ? stats[index].xp : 0f) * xpFactor, m.transform.position);
+
+            // The squad's leader (its toughest) is down: the rest are shaken for a moment.
+            if (!isBoss && members.Length > 1)
+            {
+                bool leader = true;
+                foreach (var other in members)
+                    if (other != m && other.Health.Max > m.Health.Max) leader = false;
+                int standing = 0;
+                if (leader)
+                    foreach (var other in members)
+                        if (other != m && other.IsActive) { other.Falter(2.2f); standing++; }
+                if (standing > 0) session.PushNotice("Their leader is down — the squad falters. Press them!", 2.5f);
+            }
 
             bool allDown = true;
             foreach (var other in members)

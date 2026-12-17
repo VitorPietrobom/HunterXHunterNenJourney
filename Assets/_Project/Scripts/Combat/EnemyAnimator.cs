@@ -94,6 +94,11 @@ namespace HunterAwakening
             if (enemy.IsDefeated) return State.KnockedDown;
 
             float heavyLength = Length(State.PunchHeavy);
+            if (enemy.IsTelegraphing && (enemy.CurrentMove == EnemyMove.Flare || enemy.CurrentMove == EnemyMove.Ken || enemy.CurrentMove == EnemyMove.Roar))
+            {
+                playback = 1f; // gathering the aura: a braced stance, not a punch
+                return State.Block;
+            }
             if (enemy.IsTelegraphing)
             {
                 playback = heavyImpact * heavyLength / Mathf.Max(0.05f, enemy.TelegraphTime);

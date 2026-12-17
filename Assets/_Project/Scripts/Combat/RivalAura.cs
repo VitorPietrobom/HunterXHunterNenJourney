@@ -58,7 +58,8 @@ namespace HunterAwakening
             var p = GameSession.Instance != null ? GameSession.Instance.Progression : null;
             bool nenSeen = p != null && Quests.NenKnown(p);
             if (!nenSeen || !enemy.IsActive || enemy.IsDefeated || enemy.IsStaggered) Look = AuraLook.None;
-            else if (enemy.IsTelegraphing) Look = AuraLook.Ren;
+            else if (enemy.IsTelegraphing || enemy.IsFlaring) Look = AuraLook.Ren;
+            else if (enemy.KenUp) Look = AuraLook.Ken;
             else Look = AuraLook.Ten;
             LookStrength = 1f;
             if (Look == AuraLook.Ren && !flaring) ImpactEffects.RivalFlare(presence);

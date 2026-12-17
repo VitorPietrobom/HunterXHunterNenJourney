@@ -908,7 +908,9 @@ ANCHORS    anywhere a foe, an object or 'me' goes you can name a body part: 'rig
 SENSE   nen.nearest(radius) -> foe or nil (your lock-on target first)   nen.target() -> lock-on target or nil
         nen.enemies(radius) / nen.ahead(range, half_angle) / nen.enemies_near(foe|object|x, z, radius) -> list, nearest first
         foe = { id, name, x, z, distance, hp, max_hp, open, attacking, time_to_impact, guarding, staggered,
-                slowed, rooted, exposed, weakened, boss }        nen.refresh(foe) -> fresh foe or nil (it fell)
+                slowed, rooted, exposed, weakened, boss,
+                move ('strike' 'lunge' 'sweep' 'slam' 'grab' 'blast' 'roar' while winding one up, else ''), ken, flaring }
+                                                                 nen.refresh(foe) -> fresh foe or nil (it fell)
         nen.me() -> { x, z, facing_x, facing_z, hp, max_hp, aura, max_aura, stamina, ren, ten, in_fight, shield, imbued,
                       level, type, name }
         nen.stat('strength' | 'max_output' | 'control_precision' | ...) -> value

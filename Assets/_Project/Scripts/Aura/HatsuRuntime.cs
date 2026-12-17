@@ -365,7 +365,18 @@ namespace HunterAwakening
             var aura = t.Get("aura");
             if (aura.Type == DataType.Table)
             {
-                if (TryColor(aura.Table.Get("color"), out var auraColor)) meta.auraColor = auraColor;
+                var colorValue = aura.Table.Get("color");
+                if (TryColor(colorValue, out var auraColor)) meta.auraColor = auraColor;
+                else if (!colorValue.IsNil())
+                {
+                    error = $"hatsu.aura.color '{colorValue.ToPrintString()}' isn't a colour: use '#rrggbb', a colour name or {{ r, g, b }}.";
+                    return false;
+                }
+                else if (System.Text.RegularExpressions.Regex.IsMatch(source, @"\baura\s*=\s*\{[^}]*\bcolor\s*="))
+                {
+                    error = "hatsu.aura.color came out empty. If it names a variable (like VIOLET), define that variable above the hatsu table: Lua runs top to bottom.";
+                    return false;
+                }
                 if (aura.Table.Get("temper").Type == DataType.Number) meta.auraTemper = Mathf.Clamp01((float)aura.Table.Get("temper").Number);
                 if (aura.Table.Get("size").Type == DataType.Number) meta.auraSize = Mathf.Clamp((float)aura.Table.Get("size").Number, 0.8f, 1.25f);
             }
@@ -711,8 +722,11 @@ namespace HunterAwakening
             t["hp"] = e.Health.Current;
             t["max_hp"] = e.Health.Max;
             t["open"] = e.IsVulnerable;
-            t["attacking"] = e.IsTelegraphing;
+            t["attacking"] = e.IsTelegraphing && !e.IsGathering;
             t["time_to_impact"] = e.TimeToImpact;
+            t["move"] = e.IsTelegraphing ? e.CurrentMove.ToString().ToLowerInvariant() : "";
+            t["ken"] = e.KenUp;
+            t["flaring"] = e.IsFlaring;
             t["guarding"] = e.IsGuarding;
             t["staggered"] = e.IsStaggered;
             t["slowed"] = e.TimeScale < 1f;

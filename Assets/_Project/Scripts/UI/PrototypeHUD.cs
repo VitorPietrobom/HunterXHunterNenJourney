@@ -107,6 +107,7 @@ namespace HunterAwakening
             DrawHurtVignette();
             DrawCounterPrompt();
             DrawWorldLabels();
+            DrawBossBar();
             DrawVitals(session);
             DrawObjective(session);
             DrawChant();
@@ -431,6 +432,25 @@ namespace HunterAwakening
             HudGui.ShadowLabel(new Rect(r.x - 60f, r.yMax + 8f, w + 120f, 20f), $"<size=12>{hands}</size>", HudGui.Center);
         }
 
+        /// <summary>A boss in the fight: its name, a wide health bar with its phase marks, and what phase it's in.</summary>
+        void DrawBossBar()
+        {
+            EnemyController boss = null;
+            foreach (var e in EnemyController.All)
+                if (e.IsBoss && e.IsActive) { boss = e; break; }
+            if (boss == null) return;
+            float w = Mathf.Min(640f, Screen.width - 80f), h = 18f;
+            var r = new Rect((Screen.width - w) / 2f, 46f, w, h);
+            HudGui.Panel(new Rect(r.x - 10f, r.y - 30f, w + 20f, h + 42f));
+            string phase = boss.Phase >= 3 ? "<color=#ff6655>ALL OUT</color>" : boss.Phase == 2 ? "<color=#c49bff>AURA ERUPTED</color>" : "";
+            HudGui.ShadowLabel(new Rect(r.x, r.y - 26f, w, 22f), $"<b>{boss.DisplayName.ToUpperInvariant()}</b>   {phase}", HudGui.Center);
+            var color = boss.Phase >= 3 ? new Color(1f, 0.3f, 0.25f) : boss.Phase == 2 ? new Color(0.7f, 0.4f, 1f) : new Color(0.85f, 0.25f, 0.3f);
+            HudGui.Bar(r, boss.Health.Fraction, color, "");
+            // Where the phases turn.
+            foreach (float mark in new[] { 0.6f, 0.25f })
+                HudGui.Fill(new Rect(r.x + 2f + (w - 4f) * mark - 1f, r.y - 2f, 2f, h + 4f), new Color(1f, 1f, 1f, 0.7f));
+        }
+
         void DrawWorldLabels()
         {
             if (worldCamera == null) return;
@@ -442,8 +462,10 @@ namespace HunterAwakening
             foreach (var e in EnemyController.All)
             {
                 if (e.IsDefeated) continue;
-                string state = e.IsTelegraphing ? "<color=#ff4433><b>!! ATTACK !!</b></color>"
+                string state = e.IsGathering ? $"<color=#66ddff><b>{e.MoveLabel}</b></color>"
+                    : e.IsTelegraphing ? $"<color=#ff4433><b>!! {e.MoveLabel} !!</b></color>"
                     : e.IsGuarding ? "<color=#66aaff>GUARD</color>"
+                    : e.KenUp ? "<color=#66ddff>KEN — Ren heavy breaks it</color>"
                     : e.IsVulnerable ? "<color=#ffdd55>OPEN</color>"
                     : e.IsActive && e.LostTrack ? "<color=#aaaaaa><b>?</b> lost track of you</color>"
                     : e.IsActive && e.Intimidated ? "<color=#ff9944>HESITATES</color>" : null;
@@ -456,7 +478,7 @@ namespace HunterAwakening
                 }
                 if (player.Combat.LockTarget == e) state = state == null ? "<color=#ffc552><b>◆ LOCKED ◆</b></color>" : "<color=#ffc552><b>◆</b></color> " + state;
                 DrawLabel(e.transform.position + Vector3.up * 1.6f, e.DisplayName, e.IsActive ? e.Health : null, state,
-                    e.IsTelegraphing ? e.TimeToImpact : -1f);
+                    e.IsTelegraphing && !e.IsGathering ? e.TimeToImpact : -1f);
             }
             if (player.Aura.ZetsuActive)
                 DrawLabel(player.transform.position + Vector3.up * 1.4f, "", null, "<color=#999999>ZETSU — next strike is an ambush</color>");

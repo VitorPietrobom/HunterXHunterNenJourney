@@ -278,6 +278,48 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Enemies_HaveVariedMovesAndTheKingGrowsByPhase()
+        {
+            // Everyone keeps the plain strike; the tougher fighters know more, and no move is repeated in a set.
+            foreach (var id in new[] { "rookie", "brawler", "scrapper", "thrower", "rival", "veteran", "elite", "wolf", "ant_soldier", "ant_grunt", "king", "exam_beast", "examinee", "unknown" })
+            {
+                var set = EnemyMoves.For(id);
+                Assert.Contains(EnemyMove.Strike, set, id);
+                Assert.AreEqual(set.Length, set.Distinct().Count(), id);
+            }
+            Assert.Greater(EnemyMoves.For("veteran").Length, EnemyMoves.For("rookie").Length);
+            Assert.IsFalse(EnemyMoves.For("rookie").Any(EnemyMoves.IsNen), "a rookie has no Nen to throw");
+            Assert.IsTrue(EnemyMoves.IsNen(EnemyMove.Blast) && EnemyMoves.IsNen(EnemyMove.Ken) && !EnemyMoves.IsNen(EnemyMove.Lunge));
+
+            // The King learns his tail and his aura at phase 2, the leap at 3.
+            Assert.IsFalse(EnemyMoves.KingPhase(1).Contains(EnemyMove.Sweep));
+            Assert.IsTrue(EnemyMoves.KingPhase(2).Contains(EnemyMove.Sweep) && EnemyMoves.KingPhase(2).Contains(EnemyMove.Blast));
+            Assert.IsTrue(EnemyMoves.KingPhase(3).Contains(EnemyMove.Slam));
+
+            // Each special move has its own wind-up label and a reuse delay, so fights don't repeat one trick.
+            foreach (EnemyMove m in System.Enum.GetValues(typeof(EnemyMove)))
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(EnemyMoves.Label(m, false)));
+                Assert.Greater(EnemyMoves.WindUp(m), 0.5f, m.ToString());
+                if (m != EnemyMove.Strike && m != EnemyMove.Roar) Assert.Greater(EnemyMoves.Cooldown(m), 0f, m.ToString());
+            }
+        }
+
+        [Test]
+        public void HatsuAura_AColourThatComesOutEmptyIsAnError()
+        {
+            // A colour variable defined below the hatsu table is still nil when the table is built.
+            string late = "hatsu = { name = 'X', aura = { color = VIOLET } }\nlocal VIOLET = '#A17BE8'\nfunction hatsu.activate(power) end\n";
+            Assert.IsFalse(HatsuRuntime.Validate(late, out _, out var error));
+            StringAssert.Contains("above the hatsu table", error);
+            string bad = "hatsu = { name = 'X', aura = { color = 'not a colour' } }\nfunction hatsu.activate(power) end\n";
+            Assert.IsFalse(HatsuRuntime.Validate(bad, out _, out error));
+            string early = "local VIOLET = '#A17BE8'\nhatsu = { name = 'X', aura = { color = VIOLET } }\nfunction hatsu.activate(power) end\n";
+            Assert.IsTrue(HatsuRuntime.Validate(early, out var meta, out error), error);
+            Assert.AreEqual("A17BE8", ColorUtility.ToHtmlStringRGB(meta.auraColor.Value));
+        }
+
+        [Test]
         public void Interview_IsAboutThePersonNotTheirPowers()
         {
             var topics = new System.Collections.Generic.HashSet<string>();
