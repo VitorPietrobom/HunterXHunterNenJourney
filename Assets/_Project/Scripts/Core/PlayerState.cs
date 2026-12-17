@@ -137,6 +137,8 @@ namespace HunterAwakening
         public int fishCaught, deliveriesDone;
         /// <summary>Money (Jenny): quest rewards now; travel, the Hunter Portal and items later.</summary>
         public long jenny;
+        /// <summary>The bag: items and how many of each (see <see cref="Inventory"/>). Missing in old saves = empty.</summary>
+        public List<ItemStack> inventory = new List<ItemStack>();
         /// <summary>Quests that have started: their current step and whether they're done (see Quests).</summary>
         public List<QuestEntry> quests = new List<QuestEntry>();
         public int trainingSessions;
@@ -195,6 +197,7 @@ namespace HunterAwakening
             knowledge ??= new List<string>();
             quests ??= new List<QuestEntry>();
             clearedEncounters ??= new List<string>();
+            Inventory.Sanitize(this);
             hunter ??= new HunterProfile();
             hunter.interviewAnswers ??= new List<string>();
             if (string.IsNullOrWhiteSpace(hunter.name)) hunter.name = "Gon";

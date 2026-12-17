@@ -36,7 +36,7 @@ namespace HunterAwakening
             get => Page == DashboardPage.Guide;
             set => Page = value ? DashboardPage.Guide : DashboardPage.Progression;
         }
-        public enum DashboardPage { Progression, Guide, Hatsu, Quests }
+        public enum DashboardPage { Progression, Guide, Hatsu, Quests, Bag }
         public DashboardPage Page { get; set; }
 
         public void OpenGuide()
@@ -96,6 +96,7 @@ namespace HunterAwakening
             if (GetComponent<CheatMenu>() == null) gameObject.AddComponent<CheatMenu>();
             if (GetComponent<QuestTracker>() == null) gameObject.AddComponent<QuestTracker>();
             if (GetComponent<HunterExam>() == null) gameObject.AddComponent<HunterExam>();
+            if (GetComponent<LootDrops>() == null) gameObject.AddComponent<LootDrops>();
             Progression.Notice += text => PushNotice(text, 5f);
             RedirectToSavedArea();
         }

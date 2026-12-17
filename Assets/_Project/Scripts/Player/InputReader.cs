@@ -9,7 +9,7 @@ namespace HunterAwakening
     public class InputReader : MonoBehaviour
     {
         InputAction move, look, sprint, walk, jump, dodge, light, heavy, block, interact,
-            ten, ren, zetsu, gyo, ko, hatsu, outputScroll, lockOn, pause, dashboard, previous, next, drillPrimary, save, load, help, quests;
+            ten, ren, zetsu, gyo, ko, hatsu, outputScroll, lockOn, pause, dashboard, previous, next, drillPrimary, save, load, help, quests, useItem;
         InputAction[] all;
         /// <summary>A created Hunter's extra techniques (hatsu.techniques), on 1, 2 and 3.</summary>
         InputAction[] techniques;
@@ -46,6 +46,8 @@ namespace HunterAwakening
         public bool LoadPressed => load.WasPressedThisFrame();
         public bool HelpPressed => help.WasPressedThisFrame();
         public bool QuestsPressed => quests.WasPressedThisFrame();
+        /// <summary>H: a quick heal from the bag (see ItemUse).</summary>
+        public bool UseItemPressed => useItem.WasPressedThisFrame();
         public bool TechniquePressed(int i) => techniques[i].WasPressedThisFrame();
         public bool TechniqueHeld(int i) => techniques[i].IsPressed();
         public const int TechniqueSlots = 3;
@@ -88,9 +90,10 @@ namespace HunterAwakening
             load = Button("Load", "<Keyboard>/f9");
             help = Button("Help", "<Keyboard>/f1");
             quests = Button("Quests", "<Keyboard>/j");
+            useItem = Button("UseItem", "<Keyboard>/h");
 
             all = new[] { move, look, sprint, walk, jump, dodge, light, heavy, block, interact, ten, ren, zetsu, gyo, ko, hatsu, outputScroll, lockOn, pause,
-                          dashboard, previous, next, drillPrimary, save, load, help, quests };
+                          dashboard, previous, next, drillPrimary, save, load, help, quests, useItem };
             techniques = new[] { Button("Technique1", "<Keyboard>/1"), Button("Technique2", "<Keyboard>/2"), Button("Technique3", "<Keyboard>/3") };
             all = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(all, techniques));
         }

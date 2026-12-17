@@ -184,6 +184,18 @@ namespace HunterAwakening
             else if (Button("Hunter License", 2)) { P.MarkStory(Quests.Licensed); Changed(); }
             if (Button("+1000 Jenny", 2)) { P.State.jenny += 1000; Changed(); }
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (Button("+3 of each consumable", 2))
+            {
+                foreach (var d in Items.All) if (d.kind == ItemKind.Consumable) Inventory.Add(P.State, d.id, 3);
+                Changed();
+            }
+            if (Button("+5 of each material", 2))
+            {
+                foreach (var d in Items.All) if (d.kind == ItemKind.Material) Inventory.Add(P.State, d.id, 5);
+                Changed();
+            }
+            GUILayout.EndHorizontal();
         }
 
         // ------------------------------------------------------------------ Attributes and mastery

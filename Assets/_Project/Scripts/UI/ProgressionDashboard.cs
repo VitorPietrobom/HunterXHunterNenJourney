@@ -13,6 +13,7 @@ namespace HunterAwakening
         readonly HuntersGuide guide = new HuntersGuide();
         readonly HatsuPage hatsuPage = new HatsuPage();
         readonly QuestLogPage questLog = new QuestLogPage();
+        readonly InventoryPage bag = new InventoryPage();
         bool confirmDelete;
 
         public void Draw(GameSession session)
@@ -30,7 +31,7 @@ namespace HunterAwakening
             bool hasHatsu = p.IsCustomHunter && p.Hunter.NenRevealed; // a created Hunter's Hatsu exists after their first divination
             if (page == GameSession.DashboardPage.Hatsu && !hasHatsu) page = session.Page = GameSession.DashboardPage.Progression;
             GUILayout.Label(page == GameSession.DashboardPage.Guide ? "Hunter's Guide" : page == GameSession.DashboardPage.Hatsu ? "Hatsu"
-                : page == GameSession.DashboardPage.Quests ? "Quests" : "Progression", HudGui.Title);
+                : page == GameSession.DashboardPage.Quests ? "Quests" : page == GameSession.DashboardPage.Bag ? "Bag" : "Progression", HudGui.Title);
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             void Tab(string label, GameSession.DashboardPage target)
@@ -42,6 +43,7 @@ namespace HunterAwakening
                 }
             }
             Tab("Quests (J)", GameSession.DashboardPage.Quests);
+            Tab("Bag (H heals)", GameSession.DashboardPage.Bag);
             Tab("Progression", GameSession.DashboardPage.Progression);
             Tab("Hunter's Guide", GameSession.DashboardPage.Guide);
             if (hasHatsu) Tab("Hatsu", GameSession.DashboardPage.Hatsu);
@@ -55,6 +57,7 @@ namespace HunterAwakening
                 var pageArea = new Rect(area.x + 18, area.y + 12 + header, area.width - 36, area.height - 24 - header - footer);
                 if (page == GameSession.DashboardPage.Guide) guide.Draw(pageArea, p);
                 else if (page == GameSession.DashboardPage.Quests) questLog.Draw(pageArea, p);
+                else if (page == GameSession.DashboardPage.Bag) bag.Draw(pageArea, session);
                 else hatsuPage.Draw(pageArea, session);
                 GUILayout.BeginArea(new Rect(area.x + 18, area.yMax - 50, area.width - 36, 40));
                 DrawFooter(session);

@@ -281,7 +281,7 @@ namespace HunterAwakening
                 keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
             string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
                 ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
-            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{(DayNight.Active ? DayNight.Clock + " · " : "")}{p.State.jenny:N0} J · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
+            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{(DayNight.Active ? DayNight.Clock + " · " : "")}{p.State.jenny:N0} J{HealChip(p)} · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
 
             // The tracked quest's current step, so a player always knows what to aim for.
             float goalY = 16f + height;
@@ -537,13 +537,22 @@ namespace HunterAwakening
             GUI.color = old;
         }
 
+        /// <summary>The quick-heal item H would use and how many are left, next to the Jenny.</summary>
+        static string HealChip(ProgressionService p)
+        {
+            string id = ItemUse.QuickHealItem(p.State);
+            if (id == null) return "";
+            string cd = ItemUse.CooldownLeft > 0f ? $" ({ItemUse.CooldownLeft:0}s)" : "";
+            return $" · <b>H</b> {Items.Get(id).name} ×{Inventory.Count(p.State, id)}{cd}";
+        }
+
         void DrawHelp(ProgressionService p)
         {
             string text =
                 "<b>Controls</b>\n" +
                 "WASD move · Mouse look · Shift sprint · Alt walk · Space jump · Ctrl dodge\n" +
                 "LMB light · RMB heavy · Q block (tap just before a hit to parry)\n" +
-                "E interact · [ / ] drill intensity · Space/LMB drill action\n" +
+                "E interact · [ / ] drill intensity · Space/LMB drill action · H quick heal from the bag\n" +
                 (p != null && p.IsAuraAwakened
                     ? "T Ten · hold R Ren · Z Zetsu · hold G Gyo · Ten+Ren Ken\n" +
                       "F Ko · hold V Jajanken (release Rock · RMB Paper · LMB Scissors)\n"

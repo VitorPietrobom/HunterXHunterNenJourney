@@ -9,7 +9,7 @@ This file tracks what exists, what is missing, and what to do next.
 
 ## Where we are
 
-**Direction now:** the open-world career below. Phases 1 (quests, the "nobody" start, discovering Nen, Nen at the first divination, the ants as a rumour) and 2 (the Hunter Exam) are done; **next is Phase 3, items and money.** Everything else in this file is the systems those phases build on.
+**Direction now:** the open-world career below. Phases 1 (quests, the "nobody" start, discovering Nen, Nen at the first divination, the ants as a rumour), 2 (the Hunter Exam) and a first version of 3 (items and money) are done; **next is playtesting Phase 3's numbers, then Phase 4, the Hunter Portal.** Everything else in this file is the systems those phases build on.
 
 The first playable vertical slice exists: three area scenes (built by **Hunter Awakening → Build All Areas**; the old single-map `TrainingSandbox` is retired) with a living village, wildlife and side quests; the physical gym and, once Nen is discovered, the Nen grounds; the Hunter Exam; the full Nen kit up to Ko and Jajanken; the ant campaign and Meruem; fatigue, save slots and a progression dashboard. Gon is the player model (Mixamo clips), and created Hunters default to an **original anime-style body built from code** with colour customization.
 
@@ -102,9 +102,14 @@ The first playable vertical slice exists: three area scenes (built by **Hunter A
    - Passing grants the **Hunter License** (quest step, Netero's word, +10% XP from fights). The post-exam Nen path already opens from the license.
    - *Verified in play by driving each phase from a harness (pass, knockout, timeout, retake); needs a real run with your hands.*
    - Later: a real "airship" transition and its own area (Phase 5), more varied trials, more License perks (Phase 4's Portal).
-3. 🔥 **Items and money**
-   - Enemies drop items. Jenny (already earned from quests) gets real uses.
-   - An inventory; consumables (health, stamina, aura); materials to sell; maybe training gear that speeds up specific drills.
+3. ✅ ⚠️ **Items and money** (first version)
+   - **The bag** (`Items`, `Inventory`; `PlayerState.inventory`): items and counts saved with the game; old saves load with an empty bag. Consumables stack to 9, materials to 99. Dashboard → **Bag** lists them, uses or drops consumables, and shows what the materials are worth.
+   - **Drops** (`LootTables`, `LootDrops`, `LootPouch`): a fallen opponent leaves a glowing pouch, collected by walking over it, that fades after 90 s. Wolves → pelts and fangs; ant grunts and soldiers → mandibles and carapace; exam beasts → hide; the Seasoned Examinee → a ration and Jenny; the King → a Royal Scale (always) and carapace. Street fighters sometimes drop a salve, a bottle or a few coins. Arena sparring partners and practice dummies drop nothing, so the arena isn't a farm.
+   - **Consumables** (`ItemUse`): Healing Salve (40% health), Barley Water Bottle (full stamina), Field Ration (70% health and eases fatigue), Moon-Herb Tea (25% aura, pricey, so the aura stays a daily budget). They share an 8 s cooldown. **H** quick-uses a salve, else a ration; the HUD shows what H will use.
+   - **The Trader** (Old Bram, a third stall on the west side of Whale Cove's plaza; `Shop.Stock.Trader`): sells the consumables and buys materials (one, a stack, or all at once). Rebuild the areas to place it.
+   - Cheat menu: +3 of each consumable, +5 of each material.
+   - *Not verified in Unity yet: logic is unit-tested (`ItemTests`), the rest is unplayed. Tune prices and drop rates in play; a night of wolves should pay about one ferry trip.*
+   - Later: training gear that speeds up specific drills, crafting with materials, a trader in the Woods, the Portal's shop (Phase 4).
 4. ◻️ **The Hunter Portal** (licensed Hunters)
    - **Shop:** items, gear, travel tickets.
    - **Bounties and hunts:** targets at locations, with rewards.
