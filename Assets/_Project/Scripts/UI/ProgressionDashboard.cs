@@ -235,7 +235,29 @@ namespace HunterAwakening
             }
             GUILayout.Label($"<b>{r.headline}</b>", HudGui.Label);
             foreach (var s in r.stats) GUILayout.Label("• " + s, HudGui.Small);
-            foreach (var w in r.weaknesses) GUILayout.Label("▸ " + w, HudGui.Wrap);
+            DrawWeaknesses(r);
+        }
+
+        static bool showAllWeaknesses;
+        static CombatReport weaknessesFor;
+
+        /// <summary>The report's weaknesses come sorted by cost: lead with the main one, keep one runner-up, fold the rest.</summary>
+        static void DrawWeaknesses(CombatReport r)
+        {
+            if (weaknessesFor != r) { weaknessesFor = r; showAllWeaknesses = false; }
+            var w = r.weaknesses;
+            if (w.Count == 0) return;
+            bool cleanWin = r.won && w.Count == 1 && w[0].StartsWith("A clean win");
+            string lead = cleanWin ? "" : r.won ? "<b>Next to sharpen:</b> " : "<b>Main weakness:</b> ";
+            GUILayout.Label(lead + w[0], HudGui.Wrap);
+            if (w.Count > 1) GUILayout.Label("<b>Also:</b> " + w[1], HudGui.Wrap);
+            if (w.Count <= 2) return;
+            if (!showAllWeaknesses)
+            {
+                if (GUILayout.Button($"Show {w.Count - 2} more", GUILayout.Width(140f))) showAllWeaknesses = true;
+                return;
+            }
+            for (int i = 2; i < w.Count; i++) GUILayout.Label("▸ " + w[i], HudGui.Small);
         }
 
         static void DrawHistory(ProgressionService p)

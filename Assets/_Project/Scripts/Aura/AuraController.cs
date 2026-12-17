@@ -238,6 +238,29 @@ namespace HunterAwakening
             if (notice != null) GameSession.Instance.PushNotice(notice, 2f);
         }
 
+        // Aura doesn't regenerate, so a Ten left on between fights quietly empties the pool. After a while out of combat,
+        // say so once (until Ten is released or a fight starts).
+        const float IdleTenNudgeSeconds = 20f;
+        float idleTenTime;
+        bool idleTenNudged;
+
+        void NudgeIdleTen(GameSession session, float dt)
+        {
+            bool fighting = false;
+            foreach (var e in EnemyController.All)
+                if (e.IsActive) { fighting = true; break; }
+            if (!TenActive || fighting || TrainingDrill.RunningCount > 0)
+            {
+                idleTenTime = 0f;
+                if (!TenActive || fighting) idleTenNudged = false;
+                return;
+            }
+            idleTenTime += dt;
+            if (idleTenNudged || idleTenTime < IdleTenNudgeSeconds) return;
+            idleTenNudged = true;
+            session.PushNotice("Ten is still on and slowly drains your aura, which only comes back at the bench or in Zetsu. Press T to release it between fights.", 5f);
+        }
+
         void Update()
         {
             var session = GameSession.Instance;
@@ -293,6 +316,8 @@ namespace HunterAwakening
                 session.PushNotice($"Your aura won't gather in your eyes yet (Ten mastery {MasteryMilestones.GyoUnlockTenMastery:0} and Ren mastery {MasteryMilestones.GyoUnlockRenMastery:0}).", 2.5f);
             gyoLockShown = input.GyoHeld && !GyoUnlocked;
             GyoActive = !blocked && GyoUnlocked && input.GyoHeld && Current > 1f && !ZetsuActive;
+
+            NudgeIdleTen(session, dt);
 
             float powerPerSecond = 0f;
             if (TenActive) powerPerSecond += StatEffects.TenDrain(P.GetMastery(TechniqueId.Ten)) * Output;

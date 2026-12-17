@@ -65,8 +65,11 @@ namespace HunterAwakening
         public static float ComfortableLaps(double endurance) => 2f * (1f + 0.8f * G(endurance));
         /// <summary>Seconds the player comfortably needs to reach a precision pad.</summary>
         public static float ComfortWindow(double coordination, double speed) => 2.4f / (1f + 0.5f * G(coordination) + 0.2f * G(speed));
-        /// <summary>Extra dodge invulnerability (seconds) from Coordination.</summary>
-        public static float DodgeWindowBonus(double coordination) => Mathf.Min(0.04f * G(coordination), 0.12f);
+        /// <summary>
+        /// Extra dodge invulnerability (seconds) from Coordination: about +55 ms at 20 and +110 ms at 50, so training it
+        /// is something the next fight actually feels (it was +28 ms at 20, too small to notice).
+        /// </summary>
+        public static float DodgeWindowBonus(double coordination) => Mathf.Min(0.08f * G(coordination), 0.15f);
 
         // Aura
         // Aura is a daily budget: a large pool, no passive regeneration. A long rest at the bench refills it; out in the

@@ -38,6 +38,14 @@ The first playable vertical slice exists: three area scenes (built by **Hunter A
 
 ## 🎮 Playtest feedback (Dec 2026)
 
+- [x] ⚠️ **Core loop playtest (train → fight → read weakness → train)**, first fixes. *Not yet checked in Unity.*
+  - Matches start inside the ring, facing the opponent. Before, the post stood outside the wall and one dodge back forfeited.
+  - Leaving the ring calls the match off: no defeat, no report, no training.
+  - The report leads with the weakness that cost the fight most, then one runner-up; the rest fold behind "Show N more".
+  - Past ~Strength 40, lifting adds under 3% damage per couple of sessions, so "Low damage" now points at combos, counters, Ren and Ko instead of the Lift Rack.
+  - Coordination's dodge bonus doubled (0.08 × gain, cap 0.15 s): about +55 ms at 20 instead of +28 ms.
+  - Ten left on for 20 s outside a fight or drill gets a one-time reminder that it drains the non-regenerating pool.
+  - Still open: the attribute effects flatten after ~40, so late-game training barely changes the next fight; the Elite tier's 48-damage, 3-hit chains leave little room to learn.
 - [x] ✅ **Nen shows up before discovery**: rival auras stay hidden until `Quests.NenKnown`.
 - [x] ✅ **Water divination is wrong**: the glass was right; the bias came from the AI interview, which pushed Manipulator. Fixed with the interview below. An existing save can change its type on the dashboard's Hatsu page.
 - [x] ✅ **The Hatsu interview is biased**: it now asks about personality only. The AI is told never to ask about fighting or abilities, and must explain which answers point to the type.

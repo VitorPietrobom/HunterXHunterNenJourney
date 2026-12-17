@@ -120,34 +120,61 @@ namespace HunterAwakening
             r.stats.Add($"Opponent attacks {enemyAttacks}: hit you {hitsTaken} · blocked {blocks} · parried {parries} · perfect dodges {perfectDodges}");
             r.stats.Add($"Stamina ran out {staminaOuts}×" + (p.IsAuraAwakened ? $" · Ren hits {renHits} · Ren broke {renBreaks}× · Gyo reads {gyoReads} ({gyoReadsAvoided} avoided)" : ""));
 
-            // Weakness analysis: each line names the cause and the training that addresses it.
+            // Weakness analysis: each line names the cause and the training that addresses it. Each gets a severity so
+            // the report can lead with the one that cost the fight most (the dashboard shows it first, folds the tail).
+            var found = new List<(float severity, string text)>();
             if (landedOrGuarded > 0)
             {
                 float hitsToKill = enemyHealth.Max / Mathf.Max(0.1f, avgDamage);
                 if (hitsToKill > 20f)
-                    r.weaknesses.Add($"Low damage: ~{hitsToKill:0} average hits needed to win. Train Strength at the Lift Rack{(p.IsAuraAwakened ? " and use Ren (hold R) on openings" : "")}.");
+                    found.Add((hitsToKill / 20f, LowDamageAdvice(hitsToKill, p)));
             }
             if (staminaOuts > 0)
-                r.weaknesses.Add($"You ran out of stamina {staminaOuts}× and lost tempo. Train Endurance on the Sprint Course.");
+                found.Add((0.8f + 0.4f * staminaOuts, $"You ran out of stamina {staminaOuts}× and lost tempo. Train Endurance on the Sprint Course."));
             int avoided = parries + perfectDodges;
             if (hitsTaken >= 3 && avoided < hitsTaken)
-                r.weaknesses.Add($"{hitsTaken} telegraphed attacks connected (avoided {avoided}). Dodge (Ctrl) as the opponent flashes red, or tap Q just before impact to parry." +
-                                 (p.IsAuraAwakened ? " Hold Gyo (G) to read the exact moment of impact." : " Coordination (Precision Pads) widens the dodge window."));
+                found.Add((0.5f + 2.5f * hitsTaken / Mathf.Max(1f, enemyAttacks),
+                    $"{hitsTaken} telegraphed attacks connected (avoided {avoided}). Dodge (Ctrl) as the opponent flashes red, or tap Q just before impact to parry." +
+                    (p.IsAuraAwakened ? " Hold Gyo (G) to read the exact moment of impact." : " Coordination (Precision Pads) lengthens the dodge's safe window.")));
             if (hitsGuarded >= 4 || patternReads >= 2)
-                r.weaknesses.Add($"The opponent read your repeated pattern and guarded {hitsGuarded} attacks. Mix in heavy attacks (RMB) — they break guard.");
+                found.Add((0.4f + 0.15f * hitsGuarded + 0.3f * patternReads,
+                    $"The opponent read your repeated pattern and guarded {hitsGuarded} attacks. Mix in heavy attacks (RMB) — they break guard."));
             if (punishes == 0 && enemyAttacks >= 3)
-                r.weaknesses.Add("You never punished the opponent's recovery (yellow). Attack right after it whiffs for bonus quality.");
+                found.Add((0.7f, "You never punished the opponent's recovery (yellow). Attack right after it whiffs for bonus quality."));
             if (p.IsAuraAwakened && hitsWithoutTen >= 2)
-                r.weaknesses.Add($"{hitsWithoutTen} hits landed without Ten or Ren. Toggle Ten (T) before engaging, or hold Ren (R) to brace.");
+                found.Add((0.5f + 1.5f * hitsWithoutTen / Mathf.Max(1f, hitsTaken),
+                    $"{hitsWithoutTen} hits landed on you without Ten or Ren. Toggle Ten (T) before engaging, or hold Ren (R) to brace."));
             if (renBreaks > 0)
-                r.weaknesses.Add($"Ren broke under pressure {renBreaks}× — your output outpaces your control. Train Control Precision at the Aura Mat.");
+                found.Add((0.6f + 0.4f * renBreaks, $"Ren broke under pressure {renBreaks}× — your output outpaces your control. Train Control Precision at the Aura Mat."));
             if (p.IsAuraAwakened && renHits == 0 && hitsLanded >= 5)
-                r.weaknesses.Add("You never struck with Ren. Hold R as you hit an opening: Ren hits break guard, stagger and knock back.");
+                found.Add((0.6f, "You never struck with Ren. Hold R as you hit an opening: Ren hits break guard, stagger and knock back."));
             if (!p.IsAuraAwakened && Quests.NenKnown(p) && !won && p.TrainingSessions >= 3)
-                r.weaknesses.Add("Your aura is still dormant. Meditate at the Meditation Stone to awaken it.");
+                found.Add((2.5f, "Your aura is still dormant. Meditate at the Meditation Stone to awaken it."));
+            found.Sort((a, b) => b.severity.CompareTo(a.severity));
+            foreach (var f in found) r.weaknesses.Add(f.text);
             if (won && r.weaknesses.Count == 0)
                 r.weaknesses.Add($"A clean win. Try a stronger opponent at the arena post ([ / ]) — the {tier.displayName} will not get stronger.");
             return r;
+        }
+
+        /// <summary>
+        /// "Train Strength" only while lifting still pays: the damage curve flattens, so past the point where a couple
+        /// of good sessions add under ~3% damage, point at how the player hits instead (combos, counters, Ren, Ko).
+        /// </summary>
+        static string LowDamageAdvice(float hitsToKill, ProgressionService p)
+        {
+            double strength = p.GetAttribute(AttributeId.Strength);
+            float now = StatEffects.StrengthDamageFactor(strength);
+            float payoff = StatEffects.StrengthDamageFactor(strength + 3.0) / now - 1f; // ~two good Lift Rack sessions
+            string head = $"Low damage: ~{hitsToKill:0} average hits needed to win.";
+            if (payoff >= 0.03f)
+                return $"{head} Train Strength at the Lift Rack (a couple of sessions ≈ +{payoff:P0} damage now)" +
+                       (p.IsAuraAwakened ? " and use Ren (hold R) on openings." : ".");
+            string nen = !p.IsAuraAwakened ? ""
+                : p.KnowsInsight(AuraController.KoInsight) ? " Hold Ren (R) on openings and finish with Ko (F)."
+                : " Hold Ren (R) on openings — Ren hits hit harder and break guard.";
+            return $"{head} More lifting adds little at your Strength (~+{payoff:P0} per couple of sessions): damage now comes from how you hit. " +
+                   "Chain lights into a heavy finisher, and strike right after a parry or perfect dodge for a ×1.6 COUNTER." + nen;
         }
 
         /// <summary>

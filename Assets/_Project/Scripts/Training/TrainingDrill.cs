@@ -20,6 +20,11 @@ namespace HunterAwakening
         protected float elapsed;
 
         public override bool IsBusy => running;
+        /// <summary>How many drill sessions are running right now (the aura drills hold Ten on purpose).</summary>
+        public static int RunningCount { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRunningCount() => RunningCount = 0;
         public ExerciseDefinition Definition => definition;
         protected int MaxLevel => definition != null ? definition.maxIntensityLevel : 5;
         protected float AverageReadiness => readinessSamples > 0 ? readinessSum / readinessSamples : Progression.Fatigue.Readiness;
@@ -93,6 +98,7 @@ namespace HunterAwakening
             }
             player = ctx;
             running = true;
+            RunningCount++;
             elapsed = 0f;
             if (definition.category == ExerciseCategory.Physical) player.Aura.SuppressRen = true;
             readinessSum = 0f;
@@ -121,6 +127,7 @@ namespace HunterAwakening
         {
             if (!running) return;
             running = false;
+            RunningCount = Mathf.Max(0, RunningCount - 1);
             var outcome = BuildOutcome(aborted);
             outcome.readiness = AverageReadiness;
             if (reason != null) outcome.endReason = reason;
@@ -143,6 +150,7 @@ namespace HunterAwakening
             if (running)
             {
                 running = false;
+                RunningCount = Mathf.Max(0, RunningCount - 1);
                 OnEnd();
                 if (player != null) player.Aura.SuppressRen = false;
             }
