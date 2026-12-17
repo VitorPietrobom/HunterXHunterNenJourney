@@ -1,0 +1,526 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace HunterAwakening.EditorTools
+{
+    /// <summary>
+    /// Whale Cove beyond the village and the gym: places to walk to, each joined to the village by a dirt path with
+    /// signposts at the forks. Harbour Row (fish market, net racks, boathouse, a second jetty) east of the pier; a
+    /// hillside farm with a windmill off the gym road; Lighthouse Point on the south-east headland; Shipwreck Cove on
+    /// the west shore (a beached wreck and an old jetty to fish from); and a switchback trail from the gym up the
+    /// mountain to a lookout and shrine on the summit. All scenery for now: no quests or shops hang on them yet.
+    /// </summary>
+    public static partial class PrototypeSceneBuilder
+    {
+        /// <summary>A flat place carved into the island (like the plaza and the yard).</summary>
+        struct Place
+        {
+            public string name;
+            public Vector2 at;
+            public float radius, blend, y;
+        }
+
+        static readonly Vector2 HarbourRowCenter = new Vector2(44f, -163f);
+        static readonly Vector2 FarmCenter = new Vector2(62f, -100f);
+        static readonly Vector2 SummitCenter = new Vector2(25f, 125f);
+        /// <summary>Compass bearings (degrees, 0 = east, 90 = north) of the two coastal places; their distance from
+        /// the island's centre is found from the coastline, which is noise.</summary>
+        const float LighthouseBearing = -28f, WreckBearing = 200f;
+
+        // Worked out once from the island's shape (before carving), then shared by the terrain and the builders.
+        static Place[] islandPlaces;
+        static Vector2[][] islandPaths;
+        /// <summary>Each path sampled every <see cref="PathStep"/> m, with the height its surface follows there.</summary>
+        static Vector2[][] pathSamples;
+        static float[][] pathHeights;
+        static Rect[] pathBounds;
+        const float PathStep = 2f;
+        static Vector2 lighthouseAt, wreckAt, wreckShore;
+        static float wreckYaw;
+
+        static void PlanIsland()
+        {
+            if (islandPlaces != null) return;
+
+            Vector2 Dir(float deg) => new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
+            // Where the land meets the water along a bearing (the first point out from the middle below the sea).
+            float CoastAt(float deg)
+            {
+                var d = Dir(deg);
+                for (float r = 80f; r < 300f; r += 1f)
+                    if (IslandShape(d.x * r, d.y * r) < -0.1f) return r;
+                return 220f;
+            }
+            float Shape(Vector2 p) => IslandShape(p.x, p.y);
+
+            float lighthouseCoast = CoastAt(LighthouseBearing);
+            lighthouseAt = Dir(LighthouseBearing) * (lighthouseCoast - 15f);
+            float wreckCoast = CoastAt(WreckBearing);
+            wreckShore = Dir(WreckBearing) * (wreckCoast - 2f);
+            wreckAt = Dir(WreckBearing + 4f) * (wreckCoast + 9f);
+            wreckYaw = 90f - WreckBearing + 70f; // lying roughly along the shore
+
+            islandPlaces = new[]
+            {
+                new Place { name = "Harbour Row", at = HarbourRowCenter, radius = 11f, blend = 14f, y = 2.5f },
+                new Place { name = "Farm", at = FarmCenter, radius = 24f, blend = 20f, y = Mathf.Clamp(Shape(FarmCenter), 3.5f, 20f) },
+                // The headland is raised a few metres so the lighthouse stands above the surf.
+                new Place { name = "Lighthouse Point", at = lighthouseAt, radius = 9f, blend = 16f, y = Mathf.Max(Shape(lighthouseAt), 3f) + 4f },
+                new Place { name = "Summit", at = SummitCenter, radius = 7f, blend = 12f, y = Shape(SummitCenter) },
+            };
+
+            // A path that follows the coast from one point to another, kept a margin inland.
+            Vector2[] CoastPath(Vector2 from, Vector2 to, float inset, int steps)
+            {
+                var points = new List<Vector2> { from };
+                float a0 = Mathf.Atan2(from.y, from.x) * Mathf.Rad2Deg, a1 = Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg;
+                float turn = Mathf.DeltaAngle(a0, a1);
+                for (int i = 1; i < steps; i++)
+                {
+                    float t = i / (float)steps, a = a0 + turn * t;
+                    float r = Mathf.Min(Mathf.Lerp(from.magnitude, to.magnitude, t), CoastAt(a) - inset);
+                    points.Add(Dir(a) * r);
+                }
+                points.Add(to);
+                return points.ToArray();
+            }
+
+            // Every path starts and ends inside a flat place (or on the road), so it joins it level.
+            var row = new Vector2(50f, -160f);
+            islandPaths = new[]
+            {
+                // Village (east gap in the houses) to Harbour Row.
+                new[] { new Vector2(14f, -148f), new Vector2(28f, -149f), new Vector2(38f, -155f), new Vector2(44f, -159f), row },
+                // Harbour Row along the south-east shore to the lighthouse.
+                CoastPath(row, lighthouseAt - lighthouseAt.normalized * 4f, 26f, 7),
+                // Off the gym road to the farm.
+                new[] { new Vector2(5f, -94f), new Vector2(22f, -97f), new Vector2(40f, -99f), new Vector2(48f, -100f) },
+                // Village (west gap in the houses) round the south-west shore to the wreck.
+                Prepend(new Vector2(-10f, -150f), CoastPath(new Vector2(-30f, -147f), wreckShore - wreckShore.normalized * 6f, 28f, 9)),
+                // The summit trail: wide switchbacks up from the gym's north side (the slope behind it is steep).
+                new[]
+                {
+                    new Vector2(10f, 15f), new Vector2(10f, 22f), new Vector2(44f, 30f), new Vector2(-4f, 42f), new Vector2(42f, 54f),
+                    new Vector2(4f, 66f), new Vector2(36f, 80f), new Vector2(8f, 94f), new Vector2(32f, 108f), new Vector2(25f, 121f),
+                },
+            };
+            ProfilePaths();
+        }
+
+        /// <summary>
+        /// Gives each path a smooth climb: the ground height sampled along it, blurred, then limited to a walkable
+        /// grade. Samples inside a flat place keep the place's height, so paths meet them level.
+        /// </summary>
+        static void ProfilePaths()
+        {
+            const float maxGrade = 0.5f; // ~27°, well under the character controller's slope limit
+            int n = islandPaths.Length;
+            pathSamples = new Vector2[n][];
+            pathHeights = new float[n][];
+            pathBounds = new Rect[n];
+            for (int p = 0; p < n; p++)
+            {
+                var path = islandPaths[p];
+                var points = new List<Vector2> { path[0] };
+                for (int i = 1; i < path.Length; i++)
+                {
+                    int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(path[i - 1], path[i]) / PathStep));
+                    for (int k = 1; k <= steps; k++) points.Add(Vector2.Lerp(path[i - 1], path[i], k / (float)steps));
+                }
+                int count = points.Count;
+                var ground = new float[count];
+                var pinned = new bool[count];
+                var min = points[0];
+                var max = points[0];
+                for (int i = 0; i < count; i++)
+                {
+                    ground[i] = IslandHeightBeforePaths(points[i].x, points[i].y);
+                    pinned[i] = i == 0 || i == count - 1 || InFlatPlace(points[i].x, points[i].y);
+                    min = Vector2.Min(min, points[i]);
+                    max = Vector2.Max(max, points[i]);
+                }
+                var h = (float[])ground.Clone();
+                var next = new float[count];
+                for (int pass = 0; pass < 40; pass++)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (pinned[i]) { next[i] = ground[i]; continue; }
+                        float sum = 0f;
+                        int lo = Mathf.Max(0, i - 4), hi = Mathf.Min(count - 1, i + 4);
+                        for (int k = lo; k <= hi; k++) sum += h[k];
+                        next[i] = sum / (hi - lo + 1);
+                    }
+                    (h, next) = (next, h);
+                }
+                float g = PathStep * maxGrade;
+                for (int pass = 0; pass < 50; pass++)
+                {
+                    for (int i = 1; i < count; i++)
+                        if (!pinned[i]) h[i] = Mathf.Clamp(h[i], h[i - 1] - g, h[i - 1] + g);
+                    for (int i = count - 2; i >= 0; i--)
+                        if (!pinned[i]) h[i] = Mathf.Clamp(h[i], h[i + 1] - g, h[i + 1] + g);
+                }
+                pathSamples[p] = points.ToArray();
+                pathHeights[p] = h;
+                pathBounds[p] = Rect.MinMaxRect(min.x - 10f, min.y - 10f, max.x + 10f, max.y + 10f);
+            }
+        }
+
+        /// <summary>Inside the flat floor of the plaza, the yard, the Nen grounds or one of the new places.</summary>
+        static bool InFlatPlace(float x, float z)
+        {
+            bool Inside(Vector3 c, float r) => new Vector2(x - c.x, z - c.z).sqrMagnitude < r * r;
+            if (Inside(VillageCenter, VillageRadius) || Inside(YardCenter, YardRadius) || Inside(NenGroundsCenter, NenGroundsRadius)) return true;
+            foreach (var place in islandPlaces)
+                if (new Vector2(x - place.at.x, z - place.at.y).sqrMagnitude < place.radius * place.radius) return true;
+            return false;
+        }
+
+        static Vector2[] Prepend(Vector2 first, Vector2[] rest)
+        {
+            var all = new Vector2[rest.Length + 1];
+            all[0] = first;
+            rest.CopyTo(all, 1);
+            return all;
+        }
+
+        /// <summary>
+        /// Distance to the nearest of the new paths (up to 10 m; further reads as far), and the height of the path's
+        /// surface at the nearest point.
+        /// </summary>
+        static float DistanceToPaths(float x, float z, out float pathHeight)
+        {
+            PlanIsland();
+            var p = new Vector2(x, z);
+            float best = float.MaxValue;
+            pathHeight = 0f;
+            for (int n = 0; n < pathSamples.Length; n++)
+            {
+                if (!pathBounds[n].Contains(p)) continue;
+                var s = pathSamples[n];
+                var h = pathHeights[n];
+                for (int i = 1; i < s.Length; i++)
+                {
+                    Vector2 a = s[i - 1], ab = s[i] - a;
+                    if (Mathf.Abs(x - a.x) > 12f || Mathf.Abs(z - a.y) > 12f) continue;
+                    float len = ab.sqrMagnitude;
+                    float t = len > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / len) : 0f;
+                    float d = Vector2.Distance(p, a + ab * t);
+                    if (d < best)
+                    {
+                        best = d;
+                        pathHeight = Mathf.Lerp(h[i - 1], h[i], t);
+                    }
+                }
+            }
+            return best;
+        }
+
+        static float DistanceToPaths(float x, float z) => DistanceToPaths(x, z, out _);
+
+        /// <summary>The island's new flat places, carved like the plaza.</summary>
+        static float CarvePlaces(float y, float x, float z)
+        {
+            PlanIsland();
+            foreach (var place in islandPlaces)
+                y = Carve(y, x, z, new Vector3(place.at.x, place.y, place.at.y), place.radius, place.blend);
+            return y;
+        }
+
+        /// <summary>True if a point is on (or within <paramref name="margin"/> of) a new place or path.</summary>
+        static bool OnPlaceOrPath(float x, float z, float margin)
+        {
+            PlanIsland();
+            foreach (var place in islandPlaces)
+                if (new Vector2(x - place.at.x, z - place.at.y).magnitude < place.radius + margin) return true;
+            return DistanceToPaths(x, z) < 3f + margin;
+        }
+
+        /// <summary>
+        /// Paths are cut and filled to their smoothed climb (see <see cref="ProfilePaths"/>), easing back into the
+        /// slope either side. The flat places are left as they are.
+        /// </summary>
+        static float LevelPaths(float y, float x, float z)
+        {
+            if (InFlatPlace(x, z)) return y;
+            float d = DistanceToPaths(x, z, out float surface);
+            if (d >= 8f) return y;
+            return Mathf.Lerp(y, surface, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8f, 2.5f, d)));
+        }
+
+        static Vector3 Ground(Vector2 p) => new Vector3(p.x, IslandHeightAt(p.x, p.y), p.y);
+        static Vector3 Ground(float x, float z) => new Vector3(x, IslandHeightAt(x, z), z);
+
+        // ------------------------------------------------------------------ Building them
+
+        static void BuildIslandPlaces()
+        {
+            PlanIsland();
+            var root = new GameObject("Island Places").transform;
+            BuildHarbourRow(root);
+            BuildFarm(root);
+            BuildLighthouse(root);
+            BuildWreckCove(root);
+            BuildSummit(root);
+            BuildSignposts(root);
+        }
+
+        static void BuildHarbourRow(Transform parent)
+        {
+            var root = new GameObject("Harbour Row").transform;
+            root.SetParent(parent, false);
+            var wood = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
+            var roof = Mat("RoofSlate", new Color(0.25f, 0.27f, 0.32f));
+
+            // The fish market (modelled): an open shed facing the path to the north, fish on ice along the counter.
+            var market = Prop("SM_FishMarket", root, Ground(40f, -165f), 0f, 1f, PropCollider.Box);
+            if (market != null)
+            {
+                market.name = "Fish Market";
+                // Lettering on the hanging board under the front beam (the board is at (0, 2.25, 1.85) in the model).
+                var sign = new GameObject("Sign Text").AddComponent<TextMesh>();
+                sign.transform.SetParent(market.transform, false);
+                sign.transform.SetLocalPositionAndRotation(new Vector3(0f, 2.25f, 1.9f), Quaternion.Euler(0f, 180f, 0f));
+                sign.text = "FISH MARKET";
+                sign.anchor = TextAnchor.MiddleCenter;
+                sign.characterSize = 0.06f;
+                sign.fontSize = 48;
+                sign.fontStyle = FontStyle.Bold;
+                sign.color = new Color(0.22f, 0.14f, 0.08f);
+                var monger = Person("SM_CandidateBig", "Fishmonger", market.transform, market.transform.TransformPoint(new Vector3(0f, 0f, 0.2f)), 0f, 14, false);
+                if (monger != null) Talker(monger, Villager.Role.Generic, "Fishmonger", 45);
+            }
+
+            // Net racks drying between the market and the jetty.
+            for (int i = 0; i < 3; i++)
+                Prop("SM_NetRack", root, Ground(46.5f + i * 3.4f, -168.5f + i * 0.4f), 180f + 6f * i, 1f, PropCollider.Box);
+
+            // The boathouse: weathered planks, a slate roof, its doors on the water; a rowboat drawn up in front.
+            var planks = Mat("BoathousePlanks", new Color(0.52f, 0.45f, 0.36f));
+            var boathouse = Prop("SM_HouseB", root, Ground(30f, -171f), 180f, 1.1f, PropCollider.Box,
+                new Dictionary<string, Material> { { "Plaster", planks }, { "Roof", roof } });
+            if (boathouse != null) boathouse.name = "Boathouse";
+            var beached = Prop("SM_Rowboat", root, Ground(29f, -178f), 170f, 1f, PropCollider.Box);
+            if (beached != null) beached.transform.rotation = Quaternion.Euler(-4f, 170f, 8f);
+
+            // A second, smaller jetty (built like the main pier) with a rowboat and a fishing boat tied up.
+            var jetty = Empty("Small Jetty", root, new Vector3(50f, 0f, -182f), 0f).transform;
+            Prim(PrimitiveType.Cube, "Deck", jetty, new Vector3(0f, 1.1f, -9f), new Vector3(2.4f, 0.22f, 18f), wood);
+            for (float z = 0f; z <= 18f; z += 4.5f)
+                foreach (float x in new[] { -1.1f, 1.1f })
+                    Prim(PrimitiveType.Cylinder, "Pile", jetty, new Vector3(x, -0.6f, -z), new Vector3(0.26f, 2.2f, 0.26f), wood, false);
+            Prop("SM_LampPost", jetty, new Vector3(-1f, 1.21f, -16f), 90f, 0.9f, PropCollider.None, local: true);
+            Prop("SM_Crate", jetty, new Vector3(0.7f, 1.21f, -4f), 15f, 1f, PropCollider.Box, local: true);
+            Afloat(Prop("SM_Rowboat", jetty, new Vector3(2.5f, 0.25f, -13f), 5f, 1f, PropCollider.Box, local: true), 1f, 1.3f);
+            Afloat(Prop("SM_FishingBoat", jetty, new Vector3(-4.8f, 0.45f, -14f), 180f, 0.9f, PropCollider.Box, local: true), 0.9f, 1f);
+        }
+
+        static void BuildFarm(Transform parent)
+        {
+            var center = Ground(FarmCenter);
+            var root = Empty("Farm", parent, center, 0f).transform;
+
+            // Three fields (modelled rows of greens and wheat), each fenced along its long sides.
+            foreach (var (offset, isWheat) in new[] { (new Vector3(-8f, 0f, -9f), false), (new Vector3(7f, 0f, -11f), true), (new Vector3(-9f, 0f, 8f), false) })
+            {
+                var field = Prop(isWheat ? "SM_FieldWheat" : "SM_FieldVeg", root, offset, 0f, 1f, PropCollider.None, local: true);
+                if (field == null) continue;
+                foreach (float z in new[] { -4.4f, 4.4f })
+                    for (int k = 0; k < 4; k++)
+                        Prop("SM_FenceSection", field.transform, new Vector3(-4.5f + 3f * k, 0f, z), 0f, 1f, PropCollider.Box, local: true);
+            }
+
+            // The barn: a big house, barn-red, facing the path in from the west.
+            var barnRed = Mat("BarnRed", new Color(0.56f, 0.18f, 0.13f));
+            var barnRoof = Mat("RoofSlate", new Color(0.25f, 0.27f, 0.32f));
+            var barn = Prop("SM_HouseA", root, new Vector3(13f, 0f, 9f), -90f, 1.35f, PropCollider.Box,
+                new Dictionary<string, Material> { { "Plaster", barnRed }, { "Roof", barnRoof } }, local: true);
+            if (barn != null) barn.name = "Barn";
+            Prop("SM_Haystack", root, new Vector3(7.5f, 0f, 15f), 20f, 1f, PropCollider.Box, local: true);
+            Prop("SM_Haystack", root, new Vector3(9.5f, 0f, 18.5f), -35f, 0.9f, PropCollider.Box, local: true);
+
+            // The windmill (modelled); its sails are a separate model, turned by Spin about the windshaft.
+            var mill = Prop("SM_Windmill", root, new Vector3(3f, 0f, 17f), -110f, 1f, PropCollider.Mesh, local: true);
+            if (mill != null)
+            {
+                mill.name = "Windmill";
+                var sails = Prop("SM_WindmillSails", mill.transform, new Vector3(0f, 7.6f, 2.55f), 0f, 1f, PropCollider.None, local: true);
+                if (sails != null)
+                {
+                    foreach (var t in sails.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+                    sails.AddComponent<Spin>().Configure(Vector3.forward, 24f);
+                }
+            }
+
+            // A scarecrow in the wheat, and the farmer about the yard.
+            Prop("SM_Scarecrow", root, new Vector3(7f, 0f, -11f), 20f, 1f, PropCollider.Trunk, local: true);
+            var farmer = Person("SM_Candidate", "Farmer", root, center + new Vector3(2f, 0f, 2f), 250f, 16, false);
+            if (farmer != null)
+            {
+                farmer.AddComponent<Wanderer>().Configure(8f, 1.1f, new Vector2(5f, 12f), 0.5f);
+                Talker(farmer, Villager.Role.Generic, "Farmer", 46);
+            }
+        }
+
+        static void BuildLighthouse(Transform parent)
+        {
+            var center = Ground(lighthouseAt);
+            // The door looks back inland, towards the path.
+            float yaw = Mathf.Atan2(-lighthouseAt.x, -lighthouseAt.y) * Mathf.Rad2Deg;
+            var root = Empty("Lighthouse Point", parent, center, yaw).transform;
+
+            var tower = Prop("SM_Lighthouse", root, Vector3.zero, 0f, 1f, PropCollider.Mesh, local: true);
+            // The lantern room's glass is the model's "Lamp" slot: it brightens after dark (NightLight) as two beams sweep round.
+            Renderer glass = null;
+            int glassSlot = -1;
+            if (tower != null)
+                foreach (var r in tower.GetComponentsInChildren<MeshRenderer>())
+                {
+                    int slot = System.Array.FindIndex(r.sharedMaterials, mat => mat != null && mat.name == "PropLamp");
+                    if (slot >= 0) { glass = r; glassSlot = slot; break; }
+                }
+            var pivot = Empty("Beam Pivot", root, new Vector3(0f, 19.4f, 0f), 0f, true).transform;
+            pivot.gameObject.AddComponent<Spin>().Configure(Vector3.up, 36f);
+            for (int i = 0; i < 2; i++)
+            {
+                var beam = new GameObject($"Beam {i + 1}").AddComponent<Light>();
+                beam.transform.SetParent(pivot, false);
+                beam.transform.localRotation = Quaternion.Euler(6f, 180f * i, 0f);
+                beam.type = LightType.Spot;
+                beam.range = 150f;
+                beam.spotAngle = 16f;
+                beam.color = new Color(1f, 0.93f, 0.75f);
+                beam.shadows = LightShadows.None;
+                beam.enabled = false;
+                beam.gameObject.AddComponent<NightLight>().Configure(beam, i == 0 ? glass : null, i == 0 ? glassSlot : -1);
+            }
+
+            // The keeper's cottage beside it, a bench looking out to sea.
+            var white = Mat("LighthouseWhite", new Color(0.92f, 0.91f, 0.88f));
+            var red = Mat("LighthouseRed", new Color(0.7f, 0.15f, 0.12f));
+            var cottage = Prop("SM_HouseC", root, new Vector3(-6.5f, 0f, 2.5f), 30f, 0.9f, PropCollider.Box,
+                new Dictionary<string, Material> { { "Plaster", white }, { "Roof", red } }, local: true);
+            if (cottage != null) cottage.name = "Keeper's Cottage";
+            var bench = Empty("Bench", root, new Vector3(3.5f, 0f, -4f), 0f, true); // facing out to sea
+            StationProps.Bench(bench);
+        }
+
+        static void BuildWreckCove(Transform parent)
+        {
+            var root = new GameObject("Shipwreck Cove").transform;
+            root.SetParent(parent, false);
+            var rng = new System.Random(808);
+            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+
+            // The wreck: the old fishing boat on its side in the shallows, mast snapped.
+            var wreck = Prop("SM_FishingBoat", root, new Vector3(wreckAt.x, -1.1f, wreckAt.y), wreckYaw, 1.25f, PropCollider.Box,
+                new Dictionary<string, Material>
+                {
+                    { "Hull", Mat("WreckHull", new Color(0.24f, 0.27f, 0.28f)) }, { "HullWhite", Mat("WreckPaint", new Color(0.55f, 0.53f, 0.48f)) },
+                    { "Bottom", Mat("WreckBottom", new Color(0.3f, 0.16f, 0.12f)) },
+                });
+            if (wreck != null)
+            {
+                wreck.name = "Wreck";
+                wreck.transform.rotation = Quaternion.Euler(-7f, wreckYaw, 26f);
+            }
+            // The snapped mast, washed against the hull.
+            var mast = Prop("SM_Driftwood2", root, new Vector3(wreckAt.x, -0.2f, wreckAt.y) + Quaternion.Euler(0f, wreckYaw, 0f) * new Vector3(2.5f, 0f, -3f), wreckYaw + 40f, 1.3f, PropCollider.None);
+            if (mast != null) mast.transform.rotation = Quaternion.Euler(-18f, wreckYaw + 40f, 6f);
+
+            // Driftwood, rocks and the odd washed-up barrel along the beach.
+            var rock = SceneLook.Mat("Rock", new Color(0.44f, 0.45f, 0.44f), 0.15f);
+            var rockMesh = SceneLook.RockMesh();
+            var along = new Vector2(-wreckShore.y, wreckShore.x).normalized;
+            var outward = wreckShore.normalized;
+            for (int i = 0; i < 10; i++)
+            {
+                var p = wreckShore + along * R(-22f, 22f) + outward * R(-6f, 2f);
+                Prop(i % 2 == 0 ? "SM_Driftwood1" : "SM_Driftwood2", root, Ground(p) + Vector3.down * 0.1f, R(0f, 360f), R(0.7f, 1.1f), PropCollider.None);
+            }
+            for (int i = 0; i < 9; i++)
+            {
+                var p = wreckShore + along * R(-28f, 28f) + outward * R(-2f, 10f);
+                var at = Ground(p) + Vector3.up * R(-0.4f, 0f);
+                var go = SceneLook.Part(root, "Rock", rockMesh, rock, at, new Vector3(R(1.2f, 3.5f), R(0.8f, 2.4f), R(1.2f, 3.5f)), Quaternion.Euler(R(-10f, 10f), R(0f, 360f), R(-10f, 10f)));
+                go.AddComponent<MeshCollider>().sharedMesh = rockMesh;
+            }
+            Prop("SM_Barrel", root, Ground(wreckShore + along * 5f - outward * 3f), 40f, 1f, PropCollider.Box).transform.rotation = Quaternion.Euler(90f, 40f, 0f);
+            Prop("SM_Crate", root, Ground(wreckShore - along * 4f - outward * 4f), 15f);
+
+            // An old jetty out from the beach to fish from.
+            float yaw = Mathf.Atan2(outward.x, outward.y) * Mathf.Rad2Deg;
+            var jetty = Empty("Old Jetty", root, new Vector3(wreckShore.x, 0f, wreckShore.y) - (Vector3)(new Vector3(along.x, 0f, along.y) * 8f), yaw).transform;
+            var plank = Mat("PierWood", new Color(0.42f, 0.32f, 0.22f));
+            Prim(PrimitiveType.Cube, "Deck", jetty, new Vector3(0f, 0.75f, 5f), new Vector3(1.8f, 0.18f, 12f), plank);
+            for (float z = 0f; z <= 10f; z += 3.3f)
+                foreach (float x in new[] { -0.8f, 0.8f })
+                    Prim(PrimitiveType.Cylinder, "Pile", jetty, new Vector3(x, -0.6f, z + 0.5f), new Vector3(0.22f, 1.8f, 0.22f), plank, false);
+            var fishing = Empty("Fishing Spot (cove)", jetty, new Vector3(0f, 0.85f, 10.4f), 0f, true);
+            var spot = fishing.AddComponent<FishingSpot>();
+            SetString(spot, "displayName", "Fishing Spot");
+            SetFloat(spot, "interactRadius", 2.2f);
+            SetFloat(spot, "waterY", -0.45f);
+        }
+
+        static void BuildSummit(Transform parent)
+        {
+            var center = Ground(SummitCenter);
+            // The lookout's opening faces back down the last stretch of the trail.
+            var last = islandPaths[4][islandPaths[4].Length - 2] - SummitCenter;
+            var root = Empty("Summit Lookout", parent, center, Mathf.Atan2(last.x, last.y) * Mathf.Rad2Deg).transform;
+            Prop("SM_Lookout", root, Vector3.zero, 0f, 1f, PropCollider.Mesh, local: true);
+            // The shrine stands at the back of the platform, its gate towards the arriving trail.
+            Prop("SM_Shrine", root, new Vector3(0f, 0.31f, -2.2f), 0f, 1f, PropCollider.Mesh, local: true);
+            var bench = Empty("Bench", root, new Vector3(2.6f, 0.31f, 1.2f), 135f, true);
+            StationProps.Bench(bench);
+            WorldSignBoard(root, "WHALE COVE SUMMIT", new Vector3(-3.4f, 0.31f, 2.6f), 160f);
+        }
+
+        /// <summary>A signpost with one arm bearing <paramref name="text"/> on both faces.</summary>
+        static void WorldSignBoard(Transform parent, string text, Vector3 localPosition, float yaw)
+        {
+            var at = Empty("Sign", parent, localPosition, yaw, true).transform;
+            Prop("SM_SignPost", at, Vector3.zero, 0f, 1f, PropCollider.Trunk, local: true);
+            SignArm(at, text, 2.3f, 0f);
+        }
+
+        /// <summary>Fingerposts where the paths fork: one arm per destination, pointing down its path.</summary>
+        static void BuildSignposts(Transform parent)
+        {
+            var root = new GameObject("Signposts").transform;
+            root.SetParent(parent, false);
+            var p = islandPaths;
+            Vector2 Toward(Vector2[] path, int from) => path[from + 1] - path[from];
+            Fingerpost(root, new Vector2(12f, -151f), ("HARBOUR ROW", Toward(p[0], 1)), ("VILLAGE", new Vector2(-1f, 0f)));
+            Fingerpost(root, p[1][0] + new Vector2(1.5f, 2f), ("LIGHTHOUSE", Toward(p[1], 0)), ("VILLAGE", new Vector2(-1f, 0.3f)));
+            Fingerpost(root, new Vector2(8f, -97f), ("FARM", new Vector2(1f, 0f)), ("TRAINING GYM", new Vector2(0.2f, 1f)), ("VILLAGE", new Vector2(-0.2f, -1f)));
+            Fingerpost(root, new Vector2(-12f, -150f), ("SHIPWRECK COVE", Toward(p[3], 1)), ("VILLAGE", new Vector2(1f, 0f)));
+            Fingerpost(root, new Vector2(7.5f, 23f), ("SUMMIT", Toward(p[4], 1)), ("TRAINING GYM", new Vector2(0f, -1f)));
+        }
+
+        static void Fingerpost(Transform parent, Vector2 at, params (string text, Vector2 direction)[] arms)
+        {
+            var post = Empty("Fingerpost", parent, Ground(at), 0f).transform;
+            Prop("SM_SignPost", post, Vector3.zero, 0f, 1f, PropCollider.Trunk, local: true);
+            for (int i = 0; i < arms.Length; i++)
+            {
+                var d = arms[i].direction.normalized;
+                // The arm model points along its local -X (Blender's +X): turn that down the path.
+                SignArm(post, arms[i].text, 2.45f - i * 0.38f, Mathf.Atan2(d.y, -d.x) * Mathf.Rad2Deg);
+            }
+        }
+
+        /// <summary>One modelled fingerpost arm (SM_SignArm) at a height on a post, lettered on both faces.</summary>
+        static void SignArm(Transform post, string text, float height, float yaw)
+        {
+            var arm = Prop("SM_SignArm", post, new Vector3(0f, height, 0f), yaw, 1f, PropCollider.None, local: true);
+            if (arm == null) return;
+            float size = text.Length > 11 ? 0.022f : 0.028f;
+            // The board's faces are 0.025 m either side of the arm, centred 0.85 m out along -X.
+            WorldSign(arm.transform, text, new Vector3(-0.85f, 0f, -0.035f), size, 0f);
+            WorldSign(arm.transform, text, new Vector3(-0.85f, 0f, 0.035f), size, 180f);
+        }
+    }
+}

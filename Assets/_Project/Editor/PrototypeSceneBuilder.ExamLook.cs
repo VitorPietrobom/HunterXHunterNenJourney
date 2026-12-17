@@ -64,7 +64,7 @@ namespace HunterAwakening.EditorTools
             }
             for (float x = -19f; x <= 19f; x += R(2.8f, 4.5f))
             {
-                Boulder(new Vector3(x, 0f, -15.6f), R(1.6f, 2.6f), true);
+                if (Mathf.Abs(x) > 4.5f) Boulder(new Vector3(x, 0f, -15.6f), R(1.6f, 2.6f), true); // clear of the arrival lift
                 Boulder(new Vector3(x, 13f, -18f), R(3f, 5f), false);
                 if (Mathf.Abs(x) > 7f) Boulder(new Vector3(x, 13f, 17f), R(3f, 5f), false);
             }
@@ -75,6 +75,7 @@ namespace HunterAwakening.EditorTools
             var ribStone = Mat("ExamStoneDark", new Color(0.28f, 0.27f, 0.26f));
             for (float z = TunnelStart + 5f; z < TunnelStart + TunnelLength; z += 10f)
             {
+                if (InCavern(z)) continue;
                 var rib = Empty("Rib", tunnel, new Vector3(0f, 0f, z), 0f).transform;
                 Prim(PrimitiveType.Cube, "Post", rib, new Vector3(-TunnelWidth / 2f + 0.25f, TunnelHeight / 2f, 0f), new Vector3(0.5f, TunnelHeight, 0.7f), ribStone, false);
                 Prim(PrimitiveType.Cube, "Post", rib, new Vector3(TunnelWidth / 2f - 0.25f, TunnelHeight / 2f, 0f), new Vector3(0.5f, TunnelHeight, 0.7f), ribStone, false);
@@ -209,6 +210,7 @@ namespace HunterAwakening.EditorTools
             for (float z = swampStart + 3f; z < end; z += 0.62f)
             {
                 if (Mathf.Abs(z - BeastClearing(swampStart).z) < 13f) continue; // the clearing is open ground
+                if (z > TowerCenter.z - CausewayFromTower) break; // the causeway takes over across the lake
                 var p = Prim(PrimitiveType.Cube, "Plank", walk, new Vector3(R(-0.04f, 0.04f), SwampY + 0.06f, z), new Vector3(2.4f, 0.08f, 0.5f), plank, false);
                 p.transform.localRotation = Quaternion.Euler(0f, R(-2.5f, 2.5f), 0f);
                 if (Mathf.Repeat(z - swampStart, 6.2f) < 0.62f)

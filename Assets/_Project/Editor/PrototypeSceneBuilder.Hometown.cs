@@ -7,7 +7,8 @@ namespace HunterAwakening.EditorTools
     /// <summary>
     /// Whale Cove, the hometown: an island (a sculpted Unity terrain) with a fishing village around a plaza by the
     /// harbour cove in the south, the training yard on a plateau inland, forest over the hills and a mountain in the
-    /// north. The ferry leaves from the end of the pier; the Hunter Exam booth stands on the plaza.
+    /// north. The ferry leaves from the end of the pier; the Hunter Exam booth stands on the plaza. Further afield
+    /// (PrototypeSceneBuilder.HometownPlaces): Harbour Row, the farm, Lighthouse Point, Shipwreck Cove and the summit.
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
@@ -48,6 +49,7 @@ namespace HunterAwakening.EditorTools
             IslandGrass(terrain);
             ShoreFoam(IslandHeightAt, 262f, _ => false);
             Villagers();
+            BuildIslandPlaces(); // before the market, which lights every lamp post
             BuildMarket();
             new GameObject("Day Night").AddComponent<DayNight>();
             GullFlock("Gulls (harbour)", PierStart + new Vector3(0f, 0f, -18f), 8, 30f, 16f);
@@ -101,16 +103,27 @@ namespace HunterAwakening.EditorTools
             return Mathf.Lerp(-7f, hills + mountain + ridge, land);
         }
 
-        static float IslandHeightAt(float x, float z)
+        /// <summary>Island height with the flat places and the harbour carved in, before roads and paths.</summary>
+        static float IslandBaseHeight(float x, float z)
         {
             float y = IslandShape(x, z);
             y = Carve(y, x, z, VillageCenter, VillageRadius, 22f);
             y = Carve(y, x, z, YardCenter, YardRadius, 26f);
             y = Carve(y, x, z, NenGroundsCenter, NenGroundsRadius, 18f);
+            y = CarvePlaces(y, x, z);
             // The harbour: below the plaza the shore drops to a beach and into the cove.
             float harbour = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(75f, 50f, Mathf.Abs(x)));
             float beach = Mathf.Lerp(2.4f, -3.5f, Mathf.InverseLerp(-178f, -200f, z));
             if (z < -170f) y = Mathf.Lerp(y, Mathf.Min(y, beach), harbour);
+            return y;
+        }
+
+        static float IslandHeightAt(float x, float z) => LevelPaths(IslandHeightBeforePaths(x, z), x, z);
+
+        /// <summary>The island with the flat places, the harbour and the gym road, before the paths are cut in.</summary>
+        static float IslandHeightBeforePaths(float x, float z)
+        {
+            float y = IslandBaseHeight(x, z);
             // The road eases into the slope between the two.
             float road = DistanceToRoad(x, z);
             if (road < 9f)
@@ -240,7 +253,9 @@ namespace HunterAwakening.EditorTools
                     float rock = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 38f, slope)) + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 55f, y)) * 0.6f;
                     float plaza = new Vector2(x - VillageCenter.x, z - VillageCenter.z).magnitude;
                     float dirt = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.5f, 2.5f, DistanceToRoad(x, z)))
-                                 + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 12f, plaza));
+                                 + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3.2f, 1.6f, DistanceToPaths(x, z)))
+                                 + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 12f, plaza))
+                                 + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(10f, 7f, new Vector2(x - HarbourRowCenter.x, z - HarbourRowCenter.y).magnitude));
                     rock = Mathf.Clamp01(rock);
                     dirt = Mathf.Clamp01(dirt) * (1f - rock);
                     sand = sand * (1f - dirt);
@@ -471,6 +486,8 @@ namespace HunterAwakening.EditorTools
                 if (new Vector2(p.x - YardCenter.x, p.z - YardCenter.z).magnitude < YardRadius + margin) return false;
                 if (new Vector2(p.x - NenGroundsCenter.x, p.z - NenGroundsCenter.z).magnitude < NenGroundsRadius + margin) return false;
                 if (DistanceToRoad(p.x, p.z) < 6f + margin * 0.3f) return false;
+                if (OnPlaceOrPath(p.x, p.z, margin)) return false;
+                if (new Vector2(p.x - wreckAt.x, p.z - wreckAt.y).magnitude < 12f + margin) return false;
                 return p.z > PierStart.z + 6f || Mathf.Abs(p.x) > 20f;
             }
 
