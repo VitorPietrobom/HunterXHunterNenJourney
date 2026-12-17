@@ -46,6 +46,9 @@ namespace HunterAwakening
             public TechniqueMeta[] techniques;
             /// <summary>The passive reactions the script defines (on_hit, on_kill, …).</summary>
             public string[] passives;
+            /// <summary>The aura the script gives its Hunter (hatsu.aura = { color, temper, size }), where it says.</summary>
+            public Color? auraColor;
+            public float? auraTemper, auraSize;
 
             /// <summary>One line for the UI: cost, cooldown, techniques and passives.</summary>
             public string Summary()
@@ -359,6 +362,13 @@ namespace HunterAwakening
                 techniques = techniques.ToArray(),
                 passives = passives.ToArray(),
             };
+            var aura = t.Get("aura");
+            if (aura.Type == DataType.Table)
+            {
+                if (TryColor(aura.Table.Get("color"), out var auraColor)) meta.auraColor = auraColor;
+                if (aura.Table.Get("temper").Type == DataType.Number) meta.auraTemper = Mathf.Clamp01((float)aura.Table.Get("temper").Number);
+                if (aura.Table.Get("size").Type == DataType.Number) meta.auraSize = Mathf.Clamp((float)aura.Table.Get("size").Number, 0.8f, 1.25f);
+            }
             return true;
         }
 
@@ -808,6 +818,18 @@ namespace HunterAwakening
         }
 
         Color AuraColor => P.Hunter.auraColor;
+
+        /// <summary>A colour from "#rrggbb", a colour name, or {r, g, b} (0–1 or 0–255).</summary>
+        static bool TryColor(DynValue v, out Color c)
+        {
+            c = default;
+            if (v.Type == DataType.String) return ColorUtility.TryParseHtmlString(v.String.Trim(), out c);
+            if (v.Type != DataType.Table) return false;
+            float r = Opt(v, "r", 1f), g = Opt(v, "g", 1f), b = Opt(v, "b", 1f);
+            if (r > 1f || g > 1f || b > 1f) { r /= 255f; g /= 255f; b /= 255f; }
+            c = new Color(Mathf.Clamp01(r), Mathf.Clamp01(g), Mathf.Clamp01(b));
+            return true;
+        }
 
         /// <summary>A colour from "#rrggbb", a colour name, or {r, g, b} (0–1 or 0–255); the aura colour otherwise.</summary>
         Color ParseColor(DynValue v)

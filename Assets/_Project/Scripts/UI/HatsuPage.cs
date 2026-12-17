@@ -195,6 +195,7 @@ namespace HunterAwakening
                     if (!string.IsNullOrEmpty(meta.description))
                         hunter.hatsuDescription = meta.description + (string.IsNullOrEmpty(meta.vow) ? "" : $" Vow: {meta.vow}");
                     hunter.hatsuVow = meta.vow ?? "";
+                    HatsuLibrary.ApplyAura(hunter, meta); // hatsu.aura: your aura's own colour, temper and size
                     runtime?.Reload();
                     session.Save();
                     status = $"<color=#66dd77>Saved.</color> {meta.name} is ready.";

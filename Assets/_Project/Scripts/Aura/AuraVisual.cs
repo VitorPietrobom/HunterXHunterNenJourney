@@ -485,6 +485,10 @@ namespace HunterAwakening
             if (!ready) return;
             AuraLook look = aura.Look;
             float presence = aura.RenPresence;
+            // A Hunter's own aura: bigger or smaller, calmer or wilder than anyone else's.
+            var own = aura as AuraController;
+            float temper = own != null ? own.Temper : 0.5f;
+            if (own != null) presence *= own.SizeFactor;
 
             // Raising Ren erupts; a broken Ren bursts apart.
             if (aura.RenActive && !lastRenActive) Erupt(presence);
@@ -492,7 +496,7 @@ namespace HunterAwakening
             lastRenActive = aura.RenActive;
             lastLook = look;
 
-            Look target = TargetLook(look, presence, aura.LookStrength);
+            Look target = Temperament(TargetLook(look, presence, aura.LookStrength), temper);
             float blend = 1f - Mathf.Exp(-(target.alpha > current.alpha ? blendIn : blendOut) * dt);
             current = Look.Lerp(current, target, blend);
             flash = Mathf.MoveTowards(flash, 0f, dt * 3f);
@@ -621,6 +625,19 @@ namespace HunterAwakening
 
         /// <summary>a + b·p up to the knee, then a gentler <paramref name="tail"/> slope beyond it.</summary>
         static float Grow(float p, float a, float b, float knee, float tail) => a + b * Mathf.Min(p, knee) + tail * Mathf.Max(0f, p - knee);
+
+        /// <summary>A calm aura flows slow and smooth; a wild one flickers, leaps and streams off fast.</summary>
+        static Look Temperament(Look l, float temper)
+        {
+            float k = Mathf.Clamp01(temper) - 0.5f;
+            l.turbulence *= 1f + 1.2f * k;
+            l.rise *= 1f + 0.5f * k;
+            l.speed *= 1f + 0.6f * k;
+            l.flameHeight *= 1f + 0.6f * k;
+            l.surfaceRate *= 1f + 0.4f * k;
+            l.life *= 1f - 0.4f * k;
+            return l;
+        }
 
         static Look TargetLook(AuraLook look, float presence, float strength)
         {

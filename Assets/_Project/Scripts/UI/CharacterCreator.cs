@@ -326,10 +326,18 @@ namespace HunterAwakening
 
         void Conclude()
         {
-            HatsuLibrary.Author(profile, picks);
+            var chosenColor = profile.auraColor;
+            HatsuLibrary.Author(profile, picks); // reads their aura too: its colour, temper and size
             profile.interviewAnswers.Clear();
             for (int i = 0; i < picks.Count; i++) profile.interviewAnswers.Add(HatsuLibrary.Interview[i].answers[picks[i]].text);
-            if (autoColor) profile.auraColor = HatsuLibrary.TypeColor(profile.nenType);
+            if (!autoColor)
+            {
+                // They picked the colour themselves: it wins, in the script too.
+                string read = "'#" + ColorUtility.ToHtmlStringRGB(profile.auraColor) + "'", mine = "'#" + ColorUtility.ToHtmlStringRGB(chosenColor) + "'";
+                profile.hatsuSource = profile.hatsuSource.Replace("color = " + read, "color = " + mine);
+                profile.generatedSource = profile.hatsuSource;
+                profile.auraColor = chosenColor;
+            }
             codeScroll = Vector2.zero;
             page = Page.Result;
         }
@@ -439,8 +447,10 @@ namespace HunterAwakening
             GUI.enabled = importOk;
             if (GUI.Button(new Rect(r.xMax - 26 - 220, r.yMax - 50, 220, 34), importOk ? "Pour your aura" : "Check it first", HudGui.PrimaryButton))
             {
-                HatsuLibrary.Adopt(profile, imported, importMeta);
-                if (autoColor) profile.auraColor = HatsuLibrary.TypeColor(profile.nenType);
+                var chosenColor = profile.auraColor;
+                HatsuLibrary.Adopt(profile, imported, importMeta); // takes the aura the AI gave them, if it did
+                if (!autoColor) profile.auraColor = chosenColor;
+                else if (!importMeta.auraColor.HasValue) profile.auraColor = HatsuLibrary.TypeColor(profile.nenType);
                 profile.interviewAnswers.Clear();
                 profile.interviewAnswers.Add("(interviewed by the player's own AI)");
                 Finish(profile);
@@ -464,6 +474,14 @@ namespace HunterAwakening
                 float readH = HudGui.Wrap.CalcHeight(new GUIContent($"<i>“{reading}”</i>"), half);
                 GUI.Label(new Rect(x, y + 20, half, readH), $"<i>“{reading}”</i>", HudGui.Wrap);
                 y += 30f + readH;
+            }
+            {
+                string aura = HatsuLibrary.AuraReading(profile.auraColor, profile.auraTemper, profile.auraSize);
+                string shown = $"<color=#{ColorUtility.ToHtmlStringRGB(Color.Lerp(profile.auraColor, Color.white, 0.25f))}>■</color> {aura}";
+                GUI.Label(new Rect(x, y, half, 20), "YOUR AURA", HudGui.Section);
+                float auraH = HudGui.Wrap.CalcHeight(new GUIContent(shown), half);
+                GUI.Label(new Rect(x, y + 20, half, auraH), shown, HudGui.Wrap);
+                y += 30f + auraH;
             }
             GUI.Label(new Rect(x, y, half, 20), "WATER DIVINATION", HudGui.Section);
             GUI.Label(new Rect(x, y + 20, half, 40), $"<i>{HatsuLibrary.Divination(profile.nenType)}</i>  You are a{(profile.nenType == NenType.Enhancer ? "n" : "")} <b>{profile.nenType}</b>.", HudGui.Wrap);

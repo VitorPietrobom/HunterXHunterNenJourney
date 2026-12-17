@@ -234,6 +234,50 @@ namespace HunterAwakening.Tests
         }
 
         [Test]
+        public void Interview_ReadsYourOwnAura()
+        {
+            var rng = new System.Random(11);
+            var colours = new System.Collections.Generic.Dictionary<NenType, System.Collections.Generic.HashSet<string>>();
+            float minTemper = 1f, maxTemper = 0f;
+            for (int run = 0; run < 150; run++)
+            {
+                var picks = new System.Collections.Generic.List<int>();
+                foreach (var q in HatsuLibrary.Interview) picks.Add(rng.Next(q.answers.Length));
+                var hunter = new HunterProfile { custom = true, name = "Aura" + run };
+                HatsuLibrary.Author(hunter, picks);
+
+                // The script carries the aura, and saving it gives the Hunter that aura.
+                StringAssert.Contains("aura = { color = '#", hunter.hatsuSource);
+                Assert.IsTrue(HatsuRuntime.Validate(hunter.hatsuSource, out var meta, out var error), error);
+                Assert.IsTrue(meta.auraColor.HasValue && meta.auraTemper.HasValue && meta.auraSize.HasValue);
+                var other = new HunterProfile { custom = true };
+                HatsuLibrary.ApplyAura(other, meta);
+                Assert.AreEqual(ColorUtility.ToHtmlStringRGB(hunter.auraColor), ColorUtility.ToHtmlStringRGB(other.auraColor));
+                Assert.AreEqual(hunter.auraTemper, other.auraTemper, 1e-4f);
+                Assert.That(hunter.auraSize, Is.InRange(0.8f, 1.25f));
+                StringAssert.Contains(" aura, ", HatsuLibrary.AuraReading(hunter.auraColor, hunter.auraTemper, hunter.auraSize));
+
+                if (!colours.ContainsKey(hunter.nenType)) colours[hunter.nenType] = new System.Collections.Generic.HashSet<string>();
+                colours[hunter.nenType].Add(ColorUtility.ToHtmlStringRGB(hunter.auraColor));
+                minTemper = Mathf.Min(minTemper, hunter.auraTemper);
+                maxTemper = Mathf.Max(maxTemper, hunter.auraTemper);
+            }
+            // Two people of the same type don't share one preset colour, and tempers range from calm to wild.
+            foreach (var kv in colours) if (kv.Key != NenType.Specialist) Assert.Greater(kv.Value.Count, 3, kv.Key + " auras all look alike");
+            Assert.Less(minTemper, 0.45f);
+            Assert.Greater(maxTemper, 0.6f);
+
+            StringAssert.StartsWith("A deep violet aura, calm and steady", HatsuLibrary.AuraReading(new Color(0.45f, 0.2f, 0.62f), 0.2f, 0.85f));
+            StringAssert.Contains("wild", HatsuLibrary.AuraReading(new Color(1f, 0.4f, 0.1f), 0.9f, 1.2f));
+
+            // A script of the player's own can set it too.
+            string own = "hatsu = { name = 'X', aura = { color = '#A17BE8', temper = 0.3, size = 1.1 } }\nfunction hatsu.activate(power) end\n";
+            Assert.IsTrue(HatsuRuntime.Validate(own, out var m2, out var e2), e2);
+            Assert.AreEqual("A17BE8", ColorUtility.ToHtmlStringRGB(m2.auraColor.Value));
+            Assert.AreEqual(1.1f, m2.auraSize.Value, 1e-4f);
+        }
+
+        [Test]
         public void Interview_IsAboutThePersonNotTheirPowers()
         {
             var topics = new System.Collections.Generic.HashSet<string>();

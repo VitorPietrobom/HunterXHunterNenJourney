@@ -59,6 +59,11 @@ namespace HunterAwakening
         /// <summary>How large the aura burns now: its power at the chosen output (Ten, Ren and Ken all draw on it).</summary>
         public float RenPresence => Mathf.Max(0.3f, AuraPower * Output) * (OverrideActive ? overrideSize : 1f);
 
+        /// <summary>How this Hunter's aura moves: 0 calm .. 1 wild (0.5 for anyone without their own).</summary>
+        public float Temper => GameSession.Instance != null && P.IsCustomHunter ? Mathf.Clamp01(P.Hunter.auraTemper) : 0.5f;
+        /// <summary>How big it burns next to anyone else's of the same strength.</summary>
+        public float SizeFactor => GameSession.Instance != null && P.IsCustomHunter ? Mathf.Clamp(P.Hunter.auraSize, 0.8f, 1.25f) : 1f;
+
         // A Hatsu reshaping the aura for a while (nen.aura): another colour, a bigger or smaller blaze, or a flare
         // that shows it even when no technique is held.
         Color? overrideColor;
@@ -374,7 +379,7 @@ namespace HunterAwakening
                 AuraLook.Broken => brokenColor,
                 AuraLook.Ken => P.IsCustomHunter ? Color.Lerp(P.Hunter.auraColor, kenColor, 0.4f) : kenColor,
                 AuraLook.Ren => P.IsCustomHunter ? P.Hunter.auraColor : renColor,
-                AuraLook.Ten => tenColor,
+                AuraLook.Ten => P.IsCustomHunter ? Color.Lerp(P.Hunter.auraColor, tenColor, 0.45f) : tenColor,
                 _ => gyoColor
             };
             if (OverrideActive && overrideColor.HasValue && Look != AuraLook.Broken && Look != AuraLook.None)

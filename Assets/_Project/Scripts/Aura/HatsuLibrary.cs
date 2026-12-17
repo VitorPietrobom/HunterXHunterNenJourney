@@ -204,6 +204,98 @@ namespace HunterAwakening
         /// What Kite saw in them, in a sentence or two: the answers that point to their type first, then the rest of the
         /// picture (so the type reads as coming from who they are).
         /// </summary>
+        /// <summary>A Hunter's own aura: its colour, how it moves (0 calm .. 1 wild) and how big it burns.</summary>
+        public struct AuraIdentity
+        {
+            public Color color;
+            public float temper, size;
+        }
+
+        /// <summary>How hot each type's answers run: the fighters' blaze, the planners' still water.</summary>
+        static float Heat(NenType t) => t switch
+        {
+            NenType.Enhancer => 0.75f, NenType.Emitter => 0.8f, NenType.Transmuter => 0.6f,
+            NenType.Conjurer => 0.3f, NenType.Manipulator => 0.25f, _ => 0.5f,
+        };
+
+        /// <summary>
+        /// The aura the interview reads in someone: their type's colour, shaded toward the type they lean to next,
+        /// paler and brighter for someone who lives in a crowd, deeper for a loner, darker for someone with a line they
+        /// won't cross; calm or wild from how their answers run; bigger for the loud and the fierce.
+        /// </summary>
+        public static AuraIdentity AuraFor(IList<int> picks, NenType type)
+        {
+            var score = new Dictionary<NenType, int>();
+            float heat = 0f, weights = 0f;
+            int crowd = 0, fierce = 0, calm = 0;
+            bool vow = false;
+            for (int q = 0; q < Interview.Length && q < picks.Count; q++)
+            {
+                var a = Interview[q].answers[Mathf.Clamp(picks[q], 0, Interview[q].answers.Length - 1)];
+                score[a.type] = (score.TryGetValue(a.type, out int s) ? s : 0) + a.weight;
+                heat += Heat(a.type) * a.weight;
+                weights += a.weight;
+                switch (a.trait)
+                {
+                    case "group": crowd++; break;
+                    case "single": crowd--; break;
+                    case "blow": case "storm": fierce++; break;
+                    case "bind": case "strange": calm++; break;
+                    default: if (a.trait != null && a.trait.StartsWith("vow_")) vow = true; break;
+                }
+            }
+            var color = TypeColor(type);
+            int main = score.TryGetValue(type, out int m) ? Mathf.Max(1, m) : 1;
+            NenType? next = null;
+            foreach (var kv in score)
+                if (kv.Key != type && kv.Value > 0 && (next == null || kv.Value > score[next.Value])) next = kv.Key;
+            Color.RGBToHSV(color, out float h, out float sat, out float val);
+            if (next.HasValue)
+            {
+                // Lean the hue toward the next type's (round the colour wheel, so it stays vivid instead of muddy).
+                Color.RGBToHSV(TypeColor(next.Value), out float h2, out _, out _);
+                float d = Mathf.Repeat(h2 - h + 0.5f, 1f) - 0.5f;
+                float lean = (0.12f + 0.18f * Mathf.Clamp01((float)score[next.Value] / main)) * Mathf.Clamp01(0.25f / Mathf.Max(0.01f, Mathf.Abs(d)));
+                h = Mathf.Repeat(h + d * lean, 1f);
+            }
+            float social = Mathf.Clamp(crowd / 4f, -1f, 1f);
+            if (social > 0f) { sat *= 1f - 0.3f * social; val = Mathf.Min(1f, val + 0.1f * social); }
+            else { sat = Mathf.Min(1f, sat * (1f - 0.15f * social)); val *= 1f + 0.22f * social; }
+            if (vow) val *= 0.92f;
+            color = Color.HSVToRGB(h, Mathf.Clamp(sat, 0.25f, 1f), Mathf.Clamp(val, 0.45f, 1f));
+
+            float temper = Mathf.Clamp01((weights > 0f ? heat / weights : 0.5f) + 0.06f * (fierce - calm));
+            float size = Mathf.Clamp(1f + 0.12f * social + 0.2f * (temper - 0.5f), 0.8f, 1.25f);
+            return new AuraIdentity { color = color, temper = Round2(temper), size = Round2(size) };
+        }
+
+        static float Round2(float f) => Mathf.Round(f * 100f) / 100f;
+
+        /// <summary>The aura in words: "A deep violet aura, calm and steady, close to the skin."</summary>
+        public static string AuraReading(Color color, float temper, float size)
+        {
+            Color.RGBToHSV(color, out float h, out float s, out float v);
+            float deg = h * 360f;
+            string hue = s < 0.12f ? "silver-white"
+                : deg < 15f ? "red" : deg < 38f ? "orange" : deg < 52f ? "amber" : deg < 68f ? "golden" : deg < 150f ? "green"
+                : deg < 185f ? "teal" : deg < 212f ? "sky-blue" : deg < 248f ? "blue" : deg < 272f ? "indigo" : deg < 300f ? "violet"
+                : deg < 330f ? "magenta" : deg < 348f ? "rose" : "red";
+            string shade = s < 0.12f ? "" : v < 0.72f ? "deep " : s < 0.45f ? "pale " : "";
+            string moves = temper < 0.35f ? "calm and steady" : temper < 0.6f ? "even, with a slow sway"
+                         : temper < 0.8f ? "restless and flickering" : "wild, leaping like fire";
+            string reach = size < 0.93f ? ", close to the skin" : size > 1.08f ? ", and it fills the space around you" : "";
+            string article = "aeiou".IndexOf(char.ToLowerInvariant((shade + hue)[0])) >= 0 ? "An" : "A";
+            return $"{article} {shade}{hue} aura, {moves}{reach}.";
+        }
+
+        /// <summary>The aura a script gives its Hunter (hatsu.aura), where it says one.</summary>
+        public static void ApplyAura(HunterProfile hunter, HatsuRuntime.Meta meta)
+        {
+            if (meta.auraColor.HasValue) hunter.auraColor = meta.auraColor.Value;
+            if (meta.auraTemper.HasValue) hunter.auraTemper = meta.auraTemper.Value;
+            if (meta.auraSize.HasValue) hunter.auraSize = meta.auraSize.Value;
+        }
+
         public static string Reading(IList<int> picks, NenType type)
         {
             var toType = new List<string>();
@@ -304,7 +396,13 @@ namespace HunterAwakening
             sb.AppendLine($"  cooldown = {cooldown.ToString("0.#", inv)},     -- seconds before you can use it again");
             sb.AppendLine($"  charge = {charge.ToString("0.0", inv)},     -- seconds of holding V for full power (0 = instant)");
             sb.AppendLine($"  vow = \"{vow}\",");
+            var own = AuraFor(picks, type);
+            sb.AppendLine($"  aura = {{ color = '#{ColorUtility.ToHtmlStringRGB(own.color)}', temper = {own.temper.ToString("0.##", inv)}, size = {own.size.ToString("0.##", inv)} }},");
+            sb.AppendLine("  -- your aura, as the interview read you: its colour, how it moves (0 calm .. 1 wild), how big it burns (0.8 .. 1.25)");
             sb.AppendLine("}");
+            hunter.auraColor = own.color;
+            hunter.auraTemper = own.temper;
+            hunter.auraSize = own.size;
             sb.AppendLine();
             sb.AppendLine(VowCheck(vowKind));
             sb.Append(body);
@@ -683,7 +781,7 @@ THE INTERVIEW
 - Decide the type from their personality alone, weighing ALL their answers (not just the last ones), with the Hunter x Hunter personality chart: Enhancers are simple, determined and honest; Transmuters whimsical, unpredictable, a bit deceptive; Emitters quick-tempered and impulsive but quick to forgive; Conjurers high-strung, serious and observant; Manipulators logical, argumentative and go at their own pace; Specialists individualistic and charismatic (rare).
 
 THE RESULT
-When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part.
+When you have enough, tell them their Nen type and, in two or three sentences, which of their answers point to it (and what Water Divination would show). Then design their Hatsu yourself around that type and the whole person: its theme and look from what they love (someone who loves the sea might wield a shark-shaped blade; a musician's might be sound), how it behaves from their personality (a crowd-lover's reaches many foes, someone with a small close circle's binds one), its name, and a vow (a restriction that makes it stronger) that comes from what they value or would never do — the vow must be enforced by the code. When you reveal it, say which of their answers shaped each part. Their aura is theirs too: give the hatsu table aura = {{ color = '#rrggbb', temper = 0..1, size = 0.8..1.25 }} — a colour from their type shaded by who they are (what they love, their warmth or coolness), temper from how they live (0 calm and steady, 1 wild and leaping), size from how much space they take up (a quiet person's stays close to the skin, a loud one's fills the room) — and describe it in a sentence with the reveal.
 If the Hatsu conjures a weapon (or another object they'll see all the time: a chain, a shield, a creature), it's theirs, so let them shape it before you write the code: describe the look you have in mind in a sentence, then ask them to describe how they picture it — or to draw it on paper and send you a photo of the drawing. This is the one place they choose anything, and it is only the look, never the ability. Build what they describe or draw with weapon = {{ handle = ..., outline = ..., parts = ... }} (OWN DESIGN in the API): trace a drawing's silhouette faithfully point by point (along = out from the guard toward the tip, across + = the cutting edge), match its proportions, pick the handle closest to the drawn hilt, and add the details (teeth, fins, eyes, gems, a round guard) as parts. Then say in a line what you couldn't reproduce (holes, curls, fine texture) and how you approximated it. If they'd rather not, design it yourself. Tell them they can also redraw the blade in the game, or trace a photo of a paper drawing there (Tab → Hatsu → Draw its weapon).
 Then output the complete script in ONE ```lua code block, and tell them to save it as a .lua file (or copy it) and import it in the game. Tell them they can try it at once with Tab → Hatsu → Practice, and that if the game reports an error they can paste it back to you for a fix (you then send the whole corrected script again).
 
@@ -779,12 +877,14 @@ Start the interview now with your first question.";
             hunter.hatsuVow = meta.vow ?? "";
             hunter.hatsuDescription = (meta.description ?? "") + (string.IsNullOrEmpty(meta.vow) ? "" : $" Vow: {meta.vow}");
             if (meta.type.HasValue) hunter.nenType = meta.type.Value;
+            ApplyAura(hunter, meta);
         }
 
         /// <summary>The API reference shown on the Hatsu page.</summary>
         public const string Reference =
 @"THE HATSU TABLE
 hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s),
+          aura = { color = '#rrggbb', temper = 0..1 (calm .. wild), size = 0.8..1.25 },   -- your aura's own look
           sounds = { name = recipe, ... }, poses = { name = animation, ... } }   -- its own sounds and moves (optional)
   type: Enhancer | Transmuter | Emitter | Conjurer | Manipulator | Specialist
 function hatsu.activate(power)        -- V; power 0.25..1 from charging (optional)

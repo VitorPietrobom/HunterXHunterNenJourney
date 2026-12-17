@@ -43,6 +43,10 @@ namespace HunterAwakening
         public string body = "Gon";
         public float height = 1f;
         public Color auraColor = new Color(1f, 0.55f, 0.15f);
+        /// <summary>How the aura moves: 0 calm and steady .. 1 wild and leaping (0.5 = as anyone's).</summary>
+        public float auraTemper = 0.5f;
+        /// <summary>How big it burns compared with anyone else's of the same strength (0.8 .. 1.25).</summary>
+        public float auraSize = 1f;
         public NenType nenType = NenType.Enhancer;
         public string hatsuName = "Jajanken";
         public string hatsuDescription = "";
