@@ -31,6 +31,10 @@ namespace HunterAwakening
                 float top = float.MinValue;
                 foreach (var r in GetComponentsInChildren<Renderer>())
                     if (r.enabled && !(r is ParticleSystemRenderer) && r.GetComponent<TextMesh>() == null) top = Mathf.Max(top, r.bounds.max.y);
+                // Nothing drawn of its own (its look is a separate model): its solid shape is the next best guide.
+                if (top == float.MinValue)
+                    foreach (var c in GetComponentsInChildren<Collider>())
+                        if (c.enabled && !c.isTrigger) top = Mathf.Max(top, c.bounds.max.y);
                 labelHeight = top == float.MinValue ? 2.6f : Mathf.Clamp(top - Position.y + 0.35f, 1.6f, 6f);
                 return labelHeight;
             }

@@ -615,9 +615,13 @@ namespace HunterAwakening
         }
 
         /// <summary>A HUD panel: translucent stone with a granite edge.</summary>
+        /// <summary>Every panel drawn this repaint, so floating world names can keep out from under them.</summary>
+        public static readonly List<Rect> PanelsDrawn = new List<Rect>();
+
         public static void Panel(Rect r)
         {
             if (Event.current.type != EventType.Repaint) return;
+            PanelsDrawn.Add(r);
             Use();
             panelStyle.Draw(r, false, false, false, false);
         }
@@ -626,6 +630,7 @@ namespace HunterAwakening
         public static void Panel(Rect r, Color lintel, float lintelHeight = 3f)
         {
             if (Event.current.type != EventType.Repaint) return;
+            PanelsDrawn.Add(r);
             Use();
             panelStyle.Draw(r, false, false, false, false);
             Fill(new Rect(r.x, r.y, r.width, lintelHeight), lintel);

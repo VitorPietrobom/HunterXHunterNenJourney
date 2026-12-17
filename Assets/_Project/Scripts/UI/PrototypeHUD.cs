@@ -119,6 +119,13 @@ namespace HunterAwakening
             }
             pauseMenuOpen = false;
 
+            // World names are drawn first, under the panels: they skip the panels' places from the last repaint.
+            if (Event.current.type == EventType.Repaint)
+            {
+                panelsLastFrame.Clear();
+                panelsLastFrame.AddRange(HudGui.PanelsDrawn);
+                HudGui.PanelsDrawn.Clear();
+            }
             DrawHurtVignette();
             DrawCounterPrompt();
             DrawWorldLabels();
@@ -663,6 +670,19 @@ namespace HunterAwakening
             HudGui.ShadowLabel(new Rect(r.x, r.yMax + 6f, w, 18f), phase, new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Aura } });
         }
 
+        readonly List<Rect> panelsLastFrame = new List<Rect>();
+
+        /// <summary>A place name there would be cut by the screen's edge or hidden under a HUD panel.</summary>
+        bool LabelBlocked(Vector3 screenPoint, string text)
+        {
+            float w = Mathf.Min(220f, HudGui.Center.CalcSize(new GUIContent($"<b>{text}</b>")).x + 8f);
+            var r = new Rect(screenPoint.x - w * 0.5f, Screen.height - screenPoint.y - 24f, w, 22f);
+            if (r.xMin < 4f || r.xMax > Screen.width - 4f || r.yMin < 4f || r.yMax > Screen.height - 4f) return true;
+            foreach (var p in panelsLastFrame)
+                if (p.Overlaps(r)) return true;
+            return false;
+        }
+
         void DrawWorldLabels()
         {
             if (worldCamera == null) return;
@@ -682,7 +702,7 @@ namespace HunterAwakening
                 bool crowded = false;
                 foreach (var o in labelSpots)
                     if (Mathf.Abs(o.x - sp.x) < 150f && Mathf.Abs(o.y - sp.y) < 22f) { crowded = true; break; }
-                if (crowded) continue;
+                if (crowded || LabelBlocked(sp, i.DisplayName)) continue;
                 labelSpots.Add(sp);
                 DrawLabel(at, i.DisplayName, null);
             }
@@ -691,6 +711,12 @@ namespace HunterAwakening
             foreach (var e in EnemyController.All)
             {
                 if (e.IsDefeated) continue;
+                // A foe not fighting you yet is just a name: hidden when cut by the screen's edge or under a panel.
+                if (!e.IsActive)
+                {
+                    Vector3 esp = worldCamera.WorldToScreenPoint(e.transform.position + Vector3.up * 1.6f);
+                    if (esp.z <= 0f || LabelBlocked(esp, e.DisplayName)) continue;
+                }
                 string state = e.IsGathering ? $"<color=#66ddff><b>{e.MoveLabel}</b></color>"
                     : e.IsTelegraphing ? $"<color=#ff4433><b>!! {e.MoveLabel} !!</b></color>"
                     : e.IsGuarding ? "<color=#66aaff>GUARD</color>"
