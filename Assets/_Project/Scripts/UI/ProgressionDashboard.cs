@@ -133,6 +133,13 @@ namespace HunterAwakening
             foreach (var id in AttributeInfo.Aura) AttributeRow(p, id);
         }
 
+        /// <summary>
+        /// A stat as a person reads it: early on training moves it by hundredths, so those show; past a thousand
+        /// they're noise ("6040.52" read like a debug readout), so it's a whole number with a thousands separator.
+        /// </summary>
+        static string StatValue(double v) =>
+            v >= 1000 ? v.ToString("#,0") : v >= 100 ? v.ToString("0.0") : v.ToString("0.00");
+
         static void AttributeRow(ProgressionService p, AttributeId id)
         {
             double v = p.GetAttribute(id);
@@ -140,7 +147,7 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal(GUILayout.Height(28));
             GUILayout.Label(AttributeInfo.Label(id), new GUIStyle(HudGui.Strong) { alignment = TextAnchor.LowerLeft }, GUILayout.Height(28));
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"{v:0.00}", new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.LowerRight }, GUILayout.Height(28));
+            GUILayout.Label(StatValue(v), new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.LowerRight }, GUILayout.Height(28));
             GUILayout.EndHorizontal();
             // What the number means, said the way a person would, then the exact effects.
             string like = StatComparisons.Describe(id, v, out string next);
@@ -243,7 +250,7 @@ namespace HunterAwakening
 
             foreach (var c in r.changes)
             {
-                GUILayout.Label($"{AttributeInfo.Label(c.attribute)}: {c.before:0.00} → <b>{c.after:0.00}</b> (+{c.Delta:0.000})", HudGui.Label);
+                GUILayout.Label($"{AttributeInfo.Label(c.attribute)}: {StatValue(c.before)} → <b>{StatValue(c.after)}</b> (+{c.Delta:0.0##})", HudGui.Label);
                 GUILayout.Label($"   {StatEffects.Describe(c.attribute, c.before)}  →  {StatEffects.Describe(c.attribute, c.after)}", HudGui.Small);
             }
             if (r.hasMastery)

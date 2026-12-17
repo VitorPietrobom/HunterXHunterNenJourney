@@ -90,6 +90,10 @@ namespace HunterAwakening
             bool completedEnough = o.completion >= def.minCompletionForAdaptation;
             bool auraOk = !def.requiresAura || state.aura.awakened;
             bool valid = completedEnough && auraOk && o.quality > 0f;
+            if (!valid)
+                report.noGainReason = !auraOk ? "it needs an awakened aura"
+                    : !completedEnough ? $"too short to count ({o.completion:P0} done, {def.minCompletionForAdaptation:P0} needed)"
+                    : "no clean repetitions";
 
             float sloppyFactor = 1f;
             if (o.quality < config.lowQualityThreshold)

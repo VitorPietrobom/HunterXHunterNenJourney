@@ -58,12 +58,16 @@ namespace HunterAwakening
         public float strainAdded;
         public bool newRecord;
         public readonly List<string> notes = new List<string>();
+        /// <summary>Why a session gave nothing, in a few words (set when <see cref="adapted"/> is false).</summary>
+        public string noGainReason;
 
         public string Headline
         {
             get
             {
-                if (!adapted) return $"{exerciseName}: no gains this time — the journal (Tab) says why.";
+                // The reason itself: this line is what the journal's history shows, so "the journal says why" sent
+                // you in a circle.
+                if (!adapted) return $"{exerciseName}: no gains this time — {noGainReason ?? "it didn't count"}.";
                 var parts = new List<string>();
                 foreach (var c in changes)
                     if (c.Delta >= 0.005) parts.Add($"{AttributeInfo.Label(c.attribute)} +{c.Delta:0.00}");
