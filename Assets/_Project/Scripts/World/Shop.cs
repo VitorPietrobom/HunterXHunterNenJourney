@@ -99,37 +99,50 @@ namespace HunterAwakening
                 return;
             }
             var p = Progression;
-            float w = Mathf.Min(560f, Screen.width - 40f);
-            float h = 132f + Wares.Length * 70f;
+            // The stall: a stone panel under a bronze lintel, the keeper's line, a row per ware, and Leave.
+            float w = Mathf.Min(760f, Screen.width - 40f);
+            float h = 112f + 16f + Wares.Length * 100f + 78f;
             var box = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
-            HudGui.Panel(box);
-            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 26), $"<b>{displayName}</b>", HudGui.Header);
-            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 26), $"<color=#ffc552>{p.State.jenny:N0} J</color>",
-                new GUIStyle(HudGui.Label) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(box.x + 16, box.y + 38, w - 32, 40), $"<i>{keeper}: “{note}”</i>", HudGui.Wrap);
+            HudGui.Panel(box, HudGui.Bronze);
+            GUI.Label(new Rect(box.x + 28, box.y + 24, w - 56, 34), HudGui.Track(displayName), new GUIStyle(HudGui.Header) { fontSize = 28 });
+            GUI.Label(new Rect(box.x + 28, box.y + 28, w - 56, 30), $"{p.State.jenny:N0} J",
+                new GUIStyle(HudGui.MonoRight) { fontSize = 18, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Aura } });
+            GUI.Label(new Rect(box.x + 28, box.y + 64, w - 56, 40), $"{keeper}: “{note}”", HudGui.Italic);
+            HudGui.Fill(new Rect(box.x + 1, box.y + 112, w - 2, 1), HudGui.Granite);
 
-            float y = box.y + 84f;
+            float y = box.y + 128f;
+            var priceStyle = new GUIStyle(HudGui.PrimaryButton) { font = HudGui.MonoBoldFont, fontSize = 13 };
+            var priceOutline = new GUIStyle(GUI.skin.button) { font = HudGui.MonoBoldFont, fontSize = 13 };
             foreach (var item in Wares)
             {
-                var row = new Rect(box.x + 12, y, w - 24, 62);
-                GUI.Box(row, GUIContent.none, HudGui.CardBox);
+                var row = new Rect(box.x + 28, y, w - 56, 90);
+                bool hover = row.Contains(Event.current.mousePosition);
+                HudGui.Card(row);
+                if (hover) HudGui.Outline(row, HudGui.Bronze);
                 bool owned = item.kind == Gear.Kind.Gear && Gear.Owns(p, item.id);
                 bool affordable = p.State.jenny >= item.price;
-                GUI.Label(new Rect(row.x + 10, row.y + 6, row.width - 150, 20), $"<b>{item.name}</b>", HudGui.Label);
-                GUI.Label(new Rect(row.x + 10, row.y + 26, row.width - 150, 34), $"<size=12>{item.blurb}</size>", HudGui.Small);
-                var button = new Rect(row.xMax - 128, row.y + 14, 118, 34);
-                if (owned) GUI.Label(button, "<color=#66dd77><b>OWNED</b></color>", HudGui.Center);
+                GUI.Label(new Rect(row.x + 20, row.y + 12, row.width - 200, 24), item.name, new GUIStyle(HudGui.Strong) { fontSize = 18 });
+                GUI.Label(new Rect(row.x + 20, row.y + 38, row.width - 200, 44), item.blurb, HudGui.Small);
+                var button = new Rect(row.xMax - 160, row.y + 23, 140, 44);
+                if (owned)
+                {
+                    HudGui.Fill(new Rect(button.x, button.y + 8f, button.width, 28f), HudGui.Pine);
+                    GUI.Label(new Rect(button.x, button.y + 8f, button.width, 28f), "OWNED", new GUIStyle(HudGui.MonoCenter) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
+                }
                 else
                 {
-                    string label = $"Buy  {item.price:N0} J";
+                    string label = $"{item.price:N0} J";
                     var old = GUI.color;
                     if (!affordable) GUI.color = new Color(1f, 1f, 1f, 0.55f);
-                    if (GUI.Button(button, label, affordable ? HudGui.PrimaryButton : GUI.skin.button)) Buy(item);
+                    if (GUI.Button(button, label, affordable ? priceStyle : priceOutline)) Buy(item);
                     GUI.color = old;
                 }
-                y += 70f;
+                y += 100f;
             }
-            if (GUI.Button(new Rect(box.xMax - 112, box.yMax - 42, 100, 32), "Leave") ||
+            HudGui.Fill(new Rect(box.x + 1, box.yMax - 78, w - 2, 1), HudGui.Granite);
+            GUI.Label(new Rect(box.x + 28, box.yMax - 78, w - 200, 78), "Earn Jenny at the arena post and the odd-jobs board.",
+                new GUIStyle(HudGui.Small) { alignment = TextAnchor.MiddleLeft });
+            if (GUI.Button(new Rect(box.xMax - 124, box.yMax - 62, 96, 44), HudGui.Track("Leave")) ||
                 (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.E)))
             {
                 Close();
@@ -191,27 +204,28 @@ namespace HunterAwakening
             float w = Mathf.Min(620f, Screen.width - 40f);
             float h = Mathf.Min(620f, Screen.height - 40f);
             var box = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
-            HudGui.Panel(box);
-            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 26), $"<b>{displayName}</b>", HudGui.Header);
-            GUI.Label(new Rect(box.x + 16, box.y + 10, w - 32, 26), $"<color=#ffc552>{s.jenny:N0} J</color>",
-                new GUIStyle(HudGui.Label) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(box.x + 16, box.y + 38, w - 32, 40), $"<i>{keeper}: “{note}”</i>", HudGui.Wrap);
+            HudGui.Panel(box, HudGui.Bronze);
+            GUI.Label(new Rect(box.x + 24, box.y + 20, w - 48, 34), HudGui.Track(displayName), new GUIStyle(HudGui.Header) { fontSize = 26 });
+            GUI.Label(new Rect(box.x + 24, box.y + 24, w - 48, 30), $"{s.jenny:N0} J",
+                new GUIStyle(HudGui.MonoRight) { fontSize = 17, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Aura } });
+            GUI.Label(new Rect(box.x + 24, box.y + 56, w - 48, 30), $"{keeper}: “{note}”", HudGui.Italic);
+            HudGui.Fill(new Rect(box.x + 1, box.y + 92, w - 2, 1), HudGui.Granite);
 
-            GUILayout.BeginArea(new Rect(box.x + 12, box.y + 84, w - 24, h - 84 - 52));
+            GUILayout.BeginArea(new Rect(box.x + 24, box.y + 100, w - 48, h - 100 - 60));
             scroll = GUILayout.BeginScrollView(scroll);
             HudGui.SectionHeader("Buy");
             foreach (var item in Items.ForSale())
             {
-                GUILayout.BeginHorizontal(HudGui.CardBox);
+                GUILayout.BeginHorizontal(HudGui.RowBox);
                 GUILayout.BeginVertical();
-                GUILayout.Label($"<b>{item.name}</b>  <color=#9aa4b2>you have {Inventory.Count(s, item.id)}</color>", HudGui.Label);
+                GUILayout.Label($"{item.name}  <color=#b9b3a6><size=13>you have {Inventory.Count(s, item.id)}</size></color>", HudGui.Strong);
                 GUILayout.Label($"<size=12>{item.blurb}</size>", HudGui.Small);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
                 bool can = s.jenny >= item.price && Inventory.Room(s, item.id) > 0;
                 var old = GUI.color;
                 if (!can) GUI.color = new Color(1f, 1f, 1f, 0.55f);
-                if (GUILayout.Button($"Buy  {item.price:N0} J", can ? HudGui.PrimaryButton : GUI.skin.button, GUILayout.Width(118), GUILayout.Height(32)))
+                if (GUILayout.Button($"{item.price:N0} J", new GUIStyle(can ? HudGui.PrimaryButton : GUI.skin.button) { font = HudGui.MonoBoldFont, fontSize = 13 }, GUILayout.Width(120), GUILayout.Height(40)))
                     BuyItem(item);
                 GUI.color = old;
                 GUILayout.EndHorizontal();
@@ -227,24 +241,24 @@ namespace HunterAwakening
                 if (n <= 0 || item.sellValue <= 0) continue;
                 any = true;
                 if (item.kind == ItemKind.Material) total += item.sellValue * n;
-                GUILayout.BeginHorizontal(HudGui.CardBox);
-                GUILayout.Label($"<b>{item.name}</b> ×{n}  <color=#9aa4b2>{item.sellValue:N0} J each</color>", HudGui.Label);
+                GUILayout.BeginHorizontal(HudGui.RowBox);
+                GUILayout.Label($"{item.name} ×{n}  <color=#b9b3a6><size=13>{item.sellValue:N0} J each</size></color>", HudGui.Strong);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Sell 1", GUILayout.Width(70), GUILayout.Height(28))) SellItem(item, 1);
-                if (n > 1 && GUILayout.Button($"Sell {n}", GUILayout.Width(80), GUILayout.Height(28))) SellItem(item, n);
+                if (GUILayout.Button("Sell 1", GUILayout.Width(90), GUILayout.Height(36))) SellItem(item, 1);
+                if (n > 1 && GUILayout.Button($"Sell {n}", GUILayout.Width(96), GUILayout.Height(36))) SellItem(item, n);
                 GUILayout.EndHorizontal();
                 GUILayout.Space(2);
             }
-            if (!any) GUILayout.Label("<color=#9aa4b2>Nothing to sell. Pelts, fangs, shell and hide: I buy whatever the wilds leave behind.</color>", HudGui.Wrap);
+            if (!any) GUILayout.Label("<color=#b9b3a6>Nothing to sell. Pelts, fangs, shell and hide: I buy whatever the wilds leave behind.</color>", HudGui.Wrap);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
 
-            if (total > 0 && GUI.Button(new Rect(box.x + 12, box.yMax - 42, 230, 32), $"Sell all materials  +{total:N0} J", HudGui.PrimaryButton))
+            if (total > 0 && GUI.Button(new Rect(box.x + 24, box.yMax - 54, 280, 40), $"Sell all materials  +{total:N0} J", HudGui.PrimaryButton))
             {
                 long earned = Inventory.SellAllMaterials(s);
                 if (earned > 0) AfterSale(earned, "the lot");
             }
-            if (GUI.Button(new Rect(box.xMax - 112, box.yMax - 42, 100, 32), "Leave") ||
+            if (GUI.Button(new Rect(box.xMax - 124, box.yMax - 54, 100, 40), HudGui.Track("Leave")) ||
                 (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.E)))
             {
                 Close();

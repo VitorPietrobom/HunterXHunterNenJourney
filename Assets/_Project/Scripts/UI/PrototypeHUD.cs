@@ -66,11 +66,15 @@ namespace HunterAwakening
         void DrawCounterPrompt()
         {
             if (!player.Combat.CounterReady || player.Combat.IsAttacking) return;
-            float pulse = 0.7f + 0.3f * Mathf.Sin(Time.unscaledTime * 18f);
-            var style = new GUIStyle(HudGui.Header) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
+            // The identity's big moment word: aura-gold Spectral SC with a glow, and the key under it.
+            float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f);
+            var style = new GUIStyle(HudGui.Display) { fontSize = 46, normal = { textColor = HudGui.Aura } };
+            var r = new Rect(Screen.width / 2f - 220f, Screen.height * 0.40f, 440f, 60f);
             var old = GUI.color;
-            GUI.color = new Color(0.75f, 0.95f, 1f, pulse);
-            GUI.Label(new Rect(Screen.width / 2f - 200f, Screen.height * 0.62f, 400f, 34f), "<b>COUNTER — STRIKE NOW</b>", style);
+            GUI.color = new Color(1f, 1f, 1f, pulse);
+            HudGui.GlowAround(new Rect(r.center.x - 90f, r.center.y - 10f, 180f, 20f), new Color(HudGui.Aura.r, HudGui.Aura.g, HudGui.Aura.b, 0.18f), 26f);
+            HudGui.ShadowLabel(r, HudGui.Track("Counter"), style);
+            HudGui.ShadowLabel(new Rect(r.x, r.yMax + 2f, r.width, 18f), "STRIKE NOW · LMB", new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Bone } });
             GUI.color = old;
         }
 
@@ -153,7 +157,7 @@ namespace HunterAwakening
             Encounter target;
             if (left > 0)
             {
-                goal = $"Clear the chimera ant camps  <color=#ffc552>{total - left}/{total}</color>";
+                goal = $"Clear the chimera ant camps  <color=#d9a45b>{total - left}/{total}</color>";
                 detail = !Quests.NenKnown(session.Progression)
                     ? "They lurk in the woods — too strong for an untrained body. Keep training."
                     : !session.Progression.IsAuraAwakened
@@ -173,7 +177,7 @@ namespace HunterAwakening
                 int wins = session.Progression.State.kingDefeats;
                 goal = boss != null && boss.RematchLevel > 0
                     ? $"Defeat the returned King  <color=#b98cff>★{boss.RematchLevel}</color>"
-                    : $"<color=#66dd77>The King has fallen</color>{(wins > 1 ? $"  <color=#9aa4b2>×{wins}</color>" : "")}";
+                    : $"<color=#9fd49f>The King has fallen</color>{(wins > 1 ? $"  <color=#b9b3a6>×{wins}</color>" : "")}";
                 detail = boss != null && boss.RematchLevel > 0
                     ? "He waits on his throne, stronger than before."
                     : "Keep training — Killua (Godspeed) waits at the arena, and the King can be called back at the castle gate, stronger each time.";
@@ -185,118 +189,183 @@ namespace HunterAwakening
                 to.y = 0f;
                 string[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
                 float bearing = (Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + 360f + 22.5f) % 360f;
-                detail += $"  <color=#9aa4b2>({to.magnitude:0} m {names[(int)(bearing / 45f) % 8]})</color>";
+                detail += $"  <color=#b9b3a6>({to.magnitude:0} m {names[(int)(bearing / 45f) % 8]})</color>";
             }
-            const float x = 16f, w = 300f;
-            float y = panelsBottom + 4f;
-            float h = HudGui.Wrap.CalcHeight(new GUIContent(detail), w) + 34f;
-            var r = new Rect(x - 8, y, w + 16, h);
-            HudGui.Panel(r);
-            HudGui.Fill(new Rect(r.x + 1f, r.y + 7f, 3f, r.height - 14f), HudGui.Gold);
-            GUI.Label(new Rect(x + 2, y + 4, w, 22), $"<b>{goal}</b>", HudGui.Label);
-            GUI.Label(new Rect(x + 2, y + 26, w, h - 28), $"<size=12>{detail}</size>", HudGui.Wrap);
+            RightPanel("The hunt", goal, detail, false);
         }
+
+        // ------------------------------------------------------------------ Right column (status, tracked quest, hunt)
+
+        const float RightWidth = 290f, EdgeMargin = 24f;
+        float rightY;
+
+        /// <summary>
+        /// A stone panel with a bronze lintel in the right column: a small-caps eyebrow, a semibold title and a quiet
+        /// line under it. Stacks downward from the last one.
+        /// </summary>
+        void RightPanel(string eyebrow, string title, string detail, bool diamond)
+        {
+            float x = Screen.width - EdgeMargin - RightWidth, w = RightWidth - 32f;
+            var titleStyle = new GUIStyle(HudGui.Strong) { wordWrap = true, fontSize = 16 };
+            var detailStyle = new GUIStyle(HudGui.Wrap) { normal = { textColor = HudGui.Ash } };
+            float titleH = titleStyle.CalcHeight(new GUIContent(title), w);
+            float detailH = string.IsNullOrEmpty(detail) ? 0f : detailStyle.CalcHeight(new GUIContent(detail), w);
+            float h = 16f + 18f + 6f + titleH + (detailH > 0f ? 4f + detailH : 0f) + 14f;
+            var r = new Rect(x, rightY, RightWidth, h);
+            HudGui.Panel(r, HudGui.Bronze);
+            float tx = r.x + 16f;
+            if (diamond)
+            {
+                HudGui.Diamond(new Rect(tx, r.y + 19f, 12f, 12f), HudGui.Bronze);
+                tx += 18f;
+            }
+            GUI.Label(new Rect(tx, r.y + 15f, w, 18f), HudGui.Track(eyebrow.ToUpperInvariant()), HudGui.Section);
+            GUI.Label(new Rect(r.x + 16f, r.y + 40f, w, titleH), title, titleStyle);
+            if (detailH > 0f) GUI.Label(new Rect(r.x + 16f, r.y + 44f + titleH, w, detailH), detail, detailStyle);
+            rightY = r.yMax + 10f;
+        }
+
+        /// <summary>The strip at the top right: where you are, the time of day and your Jenny.</summary>
+        void DrawStatusStrip(ProgressionService p)
+        {
+            string place = PlaceName(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            var placeStyle = new GUIStyle(HudGui.Header) { fontSize = 16, alignment = TextAnchor.MiddleLeft };
+            var mono = new GUIStyle(HudGui.Mono) { fontSize = 13, alignment = TextAnchor.MiddleLeft, normal = { textColor = HudGui.Bone } };
+            var jenny = new GUIStyle(mono) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Aura } };
+            string clock = DayNight.Active ? DayNight.Clock : null;
+            string money = $"{p.State.jenny:N0} J";
+            float placeW = placeStyle.CalcSize(new GUIContent(HudGui.Track(place))).x;
+            float clockW = clock != null ? mono.CalcSize(new GUIContent(clock)).x + 22f : 0f;
+            float moneyW = jenny.CalcSize(new GUIContent(money)).x;
+            float w = 16f + placeW + 16f + 1f + 16f + clockW + moneyW + 16f;
+            var r = new Rect(Screen.width - EdgeMargin - w, rightY, w, 40f);
+            HudGui.Panel(r);
+            float x = r.x + 16f;
+            GUI.Label(new Rect(x, r.y, placeW + 4f, r.height), HudGui.Track(place), placeStyle);
+            x += placeW + 16f;
+            HudGui.Fill(new Rect(x, r.y + 10f, 1f, r.height - 20f), HudGui.Granite);
+            x += 17f;
+            if (clock != null)
+            {
+                HudGui.Diamond(new Rect(x, r.y + 15f, 10f, 10f), HudGui.Aura, filled: false);
+                GUI.Label(new Rect(x + 16f, r.y, clockW, r.height), clock, mono);
+                x += clockW;
+            }
+            GUI.Label(new Rect(x, r.y, moneyW + 4f, r.height), money, jenny);
+            rightY = r.yMax + 10f;
+        }
+
+        static string PlaceName(string scene) => scene switch
+        {
+            "Hometown" => "Whale Cove",
+            "TheWoods" => "The Woods",
+            "ExamSite" => "Hunter Exam",
+            _ => System.Text.RegularExpressions.Regex.Replace(scene ?? "", "(?<=[a-z])(?=[A-Z])", " ")
+        };
 
         void DrawFrameRate()
         {
             float target = GameSettings.VSync || GameSettings.FrameRateCap < 0
                 ? Mathf.Max(60f, (float)Screen.currentResolution.refreshRateRatio.value)
                 : GameSettings.FrameRateCap;
-            string color = fps >= target * 0.95f ? "#66dd77" : fps >= target * 0.6f ? "#eebb44" : "#ff5544";
-            var r = new Rect(16f, Screen.height - 40f, 240f, 24f);
+            string color = fps >= target * 0.95f ? HudGui.GoodHex : fps >= target * 0.6f ? HudGui.AuraHex : HudGui.BadHex;
+            var r = new Rect(EdgeMargin, Screen.height - 36f, 250f, 24f);
             HudGui.Panel(r);
-            GUI.Label(new Rect(r.x + 8, r.y + 3, r.width - 16, r.height),
-                $"<color={color}><b>{fps:0} FPS</b></color> / {target:0} · worst {worstFrameMs:0.0} ms", HudGui.Label);
+            GUI.Label(new Rect(r.x + 10, r.y, r.width - 20, r.height),
+                $"<color={color}>{fps:0} FPS</color> / {target:0} · worst {worstFrameMs:0.0} ms", new GUIStyle(HudGui.Mono) { alignment = TextAnchor.MiddleLeft });
         }
 
+        /// <summary>
+        /// Top left: the Hunter's crest (a crimson banner with the Hunter Level) and the Hunter panel beside it — health,
+        /// stamina and aura as labelled meters, the Nen chips, Hunter XP and the body's condition. Top right: where you
+        /// are, the clock and Jenny, and the tracked quest.
+        /// </summary>
         void DrawVitals(GameSession session)
         {
             var p = session.Progression;
             var f = p.Fatigue;
             var a = player.Aura;
-            const float x = 16f, w = 300f;
-            float y = 16f;
-            float height = (p.IsAuraAwakened ? 168f : 140f) + 18f;
-            HudGui.Panel(new Rect(x - 8, y - 8, w + 16, height));
 
-            // Name, and chips for whatever the aura is doing right now.
-            string who = p.Hunter.name.ToUpperInvariant();
-            GUI.Label(new Rect(x, y - 2, 200, 24), $"<b>{who}</b>  <size=11><color=#9aa4b2>{(p.IsCustomHunter && p.KnowsInsight(WaterDivination.EnhancerInsight) ? p.Hunter.nenType.ToString() : "Hunter")}</color></size>", HudGui.Label);
-            float chipX = x + w;
-            void Chip(string text, Color color)
-            {
-                var size = HudGui.Small.CalcSize(new GUIContent(text));
-                chipX -= size.x + 18f;
-                HudGui.Chip(new Vector2(chipX, y), text, color);
-            }
-            if (p.IsAuraAwakened)
-            {
-                if (a.GyoActive) Chip("GYO", new Color(0.6f, 0.8f, 1f));
-                if (a.ZetsuActive) Chip("ZETSU", new Color(0.6f, 0.62f, 0.66f));
-                else if (a.RenBroken) Chip("REN BROKEN", HudGui.Bad);
-                else if (a.KenActive) Chip("KEN", new Color(0.82f, 0.55f, 1f));
-                else if (a.RenActive) Chip("REN", new Color(1f, 0.6f, 0.2f));
-                else if (a.TenActive) Chip("TEN", HudGui.AuraCyan);
-            }
-            y += 26f;
+            // The crest hangs from the top edge.
+            const float crestW = 58f;
+            HudGui.Crest(new Rect(EdgeMargin, 0f, crestW, 150f), p.HunterLevel.ToString());
 
-            HudGui.Bar(new Rect(x, y, w, 22), player.Health.Fraction, HudGui.Bad, $"<b>{player.Health.Current:0}</b> / {player.Health.Max:0}");
-            y += 26f;
-            HudGui.Bar(new Rect(x, y, w, 16), player.Vitals.Fraction, player.Vitals.IsExhausted ? HudGui.Warn : HudGui.Good,
-                player.Vitals.IsExhausted ? "<size=11><b>EXHAUSTED</b></size>" : $"<size=11><b>Stamina {player.Vitals.Stamina:0}</b></size>");
-            y += 20f;
-            if (p.IsAuraAwakened)
+            const float w = 300f, pad = 18f;
+            float x0 = EdgeMargin + crestW, y0 = 20f, inner = w - pad * 2f;
+            bool awakened = p.IsAuraAwakened;
+            string keys = "";
+            if (a.CanKo || a.KoUnlocked) keys += $"<color={HudGui.BronzeHex}>F</color> Ko  ";
+            if (a.JajankenUnlocked) keys += $"<color={HudGui.BronzeHex}>V</color> {(p.IsCustomHunter ? p.Hunter.hatsuName : "Rock")}  ";
+            string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
+                ? $"<color={HudGui.EmberHex}>STRAIN {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>  " : "";
+            string hints = $"{keys}{strain}<color={HudGui.BronzeHex}>J</color> Quests  <color={HudGui.BronzeHex}>TAB</color> Journal  <color={HudGui.BronzeHex}>F1</color> Keys{HealChip(p)}";
+            var hintStyle = new GUIStyle(HudGui.Mono) { fontSize = 10, wordWrap = true, normal = { textColor = HudGui.Ash } };
+            float hintH = hintStyle.CalcHeight(new GUIContent(hints), w - pad * 2f);
+            float height = 14f + 38f + 30f + 30f + (awakened ? 32f + 28f : 0f) + 30f + 30f + hintH + 14f;
+            var panel = new Rect(x0, y0, w, height);
+            HudGui.Panel(panel);
+            float x = x0 + pad, y = y0 + 14f;
+
+            // Name, and the Nen type once it's known.
+            string type = p.IsCustomHunter && p.KnowsInsight(WaterDivination.EnhancerInsight) ? p.Hunter.nenType.ToString() : "Hunter";
+            GUI.Label(new Rect(x, y, inner, 26f), HudGui.Track(p.Hunter.name), HudGui.Header);
+            GUI.Label(new Rect(x, y + 3f, inner, 22f), type, new GUIStyle(HudGui.Small) { alignment = TextAnchor.UpperRight, wordWrap = false });
+            y += 38f;
+
+            HudGui.Meter(new Rect(x, y, inner, 22f), "HEALTH", $"{player.Health.Current:0} / {player.Health.Max:0}", player.Health.Fraction, HudGui.Blood);
+            y += 30f;
+            bool exhausted = player.Vitals.IsExhausted;
+            HudGui.Meter(new Rect(x, y, inner, 22f), exhausted ? "STAMINA · EXHAUSTED" : "STAMINA", HudGui.Pct(player.Vitals.Fraction),
+                player.Vitals.Fraction, exhausted ? HudGui.Ember : HudGui.Mist, exhausted ? HudGui.Ember : (Color?)null);
+            y += 30f;
+            if (awakened)
             {
                 // No passive regeneration: say how it comes back when it's low or returning.
                 float auraFill = a.Current / Mathf.Max(1f, a.Capacity);
-                string auraNote = a.ZetsuRecovering ? " · recovering in Zetsu"
-                    : auraFill < 0.25f ? " · rest at the bench to refill" : "";
-                // The output (mouse wheel): bright for a moment after a change, then a quiet tag.
-                bool justChanged = Time.unscaledTime - a.OutputChangedAt < 1.5f;
-                auraNote += justChanged ? $"  <color=#ffd27a>OUTPUT {a.Output * 100f:0}%</color>"
-                          : $"  <color=#9fb8c8>Output {a.Output * 100f:0}%</color>";
-                HudGui.Bar(new Rect(x, y, w, 16), auraFill, auraFill < 0.25f ? new Color(0.35f, 0.55f, 0.75f) : HudGui.AuraCyan,
-                    $"<size=11><b>Aura {a.Current:0} / {a.Capacity:0}</b>{auraNote}</size>");
-                y += 20f;
+                string note = a.ZetsuRecovering ? " · RECOVERING" : auraFill < 0.25f ? " · REST TO REFILL" : "";
+                // The output (mouse wheel) is the bone mark on the bar.
+                HudGui.Meter(new Rect(x, y, inner, 22f), $"AURA · OUTPUT {a.Output * 100f:0}%{note}", $"{a.Current:0} / {a.Capacity:0}",
+                    auraFill, HudGui.Aura, HudGui.Aura, a.Output);
+                y += 32f;
+
+                // A chip per technique: filled while it's up, outlined while it's known but down.
+                float cx = x;
+                void Chip(string name, bool known, bool on)
+                {
+                    if (!known) return;
+                    cx += (on ? HudGui.Chip(new Vector2(cx, y), name, HudGui.Aura) : HudGui.ChipOutline(new Vector2(cx, y), name, HudGui.Edge)) + 6f;
+                }
+                Chip("TEN", true, a.TenActive);
+                Chip(a.RenBroken ? "REN BROKEN" : "REN", true, a.RenActive);
+                Chip("ZETSU", a.ZetsuUnlocked, a.ZetsuActive);
+                Chip("GYO", a.GyoUnlocked, a.GyoActive);
+                Chip("KEN", a.KenUnlocked, a.KenActive);
+                y += 28f;
             }
+
             // Hunter Level: experience from beaten opponents.
             var (into, needed) = StatEffects.LevelProgress(p.HunterXp);
-            HudGui.Bar(new Rect(x, y, w, 14), (float)(into / needed), HudGui.Gold,
-                $"<size=11><b>Hunter Lv {p.HunterLevel}</b>  {into:0} / {needed:0} XP</size>");
-            y += 18f;
+            HudGui.Meter(new Rect(x, y, inner, 22f), $"HUNTER XP · LV {p.HunterLevel}", $"{into:0} / {needed:0}", (float)(into / needed), HudGui.Bronze);
+            y += 30f;
 
             // Condition: two slim meters side by side.
-            float half = (w - 8f) / 2f;
-            GUI.Label(new Rect(x, y, half, 16), $"<size=11>Fatigue {f.Immediate:0} · ready {HudGui.Pct(f.Readiness)}</size>", HudGui.Small);
-            GUI.Label(new Rect(x + half + 8f, y, half, 16), $"<size=11>Load {f.Accumulated:0} · adapt {HudGui.Pct(f.AdaptationEfficiency)}</size>", HudGui.Small);
-            y += 16f;
-            HudGui.Bar(new Rect(x, y, half, 8), f.Immediate / 100f, new Color(0.95f, 0.58f, 0.22f), null);
-            HudGui.Bar(new Rect(x + half + 8f, y, half, 8), f.Accumulated / 100f, new Color(0.65f, 0.4f, 0.85f), null);
-            y += 14f;
+            float half = (inner - 12f) / 2f;
+            HudGui.Meter(new Rect(x, y, half, 22f), "FATIGUE", $"{f.Immediate:0}", f.Immediate / 100f, HudGui.Ember);
+            HudGui.Meter(new Rect(x + half + 12f, y, half, 22f), "LOAD", $"{f.Accumulated:0}", f.Accumulated / 100f, HudGui.Mist);
+            y += 30f;
 
-            string keys = "";
-            if (a.CanKo || a.KoUnlocked) keys += "<color=#ffc552><b>F</b></color> Ko   ";
-            if (a.JajankenUnlocked) keys += $"<color=#ffc552><b>V</b></color> {(p.IsCustomHunter ? p.Hunter.hatsuName : "Rock")}   ";
-            if (a.JajankenUnlocked && hatsu != null && hatsu.Loaded && hatsu.Info.techniques != null && hatsu.Info.techniques.Length > 0)
-                keys += $"<color=#ffc552><b>1{(hatsu.Info.techniques.Length > 1 ? "-" + hatsu.Info.techniques.Length : "")}</b></color> techniques   ";
-            string strain = p.GetStrain(BodyArea.Upper) > 0.5f || p.GetStrain(BodyArea.Lower) > 0.5f
-                ? $"<color=#ff8866>strain {p.GetStrain(BodyArea.Upper):0}/{p.GetStrain(BodyArea.Lower):0}</color>   " : "";
-            GUI.Label(new Rect(x, y, w, 18), $"<size=11>{keys}{strain}<color=#9aa4b2>{(DayNight.Active ? DayNight.Clock + " · " : "")}{p.State.jenny:N0} J{HealChip(p)} · <b>J</b> quests · <b>Tab</b> dashboard · <b>F1</b> controls</color></size>", HudGui.Small);
+            GUI.Label(new Rect(x, y, inner, hintH), hints, hintStyle);
 
-            // The tracked quest's current step, so a player always knows what to aim for.
-            float goalY = 16f + height;
+            // Right column: status strip, then the tracked quest (or the next goal), so a player always knows what to aim for.
+            rightY = EdgeMargin;
+            DrawStatusStrip(p);
             var tracked = QuestTracker.Tracked(p, out var entry);
-            string goal = tracked != null ? $"<b>{tracked.Value.title}</b>\n{tracked.Value.steps[entry.step].text(p)}" : NextGoal(p);
-            float goalH = HudGui.Wrap.CalcHeight(new GUIContent(goal), w - 20f) + 30f;
-            var goalRect = new Rect(x - 8, goalY, w + 16, goalH);
-            HudGui.Panel(goalRect);
-            HudGui.Fill(new Rect(goalRect.x + 1f, goalRect.y + 8f, 3f, goalRect.height - 16f), HudGui.Gold);
-            GUI.Label(new Rect(x + 4, goalY + 6, w, 16), tracked != null ? (tracked.Value.main ? "MAIN QUEST" : "QUEST") : "NEXT GOAL", HudGui.Section);
-            GUI.Label(new Rect(x + 4, goalY + 22, w - 8, goalH - 24), goal, HudGui.Wrap);
-            panelsBottom = goalRect.yMax;
+            if (tracked != null)
+                RightPanel(tracked.Value.main ? "Tracked · Main" : "Tracked", tracked.Value.title, tracked.Value.steps[entry.step].text(p), true);
+            else
+                RightPanel("Next goal", NextGoal(p), null, false);
         }
 
-        float panelsBottom;
 
         public static string NextGoal(ProgressionService p)
         {
@@ -342,48 +411,71 @@ namespace HunterAwakening
             if (hatsu.IsCharging)
             {
                 var a = hatsu.ChargingAbility;
-                HudGui.Panel(new Rect(r.x - 6f, r.y - 6f, w + 12f, h + 12f));
-                HudGui.Bar(r, hatsu.Charge, color, $"{a.name} — release to unleash");
+                HudGui.Panel(new Rect(r.x - 8f, r.y - 8f, w + 16f, h + 16f));
+                HudGui.Bar(r, hatsu.Charge, color, $"{a.name.ToUpperInvariant()} · RELEASE TO UNLEASH");
                 return;
             }
 
-            // The ability chips, centred above the hotbar line.
-            const float chipW = 150f, chipH = 22f, gap = 6f;
+            // The ability slots, bottom right: V is the large diamond, 1-3 square stones beside it.
+            const float slot = 58f, gap = 10f, diamond = 66f;
             int count = 0;
-            for (int i = 0; i < 4; i++) if (hatsu.Slot(i) != null) count++;
-            float x = (Screen.width - (count * chipW + (count - 1) * gap)) / 2f, y = Screen.height - 64f;
+            for (int i = 1; i < 4; i++) if (hatsu.Slot(i) != null) count++;
+            float right = Screen.width - EdgeMargin;
+            float y = Screen.height - EdgeMargin - 20f - slot;
             string hex = ColorUtility.ToHtmlStringRGB(color);
-            for (int i = 0; i < 4; i++)
+            var caption = new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Ash } };
+            float x = right - count * (slot + gap);
+            for (int i = 1; i < 4; i++)
             {
                 var a = hatsu.Slot(i);
                 if (a == null) continue;
-                var chip = new Rect(x, y, chipW, chipH);
-                HudGui.Panel(chip);
-                string key = i == 0 ? "V" : i.ToString();
+                var sr = new Rect(x, y, slot, slot);
+                bool unlocked = hatsu.SlotUnlocked(i);
                 float cd = a.CooldownRemaining;
                 bool affordable = player.Aura.Current >= hatsu.CostOf(a);
-                string state = !hatsu.SlotUnlocked(i) ? $"<color=#9aa4b2>mastery {HatsuRuntime.RequiredMastery(i):0}</color>"
-                    : cd > 0f ? $"<color=#9aa4b2>{cd:0.0}s</color>" : affordable ? $"<color=#{hex}>ready</color>" : "<color=#ff7766>aura</color>";
-                GUI.Label(chip, $"<size=11><b><color=#ffc552>{key}</color></b> {Short(a.name)} · {state}</size>", HudGui.Center);
-                x += chipW + gap;
+                bool ready = unlocked && cd <= 0f && affordable;
+                HudGui.Panel(sr);
+                if (ready) HudGui.Outline(sr, HudGui.Bronze);
+                else if (!unlocked) HudGui.Outline(sr, HudGui.Granite);
+                string numeral = i == 1 ? "I" : i == 2 ? "II" : "III";
+                var glyph = new GUIStyle(HudGui.Display) { fontSize = 22, normal = { textColor = ready ? HudGui.Bone : HudGui.Edge } };
+                GUI.Label(sr, unlocked ? numeral : "—", glyph);
+                if (cd > 0f && unlocked) GUI.Label(new Rect(sr.x, sr.yMax - 20f, sr.width, 18f), $"{cd:0.0}s", new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Bone } });
+                string state = !unlocked ? $"{i} · M{HatsuRuntime.RequiredMastery(i):0}" : !affordable ? $"{i} · AURA" : $"{i} · −{hatsu.CostOf(a):0}";
+                GUI.Label(new Rect(sr.x - 10f, sr.yMax + 4f, sr.width + 20f, 16f), state, caption);
+                x += slot + gap;
             }
+            // V: the Hatsu itself, a bronze diamond that glows when it can fire.
+            var v = hatsu.Slot(0);
+            if (v != null)
+            {
+                float cd = v.CooldownRemaining;
+                bool ready = cd <= 0f && player.Aura.Current >= hatsu.CostOf(v);
+                var c = new Rect(right - count * (slot + gap) - gap - diamond, y + slot * 0.5f - diamond * 0.5f, diamond, diamond);
+                if (ready) HudGui.GlowAround(new Rect(c.x + 14f, c.y + 14f, c.width - 28f, c.height - 28f), new Color(HudGui.Aura.r, HudGui.Aura.g, HudGui.Aura.b, 0.35f), 16f);
+                HudGui.Diamond(c, ready ? HudGui.Bronze : HudGui.Edge);
+                HudGui.Diamond(new Rect(c.x + 3f, c.y + 3f, c.width - 6f, c.height - 6f), HudGui.Deep);
+                GUI.Label(c, cd > 0f ? $"{cd:0}s" : "V", new GUIStyle(HudGui.Display) { fontSize = 20, normal = { textColor = ready ? HudGui.Aura : HudGui.Edge } });
+                GUI.Label(new Rect(c.x - 30f, y + slot + 4f, c.width + 60f, 16f), $"V · {Short(v.name).ToUpperInvariant()}",
+                    new GUIStyle(HudGui.MonoCenter) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
+            }
+            float cx = Screen.width * 0.5f;
             if (HatsuPractice.Current != null)
-                HudGui.ShadowLabel(new Rect((Screen.width - 260f) / 2f, y + chipH + 2f, 260f, 18f),
-                    $"<size=11><color=#9aa4b2>Practice · {HatsuPractice.Current.Remaining:0}s left</color></size>", HudGui.Center);
+                HudGui.ShadowLabel(new Rect(cx - 130f, Screen.height - 46f, 260f, 18f), $"PRACTICE · {HatsuPractice.Current.Remaining:0}S LEFT", HudGui.MonoCenter);
             if (hatsu.Shield > 0f)
-                HudGui.ShadowLabel(new Rect((Screen.width - 200f) / 2f, y - 24f, 200f, 20f), $"<size=12><color=#{hex}>Shield {hatsu.Shield:0}</color></size>", HudGui.Center);
-            DrawGauges(y - (hatsu.Shield > 0f ? 48f : 28f));
+                HudGui.ShadowLabel(new Rect(right - 260f, y - 30f, 260f, 20f), $"<color=#{hex}>SHIELD {hatsu.Shield:0}</color>", new GUIStyle(HudGui.MonoRight) { fontSize = 12 });
+            DrawGauges(y - (hatsu.Shield > 0f ? 40f : 16f));
         }
 
         static GUIStyle gaugeLabel;
-        static GUIStyle GaugeLabel => gaugeLabel ??= new GUIStyle(HudGui.Label) { alignment = TextAnchor.MiddleLeft, richText = true };
+        static GUIStyle GaugeLabel => gaugeLabel ??= new GUIStyle(HudGui.Mono) { alignment = TextAnchor.MiddleLeft, richText = true };
 
         /// <summary>The Hatsu's own gauges (nen.hud), stacked upward from <paramref name="bottom"/>, centred.</summary>
         void DrawGauges(float bottom)
         {
             var list = hatsu.Gauges;
-            const float w = 240f, h = 18f, gap = 4f;
-            float x = (Screen.width - w) / 2f, y = bottom - h;
+            const float w = 260f, h = 20f, gap = 6f;
+            float x = Screen.width - EdgeMargin - w, y = bottom - h;
             for (int i = list.Count - 1; i >= 0; i--, y -= h + gap)
             {
                 var g = list[i];
@@ -398,18 +490,18 @@ namespace HunterAwakening
                 {
                     int pips = Mathf.Clamp(Mathf.RoundToInt(g.max), 1, 10);
                     HudGui.Panel(r);
-                    GUI.Label(new Rect(r.x + 6f, r.y, 110f, h), $"<size=11><color=#{hex}>{g.label}</color></size>", GaugeLabel);
+                    GUI.Label(new Rect(r.x + 8f, r.y, 110f, h), $"<color=#{hex}>{g.label.ToUpperInvariant()}</color>", GaugeLabel);
                     float pw = Mathf.Min(14f, (w - 124f - (pips - 1) * 3f) / pips);
                     for (int k = 0; k < pips; k++)
                     {
                         var pip = new Rect(r.x + 118f + k * (pw + 3f), r.y + 4f, pw, h - 8f);
-                        HudGui.Fill(pip, k < Mathf.RoundToInt(g.value) ? g.color : new Color(1f, 1f, 1f, 0.12f));
+                        HudGui.Fill(pip, k < Mathf.RoundToInt(g.value) ? g.color : HudGui.Granite);
                     }
                     continue;
                 }
                 HudGui.Panel(r);
                 string shown = g.text ?? $"{g.value:0.#}";
-                GUI.Label(r, $"<size=11><color=#{hex}>{g.label}</color>  <b>{shown}</b></size>", HudGui.Center);
+                GUI.Label(r, $"<color=#{hex}>{g.label.ToUpperInvariant()}</color>  {shown}", HudGui.MonoCenter);
             }
         }
 
@@ -424,12 +516,12 @@ namespace HunterAwakening
             var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.72f, w, h);
             float charge = c.RockCharge;
             string stage = charge >= 1f ? "GUU — release!" : charge >= 2f / 3f ? "Ken…" : charge >= StatEffects.JajankenMinCharge ? "Jan…" : "Saisho wa guu!";
-            HudGui.Panel(new Rect(r.x - 6f, r.y - 6f, w + 12f, h + 12f));
-            HudGui.Bar(r, charge, charge >= 1f ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.55f, 0.15f), $"Jajanken — {stage}");
-            string hands = "<color=#ffc552><b>Release V</b></color> Rock";
-            if (c.PaperUnlocked) hands += "   <color=#ffc552><b>RMB</b></color> Paper";
-            if (c.ScissorsUnlocked) hands += "   <color=#ffc552><b>LMB</b></color> Scissors";
-            HudGui.ShadowLabel(new Rect(r.x - 60f, r.yMax + 8f, w + 120f, 20f), $"<size=12>{hands}</size>", HudGui.Center);
+            HudGui.Panel(new Rect(r.x - 8f, r.y - 8f, w + 16f, h + 16f));
+            HudGui.Bar(r, charge, charge >= 1f ? HudGui.Aura : HudGui.Ember, $"JAJANKEN · {stage.ToUpperInvariant()}");
+            string hands = $"<color={HudGui.BronzeHex}>RELEASE V</color> ROCK";
+            if (c.PaperUnlocked) hands += $"   <color={HudGui.BronzeHex}>RMB</color> PAPER";
+            if (c.ScissorsUnlocked) hands += $"   <color={HudGui.BronzeHex}>LMB</color> SCISSORS";
+            HudGui.ShadowLabel(new Rect(r.x - 60f, r.yMax + 10f, w + 120f, 20f), hands, new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Bone } });
         }
 
         /// <summary>A boss in the fight: its name, a wide health bar with its phase marks, and what phase it's in.</summary>
@@ -439,16 +531,18 @@ namespace HunterAwakening
             foreach (var e in EnemyController.All)
                 if (e.IsBoss && e.IsActive) { boss = e; break; }
             if (boss == null) return;
-            float w = Mathf.Min(640f, Screen.width - 80f), h = 18f;
-            var r = new Rect((Screen.width - w) / 2f, 46f, w, h);
-            HudGui.Panel(new Rect(r.x - 10f, r.y - 30f, w + 20f, h + 42f));
-            string phase = boss.Phase >= 3 ? "<color=#ff6655>ALL OUT</color>" : boss.Phase == 2 ? "<color=#c49bff>AURA ERUPTED</color>" : "";
-            HudGui.ShadowLabel(new Rect(r.x, r.y - 26f, w, 22f), $"<b>{boss.DisplayName.ToUpperInvariant()}</b>   {phase}", HudGui.Center);
-            var color = boss.Phase >= 3 ? new Color(1f, 0.3f, 0.25f) : boss.Phase == 2 ? new Color(0.7f, 0.4f, 1f) : new Color(0.85f, 0.25f, 0.3f);
-            HudGui.Bar(r, boss.Health.Fraction, color, "");
+            // The name between bronze rules, a thin blood bar, and the phase in mono under it.
+            float w = Mathf.Min(480f, Screen.width - 80f), h = 10f;
+            var r = new Rect((Screen.width - w) / 2f, 64f, w, h);
+            var nameStyle = new GUIStyle(HudGui.Header) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
+            HudGui.RuledTitle(new Rect(r.x, 22f, w, 36f), HudGui.Track(boss.DisplayName), nameStyle);
+            var color = boss.Phase >= 3 ? HudGui.Ember : boss.Phase == 2 ? new Color(0.62f, 0.4f, 0.85f) : HudGui.Blood;
+            HudGui.Bar(r, boss.Health.Fraction, color, null);
             // Where the phases turn.
             foreach (float mark in new[] { 0.6f, 0.25f })
-                HudGui.Fill(new Rect(r.x + 2f + (w - 4f) * mark - 1f, r.y - 2f, 2f, h + 4f), new Color(1f, 1f, 1f, 0.7f));
+                HudGui.Fill(new Rect(r.x + w * mark - 1f, r.y - 3f, 2f, h + 6f), HudGui.Bone);
+            string phase = boss.Phase >= 3 ? "ALL OUT" : boss.Phase == 2 ? "AURA ERUPTED" : $"{Mathf.CeilToInt(boss.Health.Fraction * 100f)}%";
+            HudGui.ShadowLabel(new Rect(r.x, r.yMax + 6f, w, 18f), phase, new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Aura } });
         }
 
         void DrawWorldLabels()
@@ -476,7 +570,7 @@ namespace HunterAwakening
                         : $"<color=#ccddff>next attack ≥ {e.AttackCooldownRemaining:0.0}s</color>";
                     state = state == null ? read : state + "  " + read;
                 }
-                if (player.Combat.LockTarget == e) state = state == null ? "<color=#ffc552><b>◆ LOCKED ◆</b></color>" : "<color=#ffc552><b>◆</b></color> " + state;
+                if (player.Combat.LockTarget == e) state = state == null ? "<color=#d9a45b><b>◆ LOCKED ◆</b></color>" : "<color=#d9a45b><b>◆</b></color> " + state;
                 DrawLabel(e.transform.position + Vector3.up * 1.6f, e.DisplayName, e.IsActive ? e.Health : null, state,
                     e.IsTelegraphing && !e.IsGathering ? e.TimeToImpact : -1f);
             }
@@ -510,29 +604,42 @@ namespace HunterAwakening
             var focus = player.Interactor.Focus;
             if (focus == null) return;
             string prompt = focus.GetPrompt();
-            float w = Mathf.Min(720f, Screen.width - 40f);
-            float h = prompt.Contains("\n") ? 50f : 32f;
-            var r = new Rect((Screen.width - w) * 0.5f, Screen.height - 72f - h, w, h);
+            // "[E] Talk to Old Maren": a key cap and the action, in a bronze-edged stone, with a diamond marker above.
+            var text = new GUIStyle(HudGui.Label) { wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            if (!HudGui.SplitKey(prompt, out var key, out var rest)) { key = null; rest = prompt; }
+            rest = HudGui.Keys(rest);
+            float maxW = Mathf.Min(720f, Screen.width - 40f);
+            bool multi = rest.Contains("\n");
+            if (multi) text.wordWrap = true;
+            float keyW = key != null ? HudGui.KeyHintWidth(key, "") - 10f + 12f : 0f;
+            float textW = Mathf.Min(maxW - keyW - 28f, text.CalcSize(new GUIContent(rest)).x + 4f);
+            float h = Mathf.Max(42f, (multi ? text.CalcHeight(new GUIContent(rest), textW) : 24f) + 18f);
+            float w = 14f + keyW + textW + 14f;
+            var r = new Rect((Screen.width - w) * 0.5f, Screen.height - 96f - h, w, h);
             HudGui.Panel(r);
-            GUI.Label(r, HudGui.Keys(prompt), HudGui.Center);
+            HudGui.Outline(r, HudGui.Bronze);
+            HudGui.Diamond(new Rect(r.center.x - 8f, r.y - 26f, 16f, 16f), HudGui.Bronze, filled: false);
+            if (key != null) HudGui.KeyCap(new Vector2(r.x + 14f, r.center.y - 13f), key, height: 26f);
+            GUI.Label(new Rect(r.x + 14f + keyW, r.y, textW, r.height), rest, text);
         }
 
         void DrawNotices(GameSession session)
         {
-            const float w = 460f;
-            float y = Screen.height - 140f;
+            const float w = 330f;
+            float y = Screen.height - (GameSettings.ShowFps ? 52f : 24f);
             var old = GUI.color;
             for (int i = session.Notices.Count - 1; i >= 0; i--)
             {
                 var notice = session.Notices[i];
-                // Toasts fade out over their last half second.
+                // Toasts fade out over their last half second; the newest is bright, older ones quieter.
                 GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01((notice.expires - Time.unscaledTime) / 0.5f));
-                float h = Mathf.Max(30f, HudGui.Wrap.CalcHeight(new GUIContent(notice.text), w - 28f) + 12f);
-                var r = new Rect(Screen.width - w - 16f, y - h + 30f, w, h);
-                HudGui.Panel(r);
-                HudGui.Fill(new Rect(r.x + 1f, r.y + 7f, 3f, r.height - 14f), HudGui.Gold);
-                GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 24, r.height - 8), notice.text, HudGui.Wrap);
-                y -= h + 6f;
+                bool newest = i == session.Notices.Count - 1;
+                var style = new GUIStyle(HudGui.Wrap) { fontSize = 15, normal = { textColor = newest ? HudGui.Bone : HudGui.Ash } };
+                float h = Mathf.Max(42f, style.CalcHeight(new GUIContent(notice.text), w - 34f) + 20f);
+                var r = new Rect(EdgeMargin, y - h, w, h);
+                HudGui.Card(r, newest ? HudGui.Bronze : HudGui.Edge);
+                GUI.Label(new Rect(r.x + 17, r.y + 10, r.width - 30, r.height - 14), notice.text, style);
+                y -= h + 8f;
             }
             GUI.color = old;
         }
@@ -543,13 +650,13 @@ namespace HunterAwakening
             string id = ItemUse.QuickHealItem(p.State);
             if (id == null) return "";
             string cd = ItemUse.CooldownLeft > 0f ? $" ({ItemUse.CooldownLeft:0}s)" : "";
-            return $" · <b>H</b> {Items.Get(id).name} ×{Inventory.Count(p.State, id)}{cd}";
+            return $"  <color={HudGui.BronzeHex}>H</color> {Items.Get(id).name} ×{Inventory.Count(p.State, id)}{cd}";
         }
 
         void DrawHelp(ProgressionService p)
         {
             string text =
-                "<b>Controls</b>\n" +
+                $"<color={HudGui.BronzeHex}>CONTROLS</color>\n" +
                 "WASD move · Mouse look · Shift sprint · Alt walk · Space jump · Ctrl dodge\n" +
                 "LMB light · RMB heavy · Q block (tap just before a hit to parry)\n" +
                 "E interact · [ / ] drill intensity · Space/LMB drill action · H quick heal from the bag\n" +
@@ -561,10 +668,11 @@ namespace HunterAwakening
                 "Tab dashboard and Hunter's Guide · Esc pause/settings · F5 save · F9 reload · , + . cheats · F1 hide";
             const float w = 460f;
             // Sized to the text, so a new line of controls never spills out of the panel.
-            float h = HudGui.Wrap.CalcHeight(new GUIContent(text), w - 20f) + 12f;
-            var r = new Rect(Screen.width - w - 16f, 16f, w, h);
-            HudGui.Panel(r);
-            GUI.Label(new Rect(r.x + 10, r.y + 6, r.width - 20, r.height - 12), text, HudGui.Wrap);
+            var style = new GUIStyle(HudGui.Wrap) { fontSize = 13 };
+            float h = style.CalcHeight(new GUIContent(text), w - 32f) + 28f;
+            var r = new Rect(Screen.width - EdgeMargin - w, rightY, w, h);
+            HudGui.Panel(r, HudGui.Bronze);
+            GUI.Label(new Rect(r.x + 16, r.y + 14, r.width - 32, r.height - 20), text, style);
         }
     }
 }

@@ -153,7 +153,7 @@ namespace HunterAwakening
             if (session == null || session.Player == null) return;
             Show(Quests.KitePresent(Progression));
             if (!shown) return;
-            displayName = Pending() != null ? $"{Name}  <color=#ffc552>(!)</color>" : Name;
+            displayName = Pending() != null ? $"{Name}  <color=#d9a45b>(!)</color>" : Name;
 
             // The first time you walk up to him, he speaks first.
             if (!greeted && !session.TitleOpen && !session.InputBlocked && !Progression.HasHeardStory("nen_intro")

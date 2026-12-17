@@ -1,0 +1,2 @@
+# These fonts are small (about 2 MB together) and stored as plain git files, not LFS.
+*.ttf -filter -diff -merge binary

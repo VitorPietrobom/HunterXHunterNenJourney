@@ -20,57 +20,75 @@ namespace HunterAwakening
         {
             var p = session.Progression;
             HudGui.Use();
-            float margin = 20f;
-            var area = new Rect(margin, margin, Screen.width - margin * 2, Screen.height - margin * 2);
-            HudGui.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, 0.55f));
-            HudGui.Panel(area);
+            // A full stone backdrop under a header bar: the crimson banner line along the top, the wordmark, the tabs.
+            HudGui.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(HudGui.Deep.r, HudGui.Deep.g, HudGui.Deep.b, 0.97f));
+            const float headerH = 76f, side = 32f;
+            HudGui.Fill(new Rect(0, 0, Screen.width, headerH), HudGui.Night);
+            HudGui.Fill(new Rect(0, 0, Screen.width, 5f), HudGui.Banner);
+            HudGui.Fill(new Rect(0, headerH - 1f, Screen.width, 1f), HudGui.Granite);
 
-            GUILayout.BeginArea(new Rect(area.x + 18, area.y + 12, area.width - 36, area.height - 24));
-            GUILayout.Label("HUNTER: AWAKENING", HudGui.Eyebrow);
             var page = session.Page;
             bool hasHatsu = p.IsCustomHunter && p.Hunter.NenRevealed; // a created Hunter's Hatsu exists after their first divination
             if (page == GameSession.DashboardPage.Hatsu && !hasHatsu) page = session.Page = GameSession.DashboardPage.Progression;
-            GUILayout.Label(page == GameSession.DashboardPage.Guide ? "Hunter's Guide" : page == GameSession.DashboardPage.Hatsu ? "Hatsu"
-                : page == GameSession.DashboardPage.Quests ? "Quests" : page == GameSession.DashboardPage.Bag ? "Bag" : "Progression", HudGui.Title);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
+
+            var wordmark = new GUIStyle(HudGui.Header) { fontSize = 24, alignment = TextAnchor.MiddleLeft };
+            string mark = HudGui.Track("Nen Journey");
+            float markW = wordmark.CalcSize(new GUIContent(mark)).x;
+            GUI.Label(new Rect(side, 5f, markW + 4f, headerH - 6f), mark, wordmark);
+
+            float tx = side + markW + 36f;
             void Tab(string label, GameSession.DashboardPage target)
             {
-                if (GUILayout.Button(label, page == target ? HudGui.PrimaryButton : GUI.skin.button, GUILayout.Width(150), GUILayout.Height(28)))
+                var content = new GUIContent(HudGui.Track(label));
+                float tw = HudGui.TabButton.CalcSize(content).x;
+                bool on = page == target;
+                if (GUI.Toggle(new Rect(tx, 5f, tw, headerH - 6f), on, content, HudGui.TabButton) && !on)
                 {
                     session.Page = target;
                     GUIUtility.keyboardControl = 0;
                 }
+                tx += tw + 4f;
             }
-            Tab("Quests (J)", GameSession.DashboardPage.Quests);
-            Tab("Bag (H heals)", GameSession.DashboardPage.Bag);
             Tab("Progression", GameSession.DashboardPage.Progression);
-            Tab("Hunter's Guide", GameSession.DashboardPage.Guide);
+            Tab("Inventory", GameSession.DashboardPage.Bag);
             if (hasHatsu) Tab("Hatsu", GameSession.DashboardPage.Hatsu);
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
+            Tab("Quests", GameSession.DashboardPage.Quests);
+            Tab("Guide", GameSession.DashboardPage.Guide);
+
+            // Right: Jenny, then the key that closes the journal.
+            float rx = Screen.width - side;
+            var close = new GUIContent("Close");
+            float closeW = HudGui.GhostButton.CalcSize(close).x;
+            rx -= closeW;
+            if (GUI.Button(new Rect(rx, 22f, closeW, 32f), close, new GUIStyle(HudGui.GhostButton) { font = HudGui.Serif, padding = new RectOffset(4, 0, 6, 6) }))
+                session.DashboardOpen = false;
+            string closeKey = page == GameSession.DashboardPage.Quests ? "J" : "TAB";
+            rx -= HudGui.KeyHintWidth(closeKey, "") - 10f + 6f;
+            HudGui.KeyCap(new Vector2(rx, 25f), closeKey, height: 26f, outline: HudGui.Bone);
+            var money = new GUIStyle(HudGui.Mono) { fontSize = 15, font = HudGui.MonoBoldFont, alignment = TextAnchor.MiddleRight, normal = { textColor = HudGui.Aura } };
+            GUI.Label(new Rect(rx - 220f, 5f, 200f, headerH - 6f), $"{p.State.jenny:N0} J", money);
+
+            var area = new Rect(side, headerH + 22f, Screen.width - side * 2f, Screen.height - headerH - 22f - 24f);
+            const float footer = 44f;
             if (page != GameSession.DashboardPage.Progression)
             {
-                GUILayout.EndArea();
-                // Below the fixed header (eyebrow, title, page buttons), above the footer.
-                const float header = 96f, footer = 50f;
-                var pageArea = new Rect(area.x + 18, area.y + 12 + header, area.width - 36, area.height - 24 - header - footer);
+                var pageArea = new Rect(area.x, area.y, area.width, area.height - footer);
                 if (page == GameSession.DashboardPage.Guide) guide.Draw(pageArea, p);
                 else if (page == GameSession.DashboardPage.Quests) questLog.Draw(pageArea, p);
                 else if (page == GameSession.DashboardPage.Bag) bag.Draw(pageArea, session);
                 else hatsuPage.Draw(pageArea, session);
-                GUILayout.BeginArea(new Rect(area.x + 18, area.yMax - 50, area.width - 36, 40));
+                GUILayout.BeginArea(new Rect(area.x, area.yMax - footer + 8f, area.width, footer - 8f));
                 DrawFooter(session);
                 GUILayout.EndArea();
                 return;
             }
-            GUILayout.Label($"<color=#9aa4b2>Active play</color> {TimeSpan.FromSeconds(p.State.activePlaySeconds):hh\\:mm\\:ss}   " +
-                            $"<color=#9aa4b2>Training sessions</color> {p.TrainingSessions}   <color=#9aa4b2>Progress only accrues while playing</color>",
-                new GUIStyle(HudGui.Center) { fontSize = 12 });
-            GUILayout.Space(8);
 
-            float columnWidth = (area.width - 36 - 30) / 3f;
-            float columnHeight = area.height - 150;
+            GUILayout.BeginArea(area);
+            float columnWidth = (area.width - 36f) / 3f;
+            float columnHeight = area.height - footer - 30f;
+            GUILayout.Label($"ACTIVE PLAY {TimeSpan.FromSeconds(p.State.activePlaySeconds):hh\\:mm\\:ss}  ·  TRAINING SESSIONS {p.TrainingSessions}  ·  PROGRESS ONLY ACCRUES WHILE PLAYING",
+                new GUIStyle(HudGui.Mono) { normal = { textColor = HudGui.Ash } });
+            GUILayout.Space(8);
             GUILayout.BeginHorizontal();
 
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(columnWidth), GUILayout.Height(columnHeight));
@@ -103,7 +121,7 @@ namespace HunterAwakening
 
         static void DrawAttributes(ProgressionService p)
         {
-            HudGui.SectionHeader("Body");
+            HudGui.CardTitle("Body", $"Hunter Lv {p.HunterLevel}");
             foreach (var id in AttributeInfo.Physical) AttributeRow(p, id);
             if (!Quests.NenKnown(p)) return; // nothing about aura before Nen has been seen
             HudGui.SectionHeader("Aura");
@@ -119,18 +137,20 @@ namespace HunterAwakening
         {
             double v = p.GetAttribute(id);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>{AttributeInfo.Label(id)}</b>", HudGui.Label);
+            GUILayout.Label(AttributeInfo.Label(id), HudGui.Strong);
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"<color=#ffc552><b>{v:0.00}</b></color>", HudGui.Label);
+            GUILayout.Label($"{v:0.00}", new GUIStyle(HudGui.Header) { fontSize = 22, alignment = TextAnchor.MiddleRight });
             GUILayout.EndHorizontal();
             GUILayout.Label(StatEffects.Describe(id, v), HudGui.Small);
-            GUILayout.Space(3);
+            GUILayout.Space(4);
+            HudGui.Hairline();
+            GUILayout.Space(4);
         }
 
         static void DrawFatigue(ProgressionService p)
         {
             var f = p.Fatigue;
-            HudGui.SectionHeader("Condition");
+            HudGui.CardTitle("Condition");
             GUILayout.Label($"Immediate fatigue <b>{f.Immediate:0}</b> → readiness {HudGui.Pct(f.Readiness)}, performance ×{f.PerformanceMultiplier:0.00}", HudGui.Wrap);
             GUILayout.Label($"Accumulated fatigue <b>{f.Accumulated:0}</b> → adaptation efficiency {HudGui.Pct(f.AdaptationEfficiency)}", HudGui.Wrap);
             string advice = f.Readiness < 0.6f ? "Readiness is low: execution and gains suffer. Rest at the bench."
@@ -141,7 +161,7 @@ namespace HunterAwakening
             {
                 float s = p.GetStrain(area);
                 if (s < 0.5f) continue;
-                string blocked = s >= ProgressionService.StrainBlockThreshold ? " — <color=#ff6655>too strained to train</color>" : "";
+                string blocked = s >= ProgressionService.StrainBlockThreshold ? " — <color=#ff8a80>too strained to train</color>" : "";
                 GUILayout.Label($"Strain ({ProgressionService.AreaName(area)}) <b>{s:0}</b>: {(area == BodyArea.Upper ? "strength" : "speed")} ×{p.StrainPenalty(area):0.00}, training gains ×{1f - s / 150f:0.00}{blocked}. Rest at the bench to heal.", HudGui.Wrap);
             }
         }
@@ -155,7 +175,7 @@ namespace HunterAwakening
                 if (b.requiresAura && !p.IsAuraAwakened) continue;
                 if (p.HasBreakthrough(b.id))
                 {
-                    GUILayout.Label($"<color=#66dd77>✔ <b>{b.title}</b></color> — {b.reward}", HudGui.Wrap);
+                    GUILayout.Label($"<color=#9fd49f>✔ <b>{b.title}</b></color> — {b.reward}", HudGui.Wrap);
                     continue;
                 }
                 string progress = tracker != null ? tracker.Progress(b.id) : "";
@@ -189,12 +209,12 @@ namespace HunterAwakening
                 }
                 float m = p.GetMastery(id);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"<b>{AttributeInfo.Label(id)}</b>", HudGui.Label);
+                GUILayout.Label(AttributeInfo.Label(id).ToUpperInvariant(), new GUIStyle(HudGui.Mono) { fontSize = 12, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
                 GUILayout.FlexibleSpace();
-                GUILayout.Label($"<size=11><color=#9aa4b2>{MasteryMilestones.Tier(m)}</color></size>  <color=#ffc552><b>{m:0.0}</b></color>", HudGui.Label);
+                GUILayout.Label($"<color={HudGui.AshHex}>{MasteryMilestones.Tier(m).ToUpperInvariant()}</color>  M{m:0.0}", new GUIStyle(HudGui.MonoRight) { fontSize = 12, normal = { textColor = HudGui.Bone } });
                 GUILayout.EndHorizontal();
                 var bar = GUILayoutUtility.GetRect(1f, 6f, GUILayout.ExpandWidth(true));
-                HudGui.Bar(bar, Mathf.Min(m, 100f) / 100f, m >= 100f ? HudGui.Gold : HudGui.AuraCyan, null);
+                HudGui.Bar(bar, Mathf.Min(m, 100f) / 100f, m >= 100f ? HudGui.Gold : HudGui.Aura, null);
                 GUILayout.Label($"Next: {MasteryMilestones.Next(id, m)}", HudGui.Small);
                 GUILayout.Space(2);
             }
@@ -202,7 +222,7 @@ namespace HunterAwakening
 
         static void DrawLastSession(TrainingReport r)
         {
-            HudGui.SectionHeader("Last training session");
+            HudGui.CardTitle("Last session");
             if (r == null)
             {
                 GUILayout.Label("No session yet this run. Walk to a station and press E.", HudGui.Small);
@@ -289,8 +309,7 @@ namespace HunterAwakening
                 if (GUILayout.Button("Cancel", GUILayout.Width(80), GUILayout.Height(28))) confirmDelete = false;
             }
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"<size=11>Save file: {session.Saves.FilePath}</size>", HudGui.Small);
-            if (GUILayout.Button("Close (Tab)", HudGui.PrimaryButton, GUILayout.Width(130), GUILayout.Height(30))) session.DashboardOpen = false;
+            GUILayout.Label($"SAVE FILE  {session.Saves.FilePath}", new GUIStyle(HudGui.Mono) { fontSize = 10, normal = { textColor = HudGui.Edge } });
             GUILayout.EndHorizontal();
         }
     }

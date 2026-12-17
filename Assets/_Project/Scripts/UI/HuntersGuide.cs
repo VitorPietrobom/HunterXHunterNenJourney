@@ -178,7 +178,7 @@ namespace HunterAwakening
 
             new Chapter("Combat",
                 new Entry("Reading a fight",
-                    "<color=#ff5544>Red</color> glow and \"!! ATTACK !!\" — a wind-up: dodge or parry before it lands.\n" +
+                    "<color=#ff8a80>Red</color> glow and \"!! ATTACK !!\" — a wind-up: dodge or parry before it lands.\n" +
                     "<color=#ffdd55>Yellow</color> \"OPEN\" — recovering or staggered: punish now.\n" +
                     "<color=#66aaff>Blue</color> \"GUARD\" — blocking: light hits barely land, heavies break it.\n" +
                     "Opponents remember: repeat the same attack and they'll start guarding it."),
@@ -212,50 +212,74 @@ namespace HunterAwakening
 
         public void Draw(Rect area, ProgressionService p)
         {
-            const float sidebar = 210f;
+            // Chapters down the left as numbered rows (roman numerals in bronze); the chapter on a lintel card beside them.
+            const float sidebar = 300f;
             GUILayout.BeginArea(area);
             GUILayout.BeginHorizontal();
 
-            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(sidebar), GUILayout.ExpandHeight(true));
-            HudGui.SectionHeader("Chapters");
+            GUILayout.BeginVertical(GUILayout.Width(sidebar), GUILayout.ExpandHeight(true));
             if (!Chapters[chapter].Visible(p)) chapter = 0;
+            string[] numerals = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" };
+            int shown = 0;
             for (int i = 0; i < Chapters.Length; i++)
             {
                 if (!Chapters[i].Visible(p)) continue;
                 int known = 0;
                 foreach (var e in Chapters[i].entries)
                     if (e.known == null || e.known(p)) known++;
-                string label = $"{Chapters[i].name}  <size=11><color=#9aa4b2>{known}/{Chapters[i].entries.Length}</color></size>";
-                if (GUILayout.Button(label, i == chapter ? HudGui.PrimaryButton : GUI.skin.button, GUILayout.Height(34)))
+                var row = GUILayoutUtility.GetRect(1f, 50f, GUILayout.ExpandWidth(true));
+                bool on = i == chapter;
+                if (on)
+                {
+                    HudGui.Fill(row, HudGui.Raised);
+                    HudGui.Fill(new Rect(row.x, row.y, 3f, row.height), HudGui.Bronze);
+                }
+                string numeral = shown < numerals.Length ? numerals[shown] : (shown + 1).ToString();
+                GUI.Label(new Rect(row.x + 16f, row.y, 40f, row.height), numeral,
+                    new GUIStyle(HudGui.Header) { fontSize = 17, alignment = TextAnchor.MiddleLeft, normal = { textColor = HudGui.Bronze } });
+                GUI.Label(new Rect(row.x + 56f, row.y, row.width - 120f, row.height), Chapters[i].name,
+                    new GUIStyle(HudGui.Strong) { fontSize = 16, alignment = TextAnchor.MiddleLeft, normal = { textColor = on ? HudGui.Bone : HudGui.Ash } });
+                GUI.Label(new Rect(row.xMax - 70f, row.y, 56f, row.height), $"{known} / {Chapters[i].entries.Length}",
+                    new GUIStyle(HudGui.MonoRight) { alignment = TextAnchor.MiddleRight });
+                if (GUI.Button(row, GUIContent.none, GUIStyle.none))
                 {
                     chapter = i;
                     scroll = Vector2.zero;
                 }
+                GUILayout.Space(4);
+                shown++;
             }
             GUILayout.FlexibleSpace();
             GUILayout.Label("Locked entries say how to unlock them.", HudGui.Small);
             GUILayout.EndVertical();
 
-            GUILayout.Space(10);
+            GUILayout.Space(24);
             GUILayout.BeginVertical(HudGui.CardBox, GUILayout.ExpandHeight(true));
             scroll = GUILayout.BeginScrollView(scroll);
             var current = Chapters[chapter];
-            GUILayout.Label(current.name, HudGui.Header);
-            GUILayout.Space(6);
+            GUILayout.Label(HudGui.Track($"CHAPTER {chapter + 1}"), HudGui.Section);
+            GUILayout.Label(HudGui.Track(current.name), new GUIStyle(HudGui.Header) { fontSize = 32 });
+            GUILayout.Space(10);
             foreach (var e in current.entries)
             {
                 bool known = e.known == null || e.known(p);
                 if (known)
                 {
-                    GUILayout.Label($"<b>{e.title}</b>", HudGui.Label);
-                    GUILayout.Label(e.live != null ? e.live(p) : e.body, HudGui.Wrap);
+                    GUILayout.BeginHorizontal();
+                    var d = GUILayoutUtility.GetRect(10f, 22f, GUILayout.Width(10f));
+                    HudGui.Diamond(new Rect(d.x, d.y + 6f, 10f, 10f), HudGui.Bronze);
+                    GUILayout.Space(8);
+                    GUILayout.Label(e.title, new GUIStyle(HudGui.Strong) { fontSize = 17 });
+                    GUILayout.EndHorizontal();
+                    GUILayout.Label(e.live != null ? e.live(p) : e.body, new GUIStyle(HudGui.Wrap) { fontSize = 16 });
                 }
                 else
                 {
-                    GUILayout.Label($"<color=#9aa4b2><b>{e.title}</b>  <size=10>LOCKED</size></color>", HudGui.Label);
-                    GUILayout.Label($"<color=#9aa4b2>Not learned yet. {e.locked}</color>", HudGui.Wrap);
+                    GUILayout.BeginVertical(HudGui.InsetBox);
+                    GUILayout.Label($"<color={HudGui.BoneHex}>Locked:</color> {e.title}. {e.locked}", HudGui.Small);
+                    GUILayout.EndVertical();
                 }
-                GUILayout.Space(10);
+                GUILayout.Space(14);
             }
             GUILayout.EndScrollView();
             GUILayout.EndVertical();

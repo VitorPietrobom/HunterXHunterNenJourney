@@ -89,12 +89,12 @@ namespace HunterAwakening
         float DrawColors(float x, float y, float fw)
         {
             var bodies = Bodies;
-            GUI.Label(new Rect(x, y, fw, 18), "COLOURS", HudGui.Section);
-            y += 22f;
-            const float size = 22f, gap = 6f, labelW = 70f;
+            GUI.Label(new Rect(x, y, fw, 18), HudGui.Track("COLOURS"), HudGui.Section);
+            y += 28f;
+            const float size = 28f, gap = 8f, labelW = 98f;
             foreach (var (slot, label, hex) in Palettes)
             {
-                GUI.Label(new Rect(x, y + 3, labelW, 20), $"<size=11><color=#9aa4b2>{label}</color></size>");
+                GUI.Label(new Rect(x, y + 3, labelW, 24), label.Substring(0, 1) + label.Substring(1).ToLowerInvariant(), HudGui.Label);
                 var current = profile.GetSlotColor(slot);
                 for (int i = 0; i < hex.Length; i++)
                 {
@@ -103,15 +103,16 @@ namespace HunterAwakening
                     Color shown = i == 0 ? bodies.DefaultColor(slot) : c;
                     bool selected = i == 0 ? current.a <= 0f : current.a > 0f && Close(current, c);
                     var cell = new Rect(x + labelW + i * (size + gap), y, size, size);
-                    if (selected) HudGui.Fill(new Rect(cell.x - 3, cell.y - 3, size + 6, size + 6), HudGui.Gold);
+                    if (selected) HudGui.Outline(new Rect(cell.x - 4, cell.y - 4, size + 8, size + 8), HudGui.Bronze);
                     HudGui.Fill(cell, new Color(shown.r, shown.g, shown.b, 1f));
+                    HudGui.Outline(cell, selected ? HudGui.BronzeLight : HudGui.Granite);
                     if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
                     {
                         profile.SetSlotColor(slot, i == 0 ? Color.clear : c);
                         Preview();
                     }
                 }
-                y += size + 6f;
+                y += size + 8f;
             }
             return y;
         }
@@ -140,8 +141,11 @@ namespace HunterAwakening
             onDone?.Invoke();
         }
 
+        void OnDisable() => ThirdPersonCamera.FrameShift = 0f;
+
         void OnGUI()
         {
+            ThirdPersonCamera.FrameShift = page == Page.Customize ? 0.42f : 0f;
             if (page == Page.Closed) return;
             HudGui.Use();
             GUI.depth = -5;
@@ -162,15 +166,14 @@ namespace HunterAwakening
         static Rect Card(float w, float h, float yFrac = 0.5f)
         {
             var r = new Rect((Screen.width - w) / 2f, Mathf.Max(20f, Screen.height * yFrac - h / 2f), w, h);
-            HudGui.Panel(r);
+            HudGui.Panel(r, HudGui.Bronze);
             return r;
         }
 
         void Header(Rect r, string eyebrow, string title)
         {
-            GUI.Label(new Rect(r.x, r.y + 14, r.width, 18), eyebrow, HudGui.Eyebrow);
-            GUI.Label(new Rect(r.x, r.y + 32, r.width, 36), title, HudGui.Title);
-            HudGui.Fill(new Rect(r.center.x - 24f, r.y + 70, 48f, 2f), HudGui.Gold);
+            GUI.Label(new Rect(r.x, r.y + 18, r.width, 18), HudGui.Track(eyebrow), HudGui.Eyebrow);
+            GUI.Label(new Rect(r.x, r.y + 36, r.width, 36), HudGui.Track(title), new GUIStyle(HudGui.Title) { fontSize = 30 });
         }
 
         // ------------------------------------------------------------------ Choice
@@ -206,58 +209,87 @@ namespace HunterAwakening
 
         void DrawCustomize()
         {
-            // Left side, so the orbiting camera shows the body in the middle of the screen.
+            // The form fills the right half on night stone under a crimson line; the Hunter turns in the open left half,
+            // under the crest.
             bool tintable = Bodies != null && Bodies.Tintable;
-            float w = 380f, h = Mathf.Min(tintable ? 560f : 520f, Screen.height - 20f);
-            var r = new Rect(30f, (Screen.height - h) / 2f, w, h);
-            HudGui.Panel(r);
-            GUI.Label(new Rect(r.x, r.y + 14, r.width, 18), "CREATE YOUR HUNTER", HudGui.Eyebrow);
-            float x = r.x + 22f, y = r.y + 46f, fw = r.width - 44f;
+            float w = Mathf.Clamp(Screen.width * 0.5f, 420f, 720f);
+            var r = new Rect(Screen.width - w, 0f, w, Screen.height);
+            HudGui.Fill(r, new Color(HudGui.Night.r, HudGui.Night.g, HudGui.Night.b, 0.96f));
+            HudGui.Fill(new Rect(r.x, 0f, 1f, r.height), HudGui.Granite);
+            HudGui.Fill(new Rect(r.x, 0f, r.width, 5f), HudGui.Banner);
+            HudGui.Crest(new Rect(40f, 0f, 64f, 150f));
+            GUI.Label(new Rect(0f, Screen.height - 60f, Screen.width - w, 24f), "Your Hunter · drag to turn", new GUIStyle(HudGui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false });
 
-            GUI.Label(new Rect(x, y, fw, 18), "NAME", HudGui.Section);
-            y += 20f;
-            profile.name = GUI.TextField(new Rect(x, y, fw, 30), profile.name ?? "", 18);
-            y += 44f;
+            float x = r.x + 44f, fw = r.width - 88f;
+            float y = Mathf.Max(36f, (Screen.height - (tintable ? 700f : 520f)) * 0.5f);
+            GUI.Label(new Rect(x, y, fw, 18), HudGui.Track("A NEW OATH"), new GUIStyle(HudGui.Section) { fontSize = 12 });
+            y += 18f;
+            GUI.Label(new Rect(x, y, fw, 52), HudGui.Track("Create your Hunter"), new GUIStyle(HudGui.Title) { fontSize = 40, alignment = TextAnchor.MiddleLeft });
+            y += 66f;
+
+            GUI.Label(new Rect(x, y, fw, 18), HudGui.Track("NAME"), HudGui.Section);
+            y += 24f;
+            profile.name = GUI.TextField(new Rect(x, y, fw, 44), profile.name ?? "", 18);
+            y += 60f;
 
             var names = Bodies != null ? Bodies.Names : new[] { "Gon" };
-            GUI.Label(new Rect(x, y, fw, 18), "BODY", HudGui.Section);
-            y += 20f;
-            if (GUI.Button(new Rect(x, y, 40, 30), "<"))
+            GUI.Label(new Rect(x, y, fw, 18), HudGui.Track("BODY"), HudGui.Section);
+            y += 24f;
+            if (names.Length <= 4)
             {
-                bodyIndex = (bodyIndex + names.Length - 1) % names.Length;
-                profile.body = names[bodyIndex];
-                Preview();
+                // One toggle per body, side by side; the chosen one gets the bronze edge.
+                float bw = (fw - 10f * (names.Length - 1)) / names.Length;
+                for (int i = 0; i < names.Length; i++)
+                {
+                    bool on = names[i] == profile.body;
+                    if (GUI.Toggle(new Rect(x + i * (bw + 10f), y, bw, 44), on, HudGui.Track(names[i]), GUI.skin.button) && !on)
+                    {
+                        bodyIndex = i;
+                        profile.body = names[i];
+                        Preview();
+                    }
+                }
             }
-            GUI.Label(new Rect(x + 44, y, fw - 88, 30), $"<b>{profile.body}</b>", HudGui.Center);
-            if (GUI.Button(new Rect(x + fw - 40, y, 40, 30), ">"))
+            else
             {
-                bodyIndex = (bodyIndex + 1) % names.Length;
-                profile.body = names[bodyIndex];
-                Preview();
+                if (GUI.Button(new Rect(x, y, 44, 44), "◂"))
+                {
+                    bodyIndex = (bodyIndex + names.Length - 1) % names.Length;
+                    profile.body = names[bodyIndex];
+                    Preview();
+                }
+                GUI.Label(new Rect(x + 50, y, fw - 100, 44), HudGui.Track(profile.body), new GUIStyle(HudGui.Header) { alignment = TextAnchor.MiddleCenter });
+                if (GUI.Button(new Rect(x + fw - 44, y, 44, 44), "▸"))
+                {
+                    bodyIndex = (bodyIndex + 1) % names.Length;
+                    profile.body = names[bodyIndex];
+                    Preview();
+                }
             }
-            y += 44f;
+            y += 62f;
 
-            GUI.Label(new Rect(x, y, fw, 18), $"HEIGHT  <color=#9aa4b2>×{profile.height:0.00}</color>", HudGui.Section);
-            y += 22f;
-            float height = GUI.HorizontalSlider(new Rect(x, y, fw, 20), profile.height, 0.85f, 1.2f);
+            GUI.Label(new Rect(x, y, fw, 18), HudGui.Track("HEIGHT"), HudGui.Section);
+            GUI.Label(new Rect(x, y, fw, 18), $"×{profile.height:0.00}", new GUIStyle(HudGui.MonoRight) { fontSize = 13, normal = { textColor = HudGui.Aura } });
+            y += 30f;
+            float height = HudGui.Slider(new Rect(x, y, fw, 3), profile.height, 0.85f, 1.2f);
             if (!Mathf.Approximately(height, profile.height))
             {
                 profile.height = height;
                 Preview();
             }
-            y += 34f;
+            y += 30f;
 
             if (tintable) y = DrawColors(x, y, fw) + 6f;
 
             // No aura colour here: a new Hunter knows nothing of Nen. The colour follows the Nen type, found much later.
             autoColor = true;
-            if (!tintable)
-                GUI.Label(new Rect(x, y, fw, 40), "<size=12><color=#9aa4b2>You start as nobody in particular. Everything else comes later.</color></size>", HudGui.Wrap);
+            float bottom = Mathf.Min(Screen.height - 36f, y + 150f);
+            GUI.Label(new Rect(x, bottom - 100f, fw, 44), "Your Nen type and Hatsu aren't chosen here. They're revealed later, at your first Water Divination.", HudGui.Small);
 
             bool named = !string.IsNullOrWhiteSpace(profile.name);
-            if (GUI.Button(new Rect(x, r.yMax - 50, 110, 34), "Back")) page = Page.Choice;
+            if (GUI.Button(new Rect(x, bottom - 50, 110, 50), HudGui.Track("Back"))) page = Page.Choice;
             GUI.enabled = named;
-            if (GUI.Button(new Rect(x + fw - 200, r.yMax - 50, 200, 34), named ? $"Begin as {profile.name.Trim()}" : "Choose a name", HudGui.PrimaryButton))
+            if (GUI.Button(new Rect(x + 122, bottom - 50, fw - 122, 50), HudGui.Track(named ? $"Begin as {profile.name.Trim()}" : "Choose a name"), new GUIStyle(HudGui.PrimaryButton) { fontSize = 18 }))
             {
                 profile.name = profile.name.Trim();
                 Finish(profile);
@@ -384,10 +416,10 @@ namespace HunterAwakening
             imported = HatsuLibrary.CleanPasted(imported);
             importOk = HatsuRuntime.Validate(imported, out importMeta, out var error);
             importStatus = importOk
-                ? $"<color=#66dd77><b>It works.</b></color> {importMeta.name}" +
-                  (importMeta.type.HasValue ? $" · {importMeta.type}" : " · <color=#ffc552>no type given (hatsu.type)</color>") +
+                ? $"<color=#9fd49f><b>It works.</b></color> {importMeta.name}" +
+                  (importMeta.type.HasValue ? $" · {importMeta.type}" : " · <color=#d9a45b>no type given (hatsu.type)</color>") +
                   $" — {importMeta.Summary()}"
-                : $"<color=#ff7766><b>Problem:</b></color> {HatsuPage.WithLine(error, imported)}";
+                : $"<color=#ff8a80><b>Problem:</b></color> {HatsuPage.WithLine(error, imported)}";
             lastError = importOk ? null : error;
         }
 
@@ -416,7 +448,7 @@ namespace HunterAwakening
                 fx += bw + 8f;
             }
             if (files.Length == 0)
-                GUI.Label(new Rect(x, y + 4, w, 22), "<size=12><color=#9aa4b2>No .lua files in the Hatsu folder yet.</color></size>", HudGui.Wrap);
+                GUI.Label(new Rect(x, y + 4, w, 22), "<size=12><color=#b9b3a6>No .lua files in the Hatsu folder yet.</color></size>", HudGui.Wrap);
             y += 36f;
 
             var area = new Rect(x, y, w, r.yMax - 110f - y);
@@ -494,7 +526,7 @@ namespace HunterAwakening
             GUI.Label(new Rect(x, y + 56, half, descH), profile.hatsuDescription, HudGui.Wrap);
             y += 66f + descH;
             GUI.Label(new Rect(x, y, half, 80),
-                "<size=12><color=#9aa4b2>You'll be able to use it once you've mastered Ko and pushed your Ren far enough — but you can " +
+                "<size=12><color=#b9b3a6>You'll be able to use it once you've mastered Ko and pushed your Ren far enough — but you can " +
                 "rehearse it any time (Tab → Hatsu → Practice). Its code is yours: change it whenever you like.</color></size>", HudGui.Wrap);
 
             // Right: the code.

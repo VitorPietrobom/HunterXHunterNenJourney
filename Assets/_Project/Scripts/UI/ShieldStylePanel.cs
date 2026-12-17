@@ -100,7 +100,7 @@ namespace HunterAwakening
             else if (style.look == "buckler")
                 Ellipse(cx + 0.33f * unit, ground - 0.95f * unit, 0.27f * s * unit, 0.27f * s * unit, new Color(fill.r, fill.g, fill.b, Mathf.Max(fill.a, 0.5f)), rim, false);
 
-            GUI.Label(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, 20f), "<size=11><color=#9aa4b2>from the front · you are 1.8 m tall</color></size>", HudGui.Small);
+            GUI.Label(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, 20f), "<size=11><color=#b9b3a6>from the front · you are 1.8 m tall</color></size>", HudGui.Small);
         }
 
         static void Body(float cx, float ground, float unit)
@@ -151,7 +151,7 @@ namespace HunterAwakening
                     style.opacity = -1f;
                 }
             GUILayout.EndHorizontal();
-            foreach (var l in Looks) if (l.look == style.look) GUILayout.Label($"<size=12><color=#9aa4b2>{l.blurb}</color></size>", HudGui.Wrap);
+            foreach (var l in Looks) if (l.look == style.look) GUILayout.Label($"<size=12><color=#b9b3a6>{l.blurb}</color></size>", HudGui.Wrap);
 
             GUILayout.Space(8);
             GUILayout.Label($"SIZE  ×{style.size:0.00}", HudGui.Section);
@@ -183,7 +183,7 @@ namespace HunterAwakening
             if (Mathf.Abs(o - shown) > 0.004f) style.opacity = Mathf.Round(o * 20f) / 20f;
 
             GUILayout.Space(8);
-            GUILayout.Label("<size=12><color=#9aa4b2>This only changes how the shield looks — how much it soaks and for how long stay as the code says. " +
+            GUILayout.Label("<size=12><color=#b9b3a6>This only changes how the shield looks — how much it soaks and for how long stay as the code says. " +
                             "For a shape of your own (a drawn crest, a turtle shell), give it a profile, outline or parts in the code " +
                             "(nen.shield's third argument takes them like nen.conjure), or ask your own AI.</color></size>", HudGui.Wrap);
             GUILayout.FlexibleSpace();

@@ -204,7 +204,7 @@ namespace HunterAwakening
             if (phase != Phase.Reeling)
             {
                 HudGui.DrillPanel("Fishing", phase == Phase.Bite
-                    ? "<color=#ffc552><b>The float dips — STRIKE! (Space)</b></color>"
+                    ? "<color=#d9a45b><b>The float dips — STRIKE! (Space)</b></color>"
                     : (DayNight.Active && DayNight.IsNight ? "Night fishing: something rarer bites after dark.\n" : "") +
                       "Watch the float. Press Space the moment it dips.\n<size=11>Move or [E] to stop</size>");
                 return;

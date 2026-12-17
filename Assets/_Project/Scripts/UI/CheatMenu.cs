@@ -53,7 +53,7 @@ namespace HunterAwakening
             HudGui.Fill(area, new Color(0.06f, 0.07f, 0.09f, 0.97f)); // opaque, so the HUD underneath doesn't show through
             HudGui.Panel(area);
             GUILayout.BeginArea(new Rect(area.x + 16, area.y + 12, area.width - 32, area.height - 24));
-            GUILayout.Label("CHEATS  <size=11><color=#9aa4b2>, + . or Esc to close · changes are saved</color></size>", HudGui.Header);
+            GUILayout.Label("CHEATS  <size=11><color=#b9b3a6>, + . or Esc to close · changes are saved</color></size>", HudGui.Header);
             inner = area.width - 32 - 22;
             scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
 
