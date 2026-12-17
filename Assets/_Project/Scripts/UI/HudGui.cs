@@ -128,6 +128,32 @@ namespace HunterAwakening
         /// Letter-spacing for capitals: a thin space between visible characters, rich-text tags left whole.
         /// The identity tracks its small capitals at about 0.12em.
         /// </summary>
+        /// <summary>
+        /// Tracked text broken into lines between words only, to fit <paramref name="width"/>: the thin spaces Track
+        /// puts between letters are break points to IMGUI, so a wrapped tracked title split words ("EVIDE / NCE").
+        /// Draw the result with wordWrap off.
+        /// </summary>
+        public static string TrackWrapped(string text, GUIStyle style, float width)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var plain = new GUIStyle(style) { wordWrap = false };
+            var sb = new System.Text.StringBuilder();
+            string line = "";
+            foreach (var word in text.Split(' '))
+            {
+                if (word.Length == 0) continue;
+                string tracked = Track(word);
+                string candidate = line.Length == 0 ? tracked : line + "  " + tracked;
+                if (line.Length > 0 && plain.CalcSize(new GUIContent(candidate)).x > width)
+                {
+                    sb.Append(line).Append('\n');
+                    line = tracked;
+                }
+                else line = candidate;
+            }
+            return sb.Append(line).ToString();
+        }
+
         public static string Track(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
@@ -155,7 +181,7 @@ namespace HunterAwakening
         static Texture2D panelTex, cardTex, lintelTex, insetTex, buttonTex, buttonHoverTex, buttonDownTex, buttonOnTex,
             primaryTex, primaryHoverTex, dangerTex, dangerHoverTex, toggleOffTex, toggleOnTex, toggleOffHoverTex, toggleOnHoverTex,
             sliderTrackTex, thumbTex, thumbHoverTex, scrollThumbTex, fieldTex, fieldFocusTex, keyTex, keyFilledTex, bannerTex,
-            crestTex, glowTex, diamondTex, diamondOutlineTex, tabTex, tabOnTex;
+            crestTex, glowTex, diamondTex, diamondOutlineTex, diamondLargeTex, diamondLargeOutlineTex, tabTex, tabOnTex;
         static GUIStyle panelStyle, cardStyle, lintelStyle, insetStyle, cardBox, insetBox, rowBox, primaryButton, dangerButton, chipStyle,
             tabButton, ghostButton, glowStyle;
 
@@ -202,6 +228,9 @@ namespace HunterAwakening
             thumbHoverTex = Diamond(16, BronzeLight, DarkInk, filled: true);
             diamondTex = Diamond(16, Color.white, Color.white, filled: true);
             diamondOutlineTex = Diamond(16, Color.white, Color.white, filled: false);
+            // A big diamond (the V badge) drawn from a 16 px texture came out as a blurry, blocky square.
+            diamondLargeTex = Diamond(128, Color.white, Color.white, filled: true);
+            diamondLargeOutlineTex = Diamond(128, Color.white, Color.white, filled: false, stroke: 6f);
             scrollThumbTex = Box(Granite, Granite);
             fieldTex = Box(Night, Granite);
             fieldFocusTex = Box(Night, Bronze);
@@ -461,7 +490,7 @@ namespace HunterAwakening
         }
 
         /// <summary>A diamond (a square on its point), filled with a rim, or as an outline.</summary>
-        static Texture2D Diamond(int size, Color fill, Color rim, bool filled)
+        static Texture2D Diamond(int size, Color fill, Color rim, bool filled, float stroke = 1.5f)
         {
             var tex = NewTexture(size, size);
             float c = size * 0.5f;
@@ -475,7 +504,7 @@ namespace HunterAwakening
                 else
                 {
                     col = fill;
-                    coverage *= Mathf.Clamp01(d + 2.2f); // a 1.5 px stroke
+                    coverage *= Mathf.Clamp01(d + stroke + 0.7f); // a thin stroke
                 }
                 col.a *= coverage;
                 tex.SetPixel(x, y, col);
@@ -779,7 +808,8 @@ namespace HunterAwakening
             Use();
             var old = GUI.color;
             GUI.color = color;
-            GUI.DrawTexture(r, filled ? diamondTex : diamondOutlineTex, ScaleMode.StretchToFill, true);
+            bool large = Mathf.Max(r.width, r.height) > 28f;
+            GUI.DrawTexture(r, filled ? (large ? diamondLargeTex : diamondTex) : (large ? diamondLargeOutlineTex : diamondOutlineTex), ScaleMode.StretchToFill, true);
             GUI.color = old;
         }
 

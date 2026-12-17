@@ -26,6 +26,8 @@ namespace HunterAwakening
             public float cost, cooldown, charge;
             /// <summary>Techniques open up with Hatsu mastery: the mastery this one needs.</summary>
             public float unlockMastery;
+            /// <summary>Its icon's shapes, if it has one.</summary>
+            public List<HatsuIcon.Shape> icon;
         }
 
         static readonly Dictionary<string, string> PassiveWhen = new Dictionary<string, string>
@@ -48,6 +50,7 @@ namespace HunterAwakening
                 moves.Add(new Move
                 {
                     kind = Kind.Main, key = "V", name = meta.name, cost = meta.cost, cooldown = meta.cooldown, charge = meta.charge,
+                    icon = meta.icon ?? (meta.type.HasValue ? HatsuIcon.ForType(meta.type.Value) : null),
                     how = Clean(meta.how) ?? Read(source, MainDefinition(source), out _) ?? Clean(meta.description),
                 });
             if (meta.techniques != null)
@@ -60,7 +63,7 @@ namespace HunterAwakening
                     moves.Add(new Move
                     {
                         kind = Kind.Technique, key = (i + 1).ToString(), name = t.name, cost = t.cost, cooldown = t.cooldown, charge = t.charge,
-                        how = how, unlockMastery = HatsuRuntime.RequiredMastery(i + 1),
+                        how = how, unlockMastery = HatsuRuntime.RequiredMastery(i + 1), icon = t.icon,
                     });
                 }
             if (meta.passives != null)

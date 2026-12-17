@@ -391,6 +391,7 @@ namespace HunterAwakening
             sb.AppendLine($"  type = \"{type}\",");
             sb.AppendLine($"  description = \"{description}\",");
             sb.AppendLine($"  how = \"{MainHow[body]}\",");
+            sb.AppendLine($"  icon = {MainIcon[body]},   -- drawn from shapes on a 100 x 100 canvas (see the reference)");
             // Invariant numbers: Lua needs "1.4", whatever the player's locale writes.
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             sb.AppendLine($"  cost = {cost.ToString("0", inv)},        -- aura spent each use (more aura = more power per use)");
@@ -417,6 +418,20 @@ namespace HunterAwakening
         }
 
         /// <summary>What each generated main move does, in plain words for the Hatsu page (hatsu.how).</summary>
+        /// <summary>The main move's icon for each generated body, as a Lua shape list (see HatsuIcon).</summary>
+        static readonly Dictionary<string, string> MainIcon = new Dictionary<string, string>
+        {
+            [EnhancerBlow] = HatsuIcon.FistIcon,
+            [EnhancerFlurry] = "{ {'circle',32,42,13}, {'circle',58,30,13}, {'circle',70,62,13}, {'line',6,42,16,42,5}, {'line',34,16,44,20,5}, {'line',44,68,54,66,5} }",
+            [TransmuterChain] = HatsuIcon.BoltIcon,
+            [TransmuterTether] = "{ {'circle',20,74,12}, {'circle',80,26,12}, {'arc',50,50,30,330,120,5}, {'line',28,66,72,34,4} }",
+            [EmitterVolley] = "{ {'circle',28,72,11}, {'circle',52,48,10}, {'circle',76,24,9}, {'line',10,90,22,78,5}, {'line',36,64,44,56,4}, {'line',60,40,68,32,3} }",
+            [ConjurerBlades] = "{ {'ring',50,50,9,4}, {'poly',50,4,57,26,43,26}, {'poly',96,50,74,57,74,43}, {'poly',50,96,43,74,57,74}, {'poly',4,50,26,43,26,57}, {'poly',83,17,74,38,62,26}, {'poly',17,83,26,62,38,74}, {'poly',83,83,62,74,74,62}, {'poly',17,17,38,26,26,38} }",
+            [ConjurerChain] = "{ {'ring',28,28,13,7}, {'ring',50,50,13,7}, {'ring',72,72,13,7} }",
+            [ManipulatorPull] = HatsuIcon.StringsIcon,
+            [SpecialistHour] = "{ {'poly',26,12,74,12,54,50,74,88,26,88,46,50}, {'line',18,10,82,10,6}, {'line',18,90,82,90,6}, {'poly',36,22,64,22,50,40,color='cut'} }",
+        };
+
         static readonly Dictionary<string, string> MainHow = new Dictionary<string, string>
         {
             [EnhancerBlow] = "Picks the nearest foe within 6 m and dashes in if they're further than 2 m, then lands one huge blow: 2 to 4.5 times a normal punch (hold V longer for more), with a big stagger and knockback. A moment later a shockwave hits everyone within 3 m of them.",
@@ -439,6 +454,7 @@ namespace HunterAwakening
 hatsu.techniques = {
   { name = 'Iron Body', cost = 25, cooldown = 10,
     how = 'For 5 seconds a shield soaks up 45 damage and you take 20% less on top of that.',
+    icon = { {'poly',50,8,86,20,80,62,50,92,20,62,14,20}, {'poly',50,22,72,30,68,58,50,78,32,58,28,30, color='cut'}, {'poly',50,32,62,36,60,56,50,68,40,56,38,36} },
     activate = function(power)
       nen.shield(45, 5, { look = 'aura' })
       nen.buff({ defense = 0.8, seconds = 5 })
@@ -464,6 +480,7 @@ end
 hatsu.techniques = {
   { name = 'Snap Back', cost = 20, cooldown = 6,
     how = 'Ties your aura to the nearest foe within 12 m and snaps them to you, slowed for 1.5 s.',
+    icon = { {'circle',78,28,11}, {'line',24,72,66,36,5}, {'poly',12,86,18,60,38,80} },
     activate = function(power)
       local foe = nen.nearest(12)
       if not foe then nen.cancel(); return end
@@ -485,6 +502,7 @@ end
 hatsu.techniques = {
   { name = 'Aura Beam', cost = 30, cooldown = 7, charge = 0.6,
     how = 'Hold 1 for 0.6 s, then a beam 16 m long hits everything in a line in front of you for up to 1.5 punches and pushes them back.',
+    icon = { {'circle',20,50,13}, {'poly',30,41,94,46,94,54,30,59} },
     activate = function(power)
       local n = nen.beam({ range = 16, width = 1.2, power = 1.5 * power, stagger = 0.4, knockback = 3 })
       if n == 0 then nen.say('The beam hits nothing.') end
@@ -503,6 +521,7 @@ end
 hatsu.techniques = {
   { name = 'Conjured Wall', cost = 20, cooldown = 9,
     how = 'A wall 3.5 m wide rises 2.5 m in front of you for 5 seconds; foes that touch it are slowed by half.',
+    icon = { {'poly',10,28,90,28,90,86,10,86}, {'line',10,47,90,47,3,color='cut'}, {'line',10,67,90,67,3,color='cut'}, {'line',50,28,50,47,3,color='cut'}, {'line',30,47,30,67,3,color='cut'}, {'line',70,47,70,67,3,color='cut'}, {'line',50,67,50,86,3,color='cut'} },
     activate = function(power)
       nen.conjure({ shape = 'wall', width = 3.5, height = 2.2, length = 0.4, ahead = 2.5, lift = 1.1, seconds = 5,
                     touch = function(foe) nen.slow(foe, 0.5, 1.5) end })
@@ -522,6 +541,7 @@ end
 hatsu.techniques = {
   { name = 'Puppet String', cost = 15, cooldown = 4,
     how = 'Ties a string to the nearest foe within 12 m for 12 seconds. It does no harm by itself: it sets up your passive.',
+    icon = { {'line',50,4,50,38,3}, {'circle',50,47,9}, {'line',50,56,50,76,6}, {'line',34,63,66,63,5}, {'line',50,76,40,94,5}, {'line',50,76,60,94,5} },
     activate = function(power)
       local foe = nen.nearest(12)
       if not foe then nen.cancel(); return end
@@ -542,6 +562,7 @@ end
 hatsu.techniques = {
   { name = ""Fate's Dice"", cost = 20, cooldown = 5,
     how = 'Rolls a die against the nearest foe within 8 m: the blow is 0.35 to 2.1 punches, from a tap to a crushing hit.',
+    icon = { {'poly',18,18,82,18,82,82,18,82}, {'circle',34,34,7,color='cut'}, {'circle',50,50,7,color='cut'}, {'circle',66,66,7,color='cut'} },
     activate = function(power)
       local foe = nen.nearest(8)
       if not foe then nen.cancel(); return end
@@ -809,6 +830,7 @@ The script must define a global table `hatsu`. Give it any mix of: a main abilit
 - Balance is enforced by the game: one use can deal at most about cost/10 ""power"" in total (x1.25 if the script declares a vow, and up to x1.5 more as the player masters it), where 1 power = one heavy punch.
 - A Hatsu should grow: nen.mastery() (0-100) rises as it's used, so consider unlocking an extra trick at 25/50/75 mastery. Damage also scales with the player's stats. So design something clever and characterful, not just huge numbers.
 - If the use fizzles (no target, vow not kept), call nen.cancel() and return: the aura is refunded.
+- Draw an icon for every move the player triggers (V and each technique): icon = {{ shapes }} on a 100 x 100 canvas, y down, simple and bold enough to read at 40 pixels — the game shows it on the ability bar with the move's name underneath. Shapes: {{ 'circle', x, y, r }}, {{ 'ring', x, y, r, width }}, {{ 'line', x1, y1, x2, y2, width }}, {{ 'arc', x, y, r, from_deg, to_deg, width }} (0 = up, clockwise), {{ 'poly', x1, y1, x2, y2, x3, y3, ... }} (filled). Later shapes paint over earlier ones; add color = '#rrggbb' to a shape (default: their aura colour) or color = 'cut' to carve it out. Draw the move's own image (the weapon, the bell, the moth), not a letter; 3 to 12 shapes is plenty.
 - The player never sees the code: the game's Hatsu page explains the ability from what the script says. So give every move a `how`: hatsu.how for V, how = '...' in each technique, and hatsu.how_passive = {{ on_hit = '...', ... }} for each passive. One to three plain sentences each, no code words: what the player does (tap or hold the key), who it hits and how far (in metres), how hard (in punches: 1 = a normal punch), how long it lasts, and any condition. Put what the vow gives in the vow text too (""Keeping it makes every hit 40% stronger"").
 - Write each move as a sequence: nen.wait(seconds) pauses the ability (or passive, or callback) and carries on, so a wind-up, a strike and a finisher read top to bottom. Use nen.after / nen.every only for things that run alongside.
 - For a conjured weapon use nen.conjure({{ weapon = 'sword', follow = 'right_hand', ... }}) (also greatsword, dagger, katana, rapier, spear, axe, hammer, scythe, staff, twinblade, trident, mace, claws; or mix one weapon's head onto another's handle with weapon = {{ blade = 'katana', handle = 'spear' }}): it is built from proper parts and gripped in the fist. When the person calls for a weapon nobody else would have (a shark-shaped sword, a feather blade, a bell hammer), design it: keep a real handle and draw its own blade with weapon = {{ handle = 'sword', outline = {{ {{along, across}}, ... }}, parts = {{ ... }} }} (fins, teeth, horns, eyes, gems; see OWN DESIGN in the API). Sketch it in metres and keep it weapon-sized (a sword's blade is about 0.9 long and 0.1 wide). Don't fake one with shape = 'blade'. Held in a hand, the player's own light and heavy attacks swing it (cuts, thrusts, sweeps that hit everyone in the blade's path), so a weapon Hatsu needs no extra code to fight with it. Pick a finish that fits the ability (finish = 'steel' for a forged blade, 'crystal', 'dark', or the default glowing 'aura'): use touch or on_attack (info.weapon, info.move) to add its special effect.
@@ -908,14 +930,21 @@ Start the interview now with your first question.";
 @"THE HATSU TABLE
 hatsu = { name, type, description, vow, cost (10-150), cooldown (0.5-30 s), charge (0-3 s),
           how = 'what V does, in plain words for the player',
+          icon = { {'circle', 50, 50, 30}, {'line', 20, 80, 80, 20, 8}, ... },   -- V's icon (see ICONS)
           how_passive = { on_hit = 'what it does, in plain words', ... },
           aura = { color = '#rrggbb', temper = 0..1 (calm .. wild), size = 0.8..1.25 },   -- your aura's own look
           sounds = { name = recipe, ... }, poses = { name = animation, ... } }   -- its own sounds and moves (optional)
   type: Enhancer | Transmuter | Emitter | Conjurer | Manipulator | Specialist
 function hatsu.activate(power)        -- V; power 0.25..1 from charging (optional)
 hatsu.techniques = {                  -- up to 3 more abilities, on keys 1 2 3 (optional)
-  { name, how = 'what it does, in plain words', cost (5-150), cooldown (0.3-30), charge (0-3), activate = function(power) ... end }, ...
+  { name, how = 'what it does, in plain words', icon = { shapes }, cost (5-150), cooldown (0.3-30), charge (0-3), activate = function(power) ... end }, ...
 }
+ICONS (hatsu.icon and each technique's icon: shown on the ability bar and the Hatsu page)
+  a list of shapes on a 100 x 100 canvas, y down, painted in order:
+  { 'circle', x, y, r }   { 'ring', x, y, r, width }   { 'line', x1, y1, x2, y2, width }
+  { 'arc', x, y, r, from, to, width }  -- degrees, 0 = up, clockwise
+  { 'poly', x1, y1, x2, y2, x3, y3, ... }  -- filled
+  any shape: color = '#rrggbb' (default: your aura colour), or color = 'cut' to carve it out of what's below
 PASSIVES (optional, paid from a small reserve: 3 power, refills 0.25/s)
   hatsu.on_hit(foe, info)   -- you hit someone: info = { damage, heavy, ren, guarded, guard_broken, ambush, technique }
   hatsu.on_hurt(amount, foe)  hatsu.on_kill(foe)  hatsu.on_parry()  hatsu.on_dodge()  hatsu.on_tick(dt) (every 0.5 s)

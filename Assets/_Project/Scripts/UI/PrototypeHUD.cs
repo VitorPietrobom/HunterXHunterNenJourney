@@ -315,8 +315,11 @@ namespace HunterAwakening
 
             // Name, and the Nen type once it's known.
             string type = p.IsCustomHunter && p.KnowsInsight(WaterDivination.EnhancerInsight) ? p.Hunter.nenType.ToString() : "Hunter";
-            GUI.Label(new Rect(x, y, inner, 26f), HudGui.Track(p.Hunter.name), HudGui.Header);
-            GUI.Label(new Rect(x, y + 3f, inner, 22f), type, new GUIStyle(HudGui.Small) { alignment = TextAnchor.UpperRight, wordWrap = false });
+            // The name keeps clear of the type on the right (a long name ran under it).
+            var typeStyle = new GUIStyle(HudGui.Small) { alignment = TextAnchor.UpperRight, wordWrap = false };
+            float typeW = typeStyle.CalcSize(new GUIContent(type)).x;
+            FitLabel(new Rect(x, y, inner - typeW - 10f, 26f), p.Hunter.name, HudGui.Header, track: true);
+            GUI.Label(new Rect(x, y + 3f, inner, 22f), type, typeStyle);
             y += 38f;
 
             HudGui.Meter(new Rect(x, y, inner, 22f), "HEALTH", $"{player.Health.Current:0} / {player.Health.Max:0}", player.Health.Fraction, HudGui.Blood);
@@ -424,8 +427,9 @@ namespace HunterAwakening
                 return;
             }
 
-            // The ability slots, bottom right: V is the large diamond, 1-3 square stones beside it.
-            const float slot = 58f, gap = 10f, diamond = 66f;
+            // The ability slots, bottom right: V is the large diamond, 1-3 square stones beside it, each with its
+            // icon (drawn by the Hatsu's script) and its name underneath.
+            const float slot = 58f, gap = 22f, diamond = 70f;
             int count = 0;
             for (int i = 1; i < 4; i++) if (hatsu.Slot(i) != null) count++;
             float right = Screen.width - EdgeMargin;
@@ -443,14 +447,23 @@ namespace HunterAwakening
                 bool affordable = player.Aura.Current >= hatsu.CostOf(a);
                 bool ready = unlocked && cd <= 0f && affordable;
                 HudGui.Panel(sr);
-                if (ready) HudGui.Outline(sr, HudGui.Bronze);
-                else if (!unlocked) HudGui.Outline(sr, HudGui.Granite);
-                string numeral = i == 1 ? "I" : i == 2 ? "II" : "III";
-                var glyph = new GUIStyle(HudGui.Display) { fontSize = 22, normal = { textColor = ready ? HudGui.Bone : HudGui.Edge } };
-                GUI.Label(sr, unlocked ? numeral : "—", glyph);
-                if (cd > 0f && unlocked) GUI.Label(new Rect(sr.x, sr.yMax - 20f, sr.width, 18f), $"{cd:0.0}s", new GUIStyle(HudGui.MonoCenter) { normal = { textColor = HudGui.Bone } });
-                string state = !unlocked ? $"{i} · M{HatsuRuntime.RequiredMastery(i):0}" : !affordable ? $"{i} · AURA" : $"{i} · −{hatsu.CostOf(a):0}";
-                GUI.Label(new Rect(sr.x - 10f, sr.yMax + 4f, sr.width + 20f, 16f), state, caption);
+                HudGui.Outline(sr, ready ? HudGui.Bronze : !unlocked ? HudGui.Granite : !affordable ? HudGui.Ember : HudGui.Edge);
+                var art = Icon(a, color);
+                var ink = ready ? Color.white : new Color(0.45f, 0.45f, 0.45f, unlocked ? 0.9f : 0.45f);
+                if (art != null) DrawTinted(new Rect(sr.x + 10f, sr.y + 8f, slot - 20f, slot - 20f), art, ink);
+                else GUI.Label(sr, Initial(a.name), new GUIStyle(HudGui.Display) { fontSize = 24, normal = { textColor = ready ? HudGui.Bone : HudGui.Edge } });
+                // Recharging: the stone darkens from the top, with the seconds left.
+                if (cd > 0f && unlocked)
+                {
+                    HudGui.Fill(new Rect(sr.x + 1f, sr.y + 1f, slot - 2f, (slot - 2f) * Mathf.Clamp01(cd / Mathf.Max(0.1f, a.cooldown))), new Color(0f, 0f, 0f, 0.55f));
+                    HudGui.ShadowLabel(sr, $"{cd:0.0}", new GUIStyle(HudGui.MonoCenter) { fontSize = 15, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } });
+                }
+                // The key, top left; the cost (or what's missing), bottom right.
+                GUI.Label(new Rect(sr.x + 4f, sr.y + 2f, 16f, 14f), i.ToString(), new GUIStyle(HudGui.Mono) { fontSize = 11, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Aura } });
+                string state = !unlocked ? $"M{HatsuRuntime.RequiredMastery(i):0}" : $"{hatsu.CostOf(a):0}";
+                GUI.Label(new Rect(sr.x, sr.yMax - 15f, slot - 4f, 14f), state,
+                    new GUIStyle(HudGui.Mono) { fontSize = 10, alignment = TextAnchor.LowerRight, normal = { textColor = !affordable && unlocked ? HudGui.Ember : HudGui.Ash } });
+                FitLabel(new Rect(sr.x - gap * 0.5f + 1f, sr.yMax + 4f, slot + gap - 2f, 16f), a.name.ToUpperInvariant(), caption);
                 x += slot + gap;
             }
             // V: the Hatsu itself, a bronze diamond that glows when it can fire.
@@ -462,14 +475,18 @@ namespace HunterAwakening
                 var c = new Rect(right - count * (slot + gap) - gap - diamond, y + slot * 0.5f - diamond * 0.5f, diamond, diamond);
                 if (ready) HudGui.GlowAround(new Rect(c.x + 14f, c.y + 14f, c.width - 28f, c.height - 28f), new Color(HudGui.Aura.r, HudGui.Aura.g, HudGui.Aura.b, 0.35f), 16f);
                 HudGui.Diamond(c, ready ? HudGui.Bronze : HudGui.Edge);
-                HudGui.Diamond(new Rect(c.x + 3f, c.y + 3f, c.width - 6f, c.height - 6f), HudGui.Deep);
-                GUI.Label(c, cd > 0f ? $"{cd:0}s" : "V", new GUIStyle(HudGui.Display) { fontSize = 20, normal = { textColor = ready ? HudGui.Aura : HudGui.Edge } });
-                // Centred under the diamond, but kept on screen: a long Hatsu name used to run off the right edge.
+                HudGui.Diamond(new Rect(c.x + 2.5f, c.y + 2.5f, c.width - 5f, c.height - 5f), HudGui.Deep);
+                var art = Icon(v, color);
+                if (art != null) DrawTinted(new Rect(c.center.x - 19f, c.center.y - 19f, 38f, 38f), art, ready ? Color.white : new Color(0.45f, 0.45f, 0.45f, 0.9f));
+                if (cd > 0f || art == null)
+                    HudGui.ShadowLabel(c, cd > 0f ? $"{cd:0}s" : "V", new GUIStyle(HudGui.Display) { fontSize = 20, normal = { textColor = ready ? HudGui.Aura : HudGui.Bone } });
+                // Under the diamond, no wider than its own column (a long name ran into the techniques' names);
+                // with no techniques beside it, it may run further left.
                 var vStyle = new GUIStyle(HudGui.MonoCenter) { font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Bone } };
-                var vText = new GUIContent($"V · {Short(v.name).ToUpperInvariant()}");
-                float vw = vStyle.CalcSize(vText).x + 4f;
-                float vx = Mathf.Min(c.center.x - vw * 0.5f, Screen.width - EdgeMargin * 0.5f - vw);
-                GUI.Label(new Rect(vx, y + slot + 4f, vw, 16f), vText, vStyle);
+                float vw = count > 0 ? diamond + gap - 2f : 200f;
+                var vr = new Rect(count > 0 ? c.center.x - vw * 0.5f : Mathf.Min(c.center.x - vw * 0.5f, Screen.width - EdgeMargin * 0.5f - vw), y + slot + 4f, vw, 16f);
+                if (count == 0) vStyle.alignment = TextAnchor.MiddleRight;
+                FitLabel(vr, $"V · {v.name.ToUpperInvariant()}", vStyle);
             }
             float cx = Screen.width * 0.5f;
             if (HatsuPractice.Current != null)
@@ -515,6 +532,31 @@ namespace HunterAwakening
                 string shown = g.text ?? $"{g.value:0.#}";
                 GUI.Label(r, $"<color=#{hex}>{g.label.ToUpperInvariant()}</color>  {shown}", HudGui.MonoCenter);
             }
+        }
+
+        /// <summary>An ability's icon in the Hunter's aura colour (null when it has none).</summary>
+        static Texture2D Icon(HatsuRuntime.Ability a, Color aura) => a?.icon == null ? null : HatsuIcon.Render(a.icon, aura);
+
+        static void DrawTinted(Rect r, Texture tex, Color tint)
+        {
+            var old = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit, true);
+            GUI.color = old;
+        }
+
+        static string Initial(string name) => string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1).ToUpperInvariant();
+
+        /// <summary>A label shortened with "…" until it fits its rect (names under the ability slots).</summary>
+        static void FitLabel(Rect r, string text, GUIStyle style, bool track = false)
+        {
+            var content = new GUIContent(track ? HudGui.Track(text) : text);
+            while (text.Length > 3 && style.CalcSize(content).x > r.width)
+            {
+                text = text.Substring(0, text.Length - 2).TrimEnd() + "…";
+                content.text = track ? HudGui.Track(text) : text;
+            }
+            GUI.Label(r, content, style);
         }
 
         static string Short(string name) => name.Length > 14 ? name.Substring(0, 13) + "…" : name;
@@ -634,7 +676,7 @@ namespace HunterAwakening
             nearbyLabels.Sort((a, b) => (a.Position - player.transform.position).sqrMagnitude.CompareTo((b.Position - player.transform.position).sqrMagnitude));
             foreach (var i in nearbyLabels)
             {
-                Vector3 at = i.Position + Vector3.up * 2.6f;
+                Vector3 at = i.Position + Vector3.up * i.LabelHeight;
                 Vector3 sp = worldCamera.WorldToScreenPoint(at);
                 if (sp.z <= 0f) continue;
                 bool crowded = false;

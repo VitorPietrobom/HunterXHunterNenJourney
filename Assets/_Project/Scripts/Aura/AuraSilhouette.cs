@@ -127,8 +127,9 @@ namespace HunterAwakening
                         g.rise = 1f;
                     }
                     else g = groups[used - 1];
-                    // The blur's reach: the visible band comes out at roughly half of it.
-                    g.radiusPx = Mathf.Max(g.radiusPx, s.SilhouetteReach * 2.2f * pixelsPerMetre);
+                    // How far the body is grown: the visible band ends a little inside it (the edge sits where the
+                    // falloff crosses the threshold).
+                    g.radiusPx = Mathf.Max(g.radiusPx, s.SilhouetteReach * 1.25f * pixelsPerMetre);
                     g.rise = Mathf.Max(g.rise, s.SilhouetteRise);
                     float a = Mathf.Clamp01(s.SilhouetteStrength);
                     Color c = s.SilhouetteColor;

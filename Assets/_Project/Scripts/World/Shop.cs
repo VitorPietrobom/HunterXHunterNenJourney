@@ -300,6 +300,7 @@ namespace HunterAwakening
             label.characterSize = 0.06f;
             label.fontSize = 48;
             label.color = new Color(0.15f, 0.1f, 0.06f);
+            SignText.Fit(label, 2f * 0.88f);
             var shop = root.AddComponent<Shop>();
             shop.displayName = name;
             shop.interactRadius = 3f;

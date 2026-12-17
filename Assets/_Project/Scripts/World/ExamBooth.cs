@@ -43,6 +43,7 @@ namespace HunterAwakening
             label.characterSize = 0.07f;
             label.fontSize = 48;
             label.color = new Color(0.12f, 0.1f, 0.08f);
+            SignText.Fit(label, 1.8f * 0.88f);
             return root.AddComponent<ExamBooth>();
         }
 

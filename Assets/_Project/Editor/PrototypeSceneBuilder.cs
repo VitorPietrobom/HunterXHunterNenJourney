@@ -300,7 +300,7 @@ namespace HunterAwakening.EditorTools
         /// <summary>A notice board by the rest bench that opens the Hunter's Guide.</summary>
         static void BuildGuideBoard(Materials m)
         {
-            var root = Empty("Hunter's Guide Board", null, new Vector3(-4f, 0f, 7.5f), 332f); // its pinned side faces the spawn
+            var root = Empty("Hunter's Guide Board", null, new Vector3(-3.2f, 0f, -0.5f), 261f); // beside the spawn, pinned side towards it, clear of the gym shed
             var t = root.transform;
             Prim(PrimitiveType.Cube, "Post L", t, new Vector3(-1.15f, 1.1f, 0f), new Vector3(0.14f, 2.2f, 0.14f), m.Wood);
             Prim(PrimitiveType.Cube, "Post R", t, new Vector3(1.15f, 1.1f, 0f), new Vector3(0.14f, 2.2f, 0.14f), m.Wood);

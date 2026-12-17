@@ -128,9 +128,11 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
 
             // Left: the ability itself, its vow, your aura and how far you've mastered it.
-            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(Mathf.Min(460f, area.width * 0.34f)), GUILayout.ExpandHeight(true));
+            float leftW = Mathf.Min(460f, area.width * 0.34f);
+            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(leftW), GUILayout.ExpandHeight(true));
             GUILayout.Label(HudGui.Track($"YOUR HATSU · {hunter.nenType.ToString().ToUpperInvariant()}"), HudGui.Section);
-            GUILayout.Label(HudGui.Track(hunter.hatsuName), new GUIStyle(HudGui.Header) { fontSize = 30, wordWrap = true });
+            var titleStyle = new GUIStyle(HudGui.Header) { fontSize = 30, wordWrap = false };
+            GUILayout.Label(HudGui.TrackWrapped(hunter.hatsuName, titleStyle, leftW - HudGui.CardBox.padding.horizontal - 8f), titleStyle);
             GUILayout.Label($"{hunter.name}'s own ability", HudGui.Small);
             GUILayout.Space(8);
             string about = explainedOk && !string.IsNullOrEmpty(explained.description) ? explained.description : hunter.hatsuDescription;
@@ -186,7 +188,7 @@ namespace HunterAwakening
             GUILayout.Label("<b>V</b> uses the main move and <b>1 2 3</b> the techniques; passives work on their own. Hold a key to charge a move that has a charge.", HudGui.Small);
             GUILayout.Space(8);
             movesScroll = GUILayout.BeginScrollView(movesScroll);
-            foreach (var m in moves) DrawMove(m, mastery);
+            foreach (var m in moves) DrawMove(m, mastery, hunter.auraColor);
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
 
@@ -194,17 +196,24 @@ namespace HunterAwakening
             GUILayout.EndArea();
         }
 
-        static void DrawMove(HatsuExplain.Move m, float mastery)
+        static void DrawMove(HatsuExplain.Move m, float mastery, Color aura)
         {
             GUILayout.BeginHorizontal();
-            // The key: a stone keycap with V / 1 / 2 / 3, or a diamond for a passive.
-            var badge = GUILayoutUtility.GetRect(52f, 52f, GUILayout.Width(52f), GUILayout.Height(52f));
-            if (m.kind == HatsuExplain.Kind.Passive)
-                HudGui.Diamond(new Rect(badge.x + 14f, badge.y + 14f, 24f, 24f), HudGui.Aura, filled: false);
+            // Its icon on a dark stone, with the key in the corner (a passive has no key).
+            var badge = GUILayoutUtility.GetRect(72f, 72f, GUILayout.Width(72f), GUILayout.Height(72f));
+            HudGui.Fill(badge, HudGui.Night);
+            HudGui.Outline(badge, m.kind == HatsuExplain.Kind.Passive ? HudGui.Edge : HudGui.Bronze);
+            var art = m.icon != null ? HatsuIcon.Render(m.icon, aura) : null;
+            if (art != null) GUI.DrawTexture(new Rect(badge.x + 12f, badge.y + 12f, 48f, 48f), art, ScaleMode.ScaleToFit, true);
+            else if (m.kind == HatsuExplain.Kind.Passive)
+                HudGui.Diamond(new Rect(badge.x + 24f, badge.y + 24f, 24f, 24f), HudGui.Aura, filled: false);
             else
+                GUI.Label(badge, m.name.Substring(0, 1), new GUIStyle(HudGui.Header) { fontSize = 30, alignment = TextAnchor.MiddleCenter, normal = { textColor = HudGui.Aura } });
+            if (m.key.Length > 0)
             {
-                HudGui.Card(badge, HudGui.Aura);
-                GUI.Label(badge, m.key, new GUIStyle(HudGui.Header) { fontSize = 24, alignment = TextAnchor.MiddleCenter, normal = { textColor = HudGui.Aura } });
+                var key = new Rect(badge.x - 6f, badge.y - 6f, 22f, 22f);
+                HudGui.Fill(key, HudGui.Bronze);
+                GUI.Label(key, m.key, new GUIStyle(HudGui.MonoCenter) { fontSize = 12, font = HudGui.MonoBoldFont, normal = { textColor = HudGui.Night } });
             }
             GUILayout.Space(16);
 
@@ -254,9 +263,11 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
 
             // Left: about the ability and the reference.
-            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(Mathf.Min(380f, area.width * 0.36f)), GUILayout.ExpandHeight(true));
+            float advW = Mathf.Min(380f, area.width * 0.36f);
+            GUILayout.BeginVertical(HudGui.CardBox, GUILayout.Width(advW), GUILayout.ExpandHeight(true));
             GUILayout.Label(HudGui.Track($"YOUR HATSU · {hunter.nenType.ToString().ToUpperInvariant()}"), HudGui.Section);
-            GUILayout.Label(HudGui.Track(hunter.hatsuName), new GUIStyle(HudGui.Header) { fontSize = 30 });
+            var advTitle = new GUIStyle(HudGui.Header) { fontSize = 26, wordWrap = false };
+            GUILayout.Label(HudGui.TrackWrapped(hunter.hatsuName, advTitle, advW - HudGui.CardBox.padding.horizontal - 8f), advTitle);
             GUILayout.Label(hunter.name, HudGui.Small);
             GUILayout.Space(4);
             GUILayout.Label(hunter.hatsuDescription, new GUIStyle(HudGui.Italic) { fontSize = 15 });

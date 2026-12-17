@@ -248,9 +248,10 @@ namespace HunterAwakening
             Glyph(hero, e.id, e.gear ? GearTint : HudGui.Bone, big: true);
 
             float y = hero.yMax + 16f;
-            var nameStyle = new GUIStyle(HudGui.Header) { fontSize = 22, wordWrap = true };
-            float nameH = nameStyle.CalcHeight(new GUIContent(HudGui.Track(e.name)), inner.width);
-            GUI.Label(new Rect(inner.x, y, inner.width, nameH), HudGui.Track(e.name), nameStyle);
+            var nameStyle = new GUIStyle(HudGui.Header) { fontSize = 22, wordWrap = false };
+            string nameText = HudGui.TrackWrapped(e.name, nameStyle, inner.width);
+            float nameH = nameStyle.CalcSize(new GUIContent(nameText)).y;
+            GUI.Label(new Rect(inner.x, y, inner.width, nameH), nameText, nameStyle);
             y += nameH + 2f;
             GUI.Label(new Rect(inner.x, y, inner.width, 18f), e.kindLabel.ToUpperInvariant() + (e.count > 1 ? $"  ·  ×{e.count}" : ""),
                 new GUIStyle(HudGui.Mono) { fontSize = 11, normal = { textColor = HudGui.Ash } });

@@ -19,34 +19,40 @@ Shader "Hidden/HunterAwakening/AuraSilhouette"
         float _AuraRise;         // 1+: a huge aura towers upward instead of swelling into a blob around the body
         TEXTURE2D_X(_AuraMask);
 
-        #define TAPS 20
+        #define TAPS 32
+
+        // The field is the body grown outward, not blurred: each pixel takes the strongest body sample within reach,
+        // fading with distance (a dilation). A blur averages the thin body away as it widens, so a big aura used to
+        // shrink into a dim blob around the waist; grown, the shape keeps the hunter's outline at any size.
+        float4 Strongest(float4 best, float4 s, float x)
+        {
+            float f = saturate(1.0 - abs(x));
+            f = f * f * (3.0 - 2.0 * f); // a soft falloff instead of a cone's crease
+            return s.a * f > best.a ? s * f : best;
+        }
 
         float4 FragBlurX(Varyings i) : SV_Target
         {
-            float4 sum = 0; float weight = 0;
+            float4 best = 0;
             for (int k = -TAPS; k <= TAPS; k++)
             {
                 float x = k / (float)TAPS;
-                float w = exp(-x * x * 2.5);
-                sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, i.texcoord + float2(x * _AuraRadius.x, 0)) * w;
-                weight += w;
+                best = Strongest(best, SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, i.texcoord + float2(x * _AuraRadius.x, 0)), x);
             }
-            return sum / weight;
+            return best;
         }
 
         float4 FragBlurY(Varyings i) : SV_Target
         {
-            float4 sum = 0; float weight = 0;
+            float4 best = 0;
             for (int k = -TAPS; k <= TAPS; k++)
             {
                 float x = k / (float)TAPS;
-                float w = exp(-x * x * 2.5);
                 // Reach further up than down: a pixel above the head gathers from the body below it, so the aura rises.
                 float reach = x > 0 ? 1.8 * max(_AuraRise, 1.0) : 0.55;
-                sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, i.texcoord - float2(0, x * reach * _AuraRadius.y)) * w;
-                weight += w;
+                best = Strongest(best, SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, i.texcoord - float2(0, x * reach * _AuraRadius.y)), x);
             }
-            return sum / weight;
+            return best;
         }
 
         float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }

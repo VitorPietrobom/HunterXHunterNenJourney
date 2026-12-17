@@ -44,6 +44,87 @@ namespace HunterAwakening
             if (barbell == null) return;
             barRest = barbell.localPosition;
             barRestRotation = barbell.localRotation;
+            LoadBar();
+        }
+
+        public override void Adjust(int delta)
+        {
+            base.Adjust(delta);
+            LoadBar();
+        }
+
+        // ------------------------------------------------------------------ the plates on the bar
+
+        /// <summary>Plates per side, heaviest first: kg, diameter and thickness (scaled to the rack), colour.</summary>
+        static readonly (float kg, float dia, float thick, Color color)[] PlateSet =
+        {
+            (25f, 0.92f, 0.060f, new Color(0.62f, 0.16f, 0.14f)),
+            (20f, 0.92f, 0.050f, new Color(0.17f, 0.30f, 0.52f)),
+            (15f, 0.82f, 0.045f, new Color(0.72f, 0.58f, 0.18f)),
+            (10f, 0.68f, 0.040f, new Color(0.22f, 0.44f, 0.26f)),
+            (5f, 0.50f, 0.032f, new Color(0.80f, 0.78f, 0.72f)),
+            (2.5f, 0.40f, 0.024f, new Color(0.25f, 0.26f, 0.28f)),
+            (1.25f, 0.32f, 0.020f, new Color(0.25f, 0.26f, 0.28f)),
+        };
+        const float BarKg = 20f, SleeveStart = 0.995f;
+        Material plateMaterial;
+        Transform collarL, collarR;
+        readonly System.Collections.Generic.List<GameObject> plates = new System.Collections.Generic.List<GameObject>();
+        float loadedKg = -1f;
+
+        /// <summary>Puts the chosen load on the bar: real plate combinations, so a heavier choice visibly adds plates.</summary>
+        void LoadBar()
+        {
+            if (barbell == null || Mathf.Approximately(loadedKg, Load)) return;
+            loadedKg = Load;
+            if (plateMaterial == null)
+            {
+                // The plates built into the scene are only a placeholder: take their look, then hide them.
+                foreach (Transform c in barbell)
+                {
+                    if (c.name == "Plate")
+                    {
+                        var r = c.GetComponent<Renderer>();
+                        if (r != null && (plateMaterial == null || r.sharedMaterial.name.Contains("Iron"))) plateMaterial = r.sharedMaterial;
+                        c.gameObject.SetActive(false);
+                    }
+                    else if (c.name == "Collar") { if (c.localPosition.x < 0f) collarL = c; else collarR = c; }
+                }
+            }
+            foreach (var p in plates) Destroy(p);
+            plates.Clear();
+
+            float perSide = Mathf.Max(0f, (Load - BarKg) / 2f);
+            float x = SleeveStart;
+            var block = new MaterialPropertyBlock();
+            foreach (var (kg, dia, thick, color) in PlateSet)
+            {
+                while (perSide >= kg - 0.01f)
+                {
+                    perSide -= kg;
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        var plate = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        plate.name = $"Plate {kg:0.##} kg";
+                        Destroy(plate.GetComponent<Collider>());
+                        plate.transform.SetParent(barbell, false);
+                        plate.transform.localPosition = new Vector3(side * (x + thick / 2f), 0f, 0f);
+                        plate.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                        plate.transform.localScale = new Vector3(dia, thick / 2f, dia);
+                        var r = plate.GetComponent<Renderer>();
+                        if (plateMaterial != null) r.sharedMaterial = plateMaterial;
+                        r.GetPropertyBlock(block);
+                        block.SetColor("_BaseColor", color);
+                        block.SetColor("_Color", color);
+                        r.SetPropertyBlock(block);
+                        plates.Add(plate);
+                    }
+                    x += thick + 0.004f;
+                }
+            }
+            // The collars close the stack.
+            if (collarL != null) collarL.localPosition = new Vector3(-(x + 0.02f), collarL.localPosition.y, collarL.localPosition.z);
+            if (collarR != null) collarR.localPosition = new Vector3(x + 0.02f, collarR.localPosition.y, collarR.localPosition.z);
         }
 
         protected override void OnBegin()

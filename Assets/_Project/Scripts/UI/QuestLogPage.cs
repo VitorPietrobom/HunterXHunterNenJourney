@@ -87,7 +87,8 @@ namespace HunterAwakening
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical();
             GUILayout.Label(HudGui.Track((q.main ? "Main quest" : "Side quest").ToUpperInvariant()), HudGui.Section);
-            GUILayout.Label(HudGui.Track(q.title), new GUIStyle(HudGui.Header) { fontSize = 32, wordWrap = true });
+            var titleStyle = new GUIStyle(HudGui.Header) { fontSize = 32, wordWrap = false };
+            GUILayout.Label(HudGui.TrackWrapped(q.title, titleStyle, r.width - 160f), titleStyle);
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
             if (isTracked)

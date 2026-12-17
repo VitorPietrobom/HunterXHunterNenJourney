@@ -35,6 +35,8 @@ namespace HunterAwakening
             /// <summary>What the move does, in plain words for the player (its how = "..."), if the script says.</summary>
             public string how;
             public float cost, cooldown, charge;
+            /// <summary>Its icon (how = ..., icon = { shapes }), if the script draws one.</summary>
+            public List<HatsuIcon.Shape> icon;
         }
 
         public struct Meta
@@ -44,6 +46,8 @@ namespace HunterAwakening
             public string how;
             /// <summary>What each passive does, in plain words (hatsu.how_passive = { on_hit = "...", ... }).</summary>
             public Dictionary<string, string> passiveHow;
+            /// <summary>The main move's icon (hatsu.icon), if the script draws one.</summary>
+            public List<HatsuIcon.Shape> icon;
             public float cost, cooldown, charge;
             /// <summary>The Nen type the script declares (hatsu.type), if any.</summary>
             public NenType? type;
@@ -75,6 +79,8 @@ namespace HunterAwakening
             public string name;
             public float cost, cooldown, charge, cooldownUntil;
             public DynValue fn;
+            /// <summary>Its icon's shapes: the script's own, else (V) its type's, else none.</summary>
+            public List<HatsuIcon.Shape> icon;
             public float CooldownRemaining => Mathf.Max(0f, cooldownUntil - Time.time);
         }
 
@@ -220,12 +226,14 @@ namespace HunterAwakening
             Info = meta;
             var t = s.Globals.Get("hatsu").Table;
             if (meta.hasActivate)
-                abilities[0] = new Ability { name = meta.name, cost = meta.cost, cooldown = meta.cooldown, charge = meta.charge, fn = t.Get("activate") };
+                abilities[0] = new Ability { name = meta.name, cost = meta.cost, cooldown = meta.cooldown, charge = meta.charge, fn = t.Get("activate"),
+                    icon = meta.icon ?? HatsuIcon.ForType(meta.type ?? P.Hunter.nenType) };
             var list = t.Get("techniques");
             for (int i = 0; meta.techniques != null && i < meta.techniques.Length; i++)
             {
                 var m = meta.techniques[i];
-                abilities[i + 1] = new Ability { name = m.name, cost = m.cost, cooldown = m.cooldown, charge = m.charge, fn = list.Table.Get(i + 1).Table.Get("activate") };
+                abilities[i + 1] = new Ability { name = m.name, cost = m.cost, cooldown = m.cooldown, charge = m.charge, fn = list.Table.Get(i + 1).Table.Get("activate"),
+                    icon = m.icon };
             }
             foreach (var hook in HookNames)
             {
@@ -327,6 +335,7 @@ namespace HunterAwakening
                     {
                         name = entry.Table.Get("name").CastToString() ?? $"Technique {i}",
                         how = entry.Table.Get("how").Type == DataType.String ? entry.Table.Get("how").String : null,
+                        icon = HatsuIcon.Parse(entry.Table.Get("icon")),
                         cost = Mathf.Clamp((float)(entry.Table.Get("cost").CastToNumber() ?? 25), 5f, 150f),
                         cooldown = Mathf.Clamp((float)(entry.Table.Get("cooldown").CastToNumber() ?? 2), 0.3f, 30f),
                         charge = Mathf.Clamp((float)(entry.Table.Get("charge").CastToNumber() ?? 0), 0f, 3f),
@@ -363,6 +372,7 @@ namespace HunterAwakening
                 description = t.Get("description").CastToString() ?? "",
                 how = t.Get("how").Type == DataType.String ? t.Get("how").String : null,
                 passiveHow = new Dictionary<string, string>(),
+                icon = HatsuIcon.Parse(t.Get("icon")),
                 type = declared,
                 cost = Mathf.Clamp((float)(t.Get("cost").CastToNumber() ?? 40), 10f, 150f),
                 cooldown = Mathf.Clamp((float)(t.Get("cooldown").CastToNumber() ?? 3), 0.5f, 30f),
@@ -848,6 +858,8 @@ namespace HunterAwakening
         Color AuraColor => P.Hunter.auraColor;
 
         /// <summary>A colour from "#rrggbb", a colour name, or {r, g, b} (0–1 or 0–255).</summary>
+        public static bool TryParseColor(DynValue v, out Color c) => TryColor(v, out c);
+
         static bool TryColor(DynValue v, out Color c)
         {
             c = default;
