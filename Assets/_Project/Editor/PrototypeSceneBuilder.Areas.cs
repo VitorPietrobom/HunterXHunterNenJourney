@@ -48,6 +48,7 @@ namespace HunterAwakening.EditorTools
         /// <summary>
         /// Where the exam is held: a stone plaza where the candidates gather; a long tunnel (the Marathon) that ends
         /// in stairs climbing to a misty swamp (the Wilds); and a tower rising from the swamp, its top the duel ring.
+        /// Landmarks along the way (arrival lift, cavern, sunken ruin, black lake) are in PrototypeSceneBuilder.ExamPlaces.
         /// </summary>
         static void BuildExamSite(Data d)
         {
@@ -119,6 +120,7 @@ namespace HunterAwakening.EditorTools
             var tunnel = new GameObject("Tunnel");
             for (float z = TunnelStart; z < TunnelStart + TunnelLength; z += 20f)
             {
+                if (InCavern(z)) continue; // the cavern stands in for these sections
                 var c = new Vector3(0f, 0f, z + 10f);
                 Prim(PrimitiveType.Cube, "Floor", tunnel.transform, c + Vector3.down * 0.5f, new Vector3(TunnelWidth + 2f, 1f, 20f), stone);
                 Prim(PrimitiveType.Cube, "Wall W", tunnel.transform, c + new Vector3(-TunnelWidth / 2f - 0.5f, TunnelHeight / 2f, 0f), new Vector3(1f, TunnelHeight, 20f), darkStone);
@@ -139,7 +141,12 @@ namespace HunterAwakening.EditorTools
             // The first mound sits behind the plaza's cliffs (its near face ~6 m past the tunnel mouth): further forward it
             // swallowed half the plaza and the gate. Stop short of the stairs' daylight.
             for (float z = TunnelStart + 30f; z < TunnelStart + TunnelLength - 22f; z += 34f)
-                SceneLook.Part(tunnel.transform, "Hill", sphere, hill, new Vector3(0f, TunnelHeight + 9.5f + (z - TunnelStart) * 0.04f, z), new Vector3(80f, 16f, 48f), Quaternion.identity, shadows: false);
+            {
+                // Over the cavern the hill rides higher, clear of its taller roof.
+                float lift = z > CavernStart - 24f && z < CavernEnd + 24f ? CavernHeight - TunnelHeight + 1f : 0f;
+                SceneLook.Part(tunnel.transform, "Hill", sphere, hill, new Vector3(0f, TunnelHeight + 9.5f + lift + (z - TunnelStart) * 0.04f, z), new Vector3(80f, 16f, 48f), Quaternion.identity, shadows: false);
+            }
+            BuildCavern(tunnel.transform, stone, darkStone);
             for (float z = TunnelStart + 40f; z <= TunnelStart + TunnelLength; z += 40f) Checkpoint(new Vector3(0f, 0f, z));
 
             // The stairs up to the swamp, inside a walled climb.
@@ -173,18 +180,19 @@ namespace HunterAwakening.EditorTools
             {
                 var at = new Vector3(R(-90f, 90f), SwampY + 0.02f, R(swampStart + 15f, swampStart + 210f));
                 if (Mathf.Abs(at.x) < 10f && at.z < TowerCenter.z - 20f) continue; // keep the path clear
+                if (NearSwampLandmark(at, swampStart, 2f)) continue;
                 Prim(PrimitiveType.Cylinder, "Pool", swamp.transform, at, new Vector3(R(6f, 16f), 0.02f, R(5f, 12f)), bog, false).transform.rotation = Quaternion.Euler(0f, R(0f, 180f), 0f);
             }
             for (int i = 0; i < 90; i++)
             {
                 var at = new Vector3(R(-100f, 100f), SwampY, R(swampStart + 8f, swampStart + 215f));
-                if (Mathf.Abs(at.x) < 7f || (at - TowerCenter).magnitude < TowerRadius + 12f || (at - BeastClearing(swampStart)).magnitude < 16f) continue;
+                if (Mathf.Abs(at.x) < 7f || (at - TowerCenter).magnitude < TowerRadius + 12f || NearSwampLandmark(at, swampStart, 2f)) continue;
                 Prop($"SM_DeadTree{rng.Next(1, 4)}", swamp.transform, at + Vector3.down * 0.2f, R(0f, 360f), R(0.8f, 1.5f), PropCollider.Trunk);
             }
             for (int i = 0; i < 24; i++)
             {
                 var at = new Vector3(R(-80f, 80f), SwampY + 0.3f, R(swampStart + 10f, swampStart + 200f));
-                if (Mathf.Abs(at.x) < 7f) continue;
+                if (Mathf.Abs(at.x) < 7f || NearSwampLandmark(at, swampStart, 1f)) continue;
                 Prim(PrimitiveType.Capsule, "Log", swamp.transform, at, new Vector3(0.7f, R(2f, 4f), 0.7f), moss).transform.rotation = Quaternion.Euler(90f, R(0f, 180f), 0f);
             }
             Checkpoint(new Vector3(0f, SwampY, swampStart + 45f));
@@ -270,6 +278,8 @@ namespace HunterAwakening.EditorTools
                 Prop("SM_LampPost", plaza.transform, corner, corner.x < 0 ? 90f : -90f, 1.1f, PropCollider.Trunk);
 
             DressExamSite(plaza.transform, tunnel.transform, swamp.transform, swampStart);
+            BuildExamArrival(plaza.transform);
+            BuildSwampLandmarks(swamp.transform, swampStart, stone, darkStone, moss, bog);
             SwampAir(new Vector3(0f, SwampY, swampStart + 110f), new Vector2(200f, 200f));
             Ambience(AmbientSynth.Profile.ExamSite, 0.5f);
             SaveAreaScene(Areas.Exam);

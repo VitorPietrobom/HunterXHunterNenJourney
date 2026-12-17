@@ -236,7 +236,7 @@ namespace HunterAwakening.EditorTools
                     float y = IslandHeightAt(x, z);
                     if (y < 2.6f || y > 44f) continue;
                     if (IslandNormal(x, z).y < 0.88f) continue;
-                    if (DistanceToRoad(x, z) < 4.5f) continue;
+                    if (DistanceToRoad(x, z) < 4.5f || DistanceToPaths(x, z) < 2.6f || OnPlaceOrPath(x, z, -2f)) continue;
                     if (new Vector2(x - VillageCenter.x, z - VillageCenter.z).magnitude < 17f) continue;
                     if (new Vector2(x - YardCenter.x, z - YardCenter.z).magnitude < YardRadius - 6f) continue;
                     float patch = Mathf.PerlinNoise(x / 18f + 31f, z / 18f + 7f);
