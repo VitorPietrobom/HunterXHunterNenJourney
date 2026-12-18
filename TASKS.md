@@ -165,7 +165,7 @@ Task template:
 - **Done when:** The specific observed grind or dead stretch is removed without bypassing the physical training progression.
 
 ### P1.3 — Audit Hunter License dependencies
-- **Status:** [~] In progress: the code audit is finished and found no gate; the new regression test compiles but has not run yet, and nothing has been played (18 Dec 2026).
+- **Status:** [x] Done, verified by code audit and an EditMode test (18 Dec 2026). Not yet verified in a playthrough; that is P0.8.
 - **Owner:** Claude Code
 - **Location:** Quest prerequisites, villager dialogue conditions, ferry, shops and Nen/ants story path
 - **Existing building block:** Existing quest conditions and dialogue/access checks
@@ -198,16 +198,15 @@ Task template:
   - [x] Fix any required story path that incorrectly depends on the License.
         Nothing to fix: no required path depends on it. Corrected the outdated class comment in
         `World/HunterExam.cs` that said passing the exam opens Nen and the ants.
-  - [~] Add regression tests for the required path without a License.
+  - [x] Add regression tests for the required path without a License.
         Added `License_IsNeverNeededForNenOrTheAnts` to `Tests/EditMode/ProgressionTests.cs`. It walks Veteran
         presence ≥ threshold → SawNen → Nen quest, Kite present, Kite's intro → aura awakened → the type quest → the
         ants rumour (only after the Veteran is beaten) → Kite's "hunt" beat → the camps awake, with no License at any
         point.
         To make Kite's beats and the threshold reachable from tests, added `Mentor.BeatReady(id, p)` and made
         `QuestTracker.NenPresence` public. Neither changes behaviour.
-        **Evidence:** `dotnet build HunterAwakening.Tests.EditMode.csproj` succeeded. **Not run:** the Unity Test Runner,
-        because the Unity editor connection was unavailable this session.
-        To finish: run the EditMode tests in Unity (68 passed before this change, 69 expected).
+        **Evidence:** Unity Test Runner, EditMode, 18 Dec 2026 19:42: 69 passed, 0 failed, including
+        `License_IsNeverNeededForNenOrTheAnts`.
 - **Done when:** Main Nen and ants progression can be completed without passing the Hunter Exam; optional License benefits still work.
   The code says yes; P0.8 is where a playthrough confirms it.
 
@@ -282,8 +281,8 @@ Never claim a Play Mode or standalone-build check was performed unless a human a
 - **Done:** the License audit (see P1.3). No progression gate was found; one outdated comment was corrected.
 - **Changed:** `Core/QuestTracker.cs` (`NenPresence` is now public), `World/Mentor.cs` (added `BeatReady`),
   `World/HunterExam.cs` (comment only), `Tests/EditMode/ProgressionTests.cs` (one new test).
-- **Tests:** compiled with `dotnet build`. Not run in the Unity Test Runner, because the editor connection was unavailable.
+- **Tests:** compiled with `dotnet build`; later, once the editor was back, the Unity EditMode run passed 69/69 (19:42).
 - **Save risk:** none; no save data or quest steps changed.
-- **Next:** run the EditMode tests in Unity to close P1.3. After that, every open task Claude Code could do alone
+- **Next:** P1.3 is closed. Every open task Claude Code could do alone
   sits below the open P0 tasks (P2.1, inspecting the build configuration, is the first). Working rule 1 says to wait,
   so P2.1 only starts with the developer's OK. Otherwise the next step is the developer's P0.1–P0.2 playthrough.
