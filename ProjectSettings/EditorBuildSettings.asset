@@ -6,11 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/_Project/Scenes/TrainingSandbox.unity
-    guid: 09ba097f5016e824eaa0e4264528e1fc
+    path: Assets/_Project/Scenes/Hometown.unity
+    guid: 620788be8a3b8f74b91b5ca3031a2705
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/_Project/Scenes/TheWoods.unity
+    guid: 96e86d465370ac24e858cf25437523b5
+  - enabled: 1
+    path: Assets/_Project/Scenes/ExamSite.unity
+    guid: 544ed833c68619f41b6fa500bd220d37
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
