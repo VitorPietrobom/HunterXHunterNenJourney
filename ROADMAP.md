@@ -1,6 +1,6 @@
 # Hunter: Awakening — Roadmap
 
-*Updated 18 December 2026. The previous roadmap and full per-system history are kept in
+*Updated 18 December 2026. The execution checklist is in [TASKS.md](TASKS.md). The previous roadmap and full per-system history are kept in
 [Docs/ROADMAP-archive-2026-12.md](Docs/ROADMAP-archive-2026-12.md).*
 
 ## Direction
