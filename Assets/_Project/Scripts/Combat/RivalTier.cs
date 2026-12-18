@@ -43,6 +43,26 @@ namespace HunterAwakening
             return t;
         }
 
+        /// <summary>
+        /// A scene's tier list brought up to date: tiers added to <see cref="Defaults"/> since the scene was built are
+        /// slotted in at their place on the ladder, while the scene's own values for existing tiers are kept (and any
+        /// extra tiers it has stay at the end).
+        /// </summary>
+        public static RivalTier[] WithNewDefaults(RivalTier[] scene)
+        {
+            if (scene == null || scene.Length == 0) return Defaults();
+            var result = new System.Collections.Generic.List<RivalTier>();
+            var defaults = Defaults();
+            foreach (var d in defaults)
+            {
+                var own = Array.Find(scene, t => t != null && t.id == d.id);
+                result.Add(own ?? d);
+            }
+            foreach (var t in scene)
+                if (t != null && !Array.Exists(defaults, d => d.id == t.id)) result.Add(t);
+            return result.ToArray();
+        }
+
         public static RivalTier[] Defaults() => new[]
         {
             new RivalTier { id = "rookie", displayName = "Rookie", maxHealth = 160f, moveSpeed = 3f, attackDamage = 14f,
@@ -56,8 +76,15 @@ namespace HunterAwakening
             // A lookout who'd rather not get close: keeps away and throws stones. Teaches closing the distance.
             new RivalTier { id = "thrower", displayName = "Harbour Lookout", maxHealth = 170f, moveSpeed = 3.3f, attackDamage = 13f,
                 telegraphTime = 0.75f, recoveryTime = 0.9f, attackCooldown = 1.3f, baseGuardChance = 0.15f, damageReduction = 0f, presence = 10f, xp = 18f, ranged = true },
+            // A boxer who covers up against almost everything: hit him as he recovers from a flurry, and mix your
+            // attacks, because he reads anything you repeat. Teaches patience and variety.
+            new RivalTier { id = "boxer", displayName = "Pier Boxer", maxHealth = 220f, moveSpeed = 3.2f, attackDamage = 19f,
+                telegraphTime = 0.7f, recoveryTime = 1.1f, attackCooldown = 1.2f, baseGuardChance = 0.6f, damageReduction = 0.05f, presence = 12f, xp = 18f, chain = 2 },
             new RivalTier { id = "rival", displayName = "Sparring Rival", maxHealth = 240f, moveSpeed = 3.4f, attackDamage = 24f,
                 telegraphTime = 0.8f, recoveryTime = 1f, attackCooldown = 1.1f, baseGuardChance = 0.2f, damageReduction = 0.1f, presence = 16f, xp = 20f, chain = 2 },
+            // The best fighter on the island who doesn't use Nen: a bit of everything, and the last wall before the Veteran.
+            new RivalTier { id = "champion", displayName = "Harbour Champion", maxHealth = 320f, moveSpeed = 3.7f, attackDamage = 27f,
+                telegraphTime = 0.7f, recoveryTime = 0.9f, attackCooldown = 1f, baseGuardChance = 0.3f, damageReduction = 0.15f, presence = 18f, xp = 28f, chain = 3, powerChance = 0.25f },
             new RivalTier { id = "veteran", displayName = "Veteran Hunter", maxHealth = 380f, moveSpeed = 3.9f, attackDamage = 34f,
                 telegraphTime = 0.62f, recoveryTime = 0.8f, attackCooldown = 0.9f, baseGuardChance = 0.3f, damageReduction = 0.2f, presence = 25f, xp = 40f, chain = 2, powerChance = 0.2f },
             new RivalTier { id = "elite", displayName = "Killua (Godspeed)", maxHealth = 600f, moveSpeed = 4.4f, attackDamage = 48f,

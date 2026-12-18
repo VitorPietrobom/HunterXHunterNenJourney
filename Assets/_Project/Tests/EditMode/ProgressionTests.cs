@@ -918,6 +918,16 @@ end
             Assert.IsNull(Quests.Entry(q, "hunter"));
             Assert.AreEqual(0, Quests.Entry(q, "start").step);
 
+            // Part-way up the old ladder (at the Veteran): the two new fighters are skipped, not sent back down.
+            var climber = PlayerState.CreateNew();
+            var c = new ProgressionService(config, climber);
+            climber.quests.Add(new QuestEntry { id = "street", step = 5 });
+            Quests.Migrate(c);
+            Assert.AreEqual(7, Quests.Entry(c, "street").step);
+            StringAssert.Contains("Veteran", Quests.Find("street").Value.steps[7].text(c));
+            Quests.Migrate(c);
+            Assert.AreEqual(7, Quests.Entry(c, "street").step, "runs once");
+
             // A licensed Hunter keeps the finished quest.
             var done = PlayerState.CreateNew();
             var r = new ProgressionService(config, done);
@@ -925,6 +935,23 @@ end
             done.quests.Add(new QuestEntry { id = "hunter", step = 5, done = true });
             Quests.Migrate(r);
             Assert.IsTrue(Quests.IsDone(r, "hunter"));
+        }
+
+        [Test]
+        public void Arena_NewFightersJoinTheLadderInTheirPlace()
+        {
+            // A scene built before the Boxer and the Champion: its own (tuned) values stay, the new ones slot in.
+            var old = System.Array.FindAll(RivalTier.Defaults(), t => t.id != "boxer" && t.id != "champion");
+            old[0].maxHealth = 123f;
+            var custom = new RivalTier { id = "custom" };
+            var scene = new System.Collections.Generic.List<RivalTier>(old) { custom }.ToArray();
+            var ladder = RivalTier.WithNewDefaults(scene);
+            var ids = System.Array.ConvertAll(ladder, t => t.id);
+            Assert.AreEqual(new[] { "rookie", "brawler", "scrapper", "thrower", "boxer", "rival", "champion", "veteran", "elite", "custom" }, ids);
+            Assert.AreEqual(123f, ladder[0].maxHealth, "the scene's values are kept");
+            // The ladder climbs: every fighter before the Veteran is below the presence that reads as Nen.
+            foreach (var t in ladder)
+                if (System.Array.IndexOf(ids, t.id) < System.Array.IndexOf(ids, "veteran")) Assert.Less(t.presence, 20f, t.id);
         }
 
         [Test]

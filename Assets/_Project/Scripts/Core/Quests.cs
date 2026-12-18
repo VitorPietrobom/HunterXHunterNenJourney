@@ -26,6 +26,8 @@ namespace HunterAwakening
         public const string ExamFightName = "Sparring Rival";
         /// <summary>Saves made before the exam became a side quest get their quest log moved over once.</summary>
         public const string QuestsV2 = "quests_v2";
+        /// <summary>…and the ladder quest's steps renumbered once, when the Pier Boxer and Harbour Champion joined it.</summary>
+        public const string QuestsV3 = "quests_v3";
         /// <summary>Training sessions a failed candidate must put in before the booth takes them again.</summary>
         public const int ExamRetrySessions = 4;
 
@@ -106,7 +108,11 @@ namespace HunterAwakening
                         p => p.BestSparringTime("scrapper") > 0f, jenny: 400, xp: 10f),
                     new Step(p => "Beat the Harbour Lookout. He keeps away and throws stones: sidestep, close in, and corner him.",
                         p => p.BestSparringTime("thrower") > 0f, jenny: 450, xp: 12f),
+                    new Step(p => "Beat the Pier Boxer. He covers up against everything: wait for his flurry, hit him as he recovers, and don't throw the same attack twice.",
+                        p => p.BestSparringTime("boxer") > 0f, jenny: 500, xp: 15f),
                     new Step(p => "Beat the Sparring Rival.", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
+                    new Step(p => "Beat the Harbour Champion, the best fighter on the island. Dodge the red wind-ups; a guard won't hold them.",
+                        p => p.BestSparringTime("champion") > 0f, jenny: 800, xp: 25f),
                     new Step(p => NenKnown(p) ? "Beat the Veteran Hunter." : "Beat the Veteran Hunter. A licensed Hunter, they say, whose blows don't land like a normal fist.",
                         p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
@@ -242,6 +248,24 @@ namespace HunterAwakening
         /// save; nothing is paid twice.
         /// </summary>
         public static void Migrate(ProgressionService p)
+        {
+            MigrateV2(p);
+            if (p.HasHeardStory(QuestsV3)) return;
+            p.MarkStory(QuestsV3);
+            // The ladder had Rookie, Brawler, Scrapper, Lookout, Rival (4), Veteran (5), Elite (6). The Boxer came in at 4
+            // and the Champion at 6: anyone already past the Rival skips both rather than being sent back down.
+            var street = Entry(p, "street");
+            if (street != null && !street.done && street.step >= 5) street.step += 2;
+        }
+
+        /// <summary>Saves from before the current quest log: brings them up to date in one go.</summary>
+        public static void MarkCurrent(ProgressionService p)
+        {
+            p.MarkStory(QuestsV2);
+            p.MarkStory(QuestsV3);
+        }
+
+        static void MigrateV2(ProgressionService p)
         {
             if (p.HasHeardStory(QuestsV2)) return;
             p.MarkStory(QuestsV2);

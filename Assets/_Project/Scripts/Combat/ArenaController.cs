@@ -27,12 +27,18 @@ namespace HunterAwakening
         public EnemyController Enemy => enemy;
         RivalTier Tier => tiers != null && tiers.Length > 0 ? tiers[Mathf.Clamp(tierIndex, 0, tiers.Length - 1)] : null;
 
-        public const string TierPref = "ha.arenaTier";
+        /// <summary>The last opponent chosen, by tier id (so adding fighters to the ladder doesn't shift it).</summary>
+        public const string TierPref = "ha.arenaTierId";
 
         void Start()
         {
+            tiers = RivalTier.WithNewDefaults(tiers); // fighters added to the ladder after the scene was built
             // Remember the last opponent chosen (a convenience, so it lives in PlayerPrefs rather than the save).
-            if (tiers != null && tiers.Length > 0) tierIndex = Mathf.Clamp(PlayerPrefs.GetInt(TierPref, tierIndex), 0, tiers.Length - 1);
+            if (tiers != null && tiers.Length > 0)
+            {
+                int saved = System.Array.FindIndex(tiers, t => t != null && t.id == PlayerPrefs.GetString(TierPref, ""));
+                tierIndex = Mathf.Clamp(saved >= 0 ? saved : tierIndex, 0, tiers.Length - 1);
+            }
             if (Tier != null) enemy.ApplyTier(Tier);
         }
 
@@ -55,7 +61,7 @@ namespace HunterAwakening
             int next = Mathf.Clamp(tierIndex + delta, 0, tiers.Length - 1);
             if (next == tierIndex) return;
             tierIndex = next;
-            PlayerPrefs.SetInt(TierPref, tierIndex);
+            PlayerPrefs.SetString(TierPref, Tier.id);
             enemy.ApplyTier(Tier);
             Session.PushNotice($"Opponent: {Tier.displayName}", 2f);
         }

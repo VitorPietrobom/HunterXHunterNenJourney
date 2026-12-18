@@ -64,7 +64,9 @@ not the first thing the game asks of you.
 - [ ] More **side quests in Whale Cove** with the quest/step system and villagers: deliveries, races
       (Sprint Course timings), fishing challenges, arm-wrestling rematches, helping at the harbour.
 - [ ] More **arena fighters** as rival tiers with their own move sets and names, between the existing ones, so
-      the ladder has a steady rhythm of new opponents.
+      the ladder has a steady rhythm of new opponents. *Started: the Pier Boxer (guards everything; punish his
+      recovery, vary your attacks) and the Harbour Champion (the last fighter without Nen before the Veteran).
+      They still use the default body.*
 - [ ] **Odd jobs and the job board** paying enough Jenny to make the Trader, outfitter and ferry matter early.
 - [ ] **The Woods earlier and richer** (wildlife, the hermit, the glade, wolves at night) as the first trip away
       from home, before the ants rumour starts.
