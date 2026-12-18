@@ -103,7 +103,7 @@ namespace HunterAwakening
             {
                 why = $"Applicants need Strength, Speed and Endurance {Quests.ExamStrength:0} " +
                       $"(you: {p.GetAttribute(AttributeId.Strength):0.0} / {p.GetAttribute(AttributeId.Speed):0.0} / {p.GetAttribute(AttributeId.Endurance):0.0})" +
-                      (p.BestSparringTime(Quests.ExamFightTier) > 0f ? "." : ", and a win over the Street Scrapper at the arena post.");
+                      (p.BestSparringTime(Quests.ExamFightTier) > 0f ? "." : $", and a win over the {Quests.ExamFightName} at the arena post.");
                 return false;
             }
             int wait = p.State.examRetryAfterSessions - p.TrainingSessions;

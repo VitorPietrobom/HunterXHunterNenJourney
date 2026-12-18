@@ -38,8 +38,10 @@ namespace HunterAwakening
                 if (legacy)
                 {
                     for (int i = 0; i < 10; i++) Evaluate(p, silent: true);
+                    p.MarkStory(Quests.QuestsV2);
                     return;
                 }
+                Quests.Migrate(p);
             }
             WatchForNen(p);
             WatchForYard(p);

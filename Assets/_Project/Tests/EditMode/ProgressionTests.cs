@@ -879,7 +879,10 @@ end
             var p = new ProgressionService(config, PlayerState.CreateNew());
             var hunter = Quests.Find("hunter").Value;
             var nen = Quests.Find("nen").Value;
-            Assert.IsTrue(hunter.trigger(p), "the dream of becoming a Hunter is there from the start");
+            Assert.IsTrue(Quests.Find("start").Value.trigger(p), "the opening quest is there from the start");
+            Assert.IsTrue(Quests.Find("start").Value.main);
+            Assert.IsFalse(hunter.main, "the Hunter Exam is a side goal");
+            Assert.IsFalse(hunter.trigger(p), "…that only comes up once you've proven yourself at the post");
             Assert.IsFalse(nen.trigger(p), "Nen is unknown until you see it");
             Assert.IsFalse(Quests.KitePresent(p), "Kite isn't around yet");
             Assert.IsFalse(Quests.AntsAwake(p), "the woods are quiet");
@@ -889,6 +892,39 @@ end
             p.MarkStory(Quests.Licensed);
             Assert.IsTrue(Quests.Find("ants").Value.trigger(p), "a licensed Hunter hears the rumour");
             Assert.IsFalse(Quests.AntsAwake(p), "…but the ants only appear once Kite has told you");
+        }
+
+        [Test]
+        public void Quests_OldSaveMovesToTheNewLog()
+        {
+            // An old save part-way up the exam bar: three sessions in, Rookie and Scrapper beaten.
+            var state = PlayerState.CreateNew();
+            var p = new ProgressionService(config, state);
+            for (int i = 0; i < 3; i++) p.ApplyExercise(definition, Good());
+            state.Record(ProgressionService.SparringRecordId("rookie")).bestMetric = 30f;
+            state.Record(ProgressionService.SparringRecordId("scrapper")).bestMetric = 30f;
+            state.quests.Add(new QuestEntry { id = "hunter", step = 3 });
+            Quests.Migrate(p);
+            Assert.AreEqual(0, Quests.Entry(p, "hunter").step, "on the exam's entry bar");
+            Assert.IsTrue(Quests.IsDone(p, "start"), "the opening is behind them");
+            Quests.Migrate(p);
+            Assert.AreEqual(1, state.quests.FindAll(e => e.id == "start").Count, "runs once");
+
+            // An old save still in the opening: the exam quest waits until it comes up.
+            var fresh = PlayerState.CreateNew();
+            var q = new ProgressionService(config, fresh);
+            fresh.quests.Add(new QuestEntry { id = "hunter", step = 1 });
+            Quests.Migrate(q);
+            Assert.IsNull(Quests.Entry(q, "hunter"));
+            Assert.AreEqual(0, Quests.Entry(q, "start").step);
+
+            // A licensed Hunter keeps the finished quest.
+            var done = PlayerState.CreateNew();
+            var r = new ProgressionService(config, done);
+            r.MarkStory(Quests.Licensed);
+            done.quests.Add(new QuestEntry { id = "hunter", step = 5, done = true });
+            Quests.Migrate(r);
+            Assert.IsTrue(Quests.IsDone(r, "hunter"));
         }
 
         [Test]

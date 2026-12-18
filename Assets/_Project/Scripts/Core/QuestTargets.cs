@@ -26,12 +26,13 @@ namespace HunterAwakening
             if (Areas.Current != Areas.Hometown) return false;
             Component target = quest switch
             {
-                "hunter" => step switch
+                "start" => step switch
                 {
                     0 => Opening.Yard,
-                    1 or 2 or 3 => Opening.LiftRack,
-                    _ => Opening.Booth,
+                    1 or 2 => Opening.LiftRack,
+                    _ => Find<ArenaController>(),
                 },
+                "hunter" => step == 0 ? Find<ArenaController>() : (Component)Opening.Booth,
                 "street" or "tomo" when !(quest == "tomo" && step == 1) => Find<ArenaController>(),
                 "tomo" => Person(HunterAwakening.Villager.Role.Kid),
                 "oddjobs" => Find<JobBoard>(),

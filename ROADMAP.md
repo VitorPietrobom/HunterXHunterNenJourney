@@ -50,9 +50,11 @@ The first hours are about growing up in Whale Cove and discovering Nen. The Hunt
 not the first thing the game asks of you.
 
 **Restructure the main path, using quests we already have:**
-- [ ] **The first main quest is no longer the exam.** "A Hunter's Dream" becomes a side quest the player can pick
-      up when they're curious (the registration booth, villagers' talk).
-- [ ] **The new early main thread: the street-fight ladder → your first Nen user → Kite.** Climbing the arena tiers
+- [x] **The first main quest is no longer the exam.** "A Hunter's Dream" becomes a side quest the player can pick
+      up when they're curious (the registration booth, villagers' talk). *Done: the opening is now "A Nobody from
+      Whale Cove" (reach the grounds, train, beat the Rookie); "The Hunter Exam" appears after you beat the Street
+      Scrapper; old saves are moved over once (`Quests.Migrate`). Not yet played from a new save.*
+- [x] **The new early main thread: the street-fight ladder → your first Nen user → Kite.** Climbing the arena tiers
       (Rookie → Dock Brawler → Street Scrapper → Harbour Lookout → Sparring Rival → Veteran) *is* the early story,
       and a Nen user on the way up starts "A Power You Don't Understand".
 - [ ] Nothing important is locked behind the License. The Nen path and the ants arc already open without it.
@@ -78,7 +80,8 @@ not the first thing the game asks of you.
 The exam is optional and hard: something you choose to take on when you feel ready. It gives a real advantage
 but nothing you can't progress without.
 
-- [ ] **Raise the bar to apply** well above today's (Strength, Speed and Endurance 20 come quickly).
+- [x] **Raise the bar to apply**: Strength, Speed and Endurance 36 (was 28; about 15 perfect sessions each) and a win
+      over the Sparring Rival (was the Street Scrapper).
 - [ ] **Harder phases, built from what's there:**
   - The Marathon: a tighter clock, the tunnel and swamp as obstacles, candidates who drop out around you.
   - The Wilds: more beasts and tougher groups (existing beast and wolf encounters), maybe at night.

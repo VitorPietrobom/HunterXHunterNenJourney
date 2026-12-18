@@ -17,10 +17,15 @@ namespace HunterAwakening
         public const string AntsArc = "ants_arc";
         public const string Licensed = "licensed";
 
-        // The Hunter Exam's entry bar (the exam itself is tougher).
-        public const double ExamStrength = 28, ExamSpeed = 28, ExamEndurance = 28;
+        // The Hunter Exam's entry bar (the exam itself is tougher). The exam is an optional goal for the strong,
+        // not the first thing the game asks of you, so the bar sits well past the early arena ladder.
+        public const double ExamStrength = 36, ExamSpeed = 36, ExamEndurance = 36;
         /// <summary>The booth wants proof you can fight: the street tier every applicant must have beaten.</summary>
-        public const string ExamFightTier = "scrapper";
+        public const string ExamFightTier = "rival";
+        /// <summary>The ladder fighter the booth's requirement names.</summary>
+        public const string ExamFightName = "Sparring Rival";
+        /// <summary>Saves made before the exam became a side quest get their quest log moved over once.</summary>
+        public const string QuestsV2 = "quests_v2";
         /// <summary>Training sessions a failed candidate must put in before the booth takes them again.</summary>
         public const int ExamRetrySessions = 4;
 
@@ -76,8 +81,8 @@ namespace HunterAwakening
 
         public static readonly Quest[] All =
         {
-            new Quest("hunter", "A Hunter's Dream", true,
-                "Hunters go where no one else can. Before any of that, the Hunter Exam has to let you in — and it only lets in the strong.",
+            new Quest("start", "A Nobody from Whale Cove", true,
+                "Nobody here knows your name. Build a body worth something, then prove it at the fighting post.",
                 p => true, new[]
                 {
                     new Step(p => "Walk up the road from the harbour to the training grounds above the village.",
@@ -86,19 +91,15 @@ namespace HunterAwakening
                         p => p.TrainingSessions >= 1, xp: 10f),
                     new Step(p => $"Train at the hometown gyms: the Lift Rack, the Sprint Course or the Precision Pads ({Math.Min(p.TrainingSessions, 3)}/3 sessions).",
                         p => p.TrainingSessions >= 3, xp: 20f),
-                    new Step(p => $"Get strong enough to apply for the Hunter Exam — Strength {Bar(p.GetAttribute(AttributeId.Strength), ExamStrength)}, " +
-                                  $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}, and beat the Street Scrapper at the arena post" +
-                                  (p.BestSparringTime(ExamFightTier) > 0f ? " (done)." : "."),
-                        ReadyForExam, xp: 60f),
-                    new Step(p => "Apply at the registration booth in the village plaza, then pass the Hunter Exam. Most candidates fail: if you do, train and try again.",
-                        p => p.HasHeardStory(Licensed), jenny: 5000),
-                }, xp: 300f),
+                    new Step(p => "Your first real fight: beat the Rookie at the arena post in the training grounds.",
+                        p => p.BestSparringTime("rookie") > 0f, jenny: 300, xp: 10f),
+                }, xp: 40f),
 
-            new Quest("street", "Street Fights", false,
-                "The arena post takes all comers. Every tier you beat proves something — and pays.",
-                p => p.TrainingSessions >= 1, new[]
+            new Quest("street", "Climbing the Ladder", true,
+                "The arena post takes all comers. Every fighter you beat proves something, and pays. The ones at the top are said to fight like nothing human.",
+                p => p.BestSparringTime("rookie") > 0f, new[]
                 {
-                    new Step(p => "Beat the Rookie at the arena post.", p => p.BestSparringTime("rookie") > 0f, jenny: 300, xp: 10f),
+                    new Step(p => "Beat the Rookie at the arena post.", p => p.BestSparringTime("rookie") > 0f),
                     new Step(p => "Beat the Dock Brawler (choose opponents at the post with [ and ] ). Slow and heavy: dodge, then hit back.",
                         p => p.BestSparringTime("brawler") > 0f, jenny: 400, xp: 10f),
                     new Step(p => "Beat the Street Scrapper. Fast and slippery: watch for the glint and punish the miss.",
@@ -106,9 +107,22 @@ namespace HunterAwakening
                     new Step(p => "Beat the Harbour Lookout. He keeps away and throws stones: sidestep, close in, and corner him.",
                         p => p.BestSparringTime("thrower") > 0f, jenny: 450, xp: 12f),
                     new Step(p => "Beat the Sparring Rival.", p => p.BestSparringTime("rival") > 0f, jenny: 600, xp: 20f),
-                    new Step(p => "Beat the Veteran Hunter.", p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
+                    new Step(p => NenKnown(p) ? "Beat the Veteran Hunter." : "Beat the Veteran Hunter. A licensed Hunter, they say, whose blows don't land like a normal fist.",
+                        p => p.BestSparringTime("veteran") > 0f, jenny: 1200, xp: 40f),
                     new Step(p => NenKnown(p) ? "Beat the Elite Nen User." : "Beat the Elite at the arena post.", p => p.BestSparringTime("elite") > 0f, jenny: 3000, xp: 80f),
                 }),
+
+            new Quest("hunter", "The Hunter Exam", false,
+                "Hunters go where no one else can. The exam lets in only the strongest, and most who try never pass. A License opens doors, but you don't need one to grow strong.",
+                p => p.BestSparringTime("scrapper") > 0f || ReadyForExam(p) || p.HasHeardStory(Licensed), new[]
+                {
+                    new Step(p => $"Get strong enough to apply — Strength {Bar(p.GetAttribute(AttributeId.Strength), ExamStrength)}, " +
+                                  $"Speed {Bar(p.GetAttribute(AttributeId.Speed), ExamSpeed)}, Endurance {Bar(p.GetAttribute(AttributeId.Endurance), ExamEndurance)}, and beat the {ExamFightName} at the arena post" +
+                                  (p.BestSparringTime(ExamFightTier) > 0f ? " (done)." : "."),
+                        p => ReadyForExam(p) || p.HasHeardStory(Licensed), xp: 60f),
+                    new Step(p => "Apply at the registration booth in the village plaza, then pass the Hunter Exam. Most candidates fail: if you do, train and try again.",
+                        p => p.HasHeardStory(Licensed), jenny: 5000),
+                }, xp: 300f),
 
             new Quest("oddjobs", "Odd Jobs", false,
                 "The board by the plaza posts deliveries all day. The pay is small, but it's money, and it keeps your legs honest.",
@@ -221,6 +235,34 @@ namespace HunterAwakening
                     new Step(p => "The seal on the castle to the north is broken. Defeat the King.", p => KingDown()),
                 }, jenny: 20000, xp: 0f),
         };
+
+        /// <summary>
+        /// Moves a save from the old quest log (where the Hunter Exam was the opening main quest, five steps long) to
+        /// the current one: the opening steps now live in "start", the exam is a two-step side quest. Runs once per
+        /// save; nothing is paid twice.
+        /// </summary>
+        public static void Migrate(ProgressionService p)
+        {
+            if (p.HasHeardStory(QuestsV2)) return;
+            p.MarkStory(QuestsV2);
+            var old = Entry(p, "hunter");
+            if (old == null) return; // a brand-new save: nothing to move
+
+            // The opening: done as far as the old quest got, never paid again.
+            if (Entry(p, "start") == null)
+            {
+                var start = Find("start").Value;
+                var entry = new QuestEntry { id = "start" };
+                while (entry.step < start.steps.Length && start.steps[entry.step].done(p)) entry.step++;
+                entry.done = entry.step >= start.steps.Length;
+                p.State.quests.Add(entry);
+            }
+
+            // The exam: old steps 3 (entry bar) and 4 (pass) are the side quest's 0 and 1.
+            if (old.done) old.step = 2;
+            else if (Find("hunter").Value.trigger(p)) old.step = Math.Max(0, old.step - 3);
+            else p.State.quests.Remove(old); // not on the cards yet: it starts again when the time comes
+        }
 
         public static Quest? Find(string id)
         {

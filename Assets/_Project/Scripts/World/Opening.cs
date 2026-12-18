@@ -16,10 +16,10 @@ namespace HunterAwakening
         static readonly string[] CaptainLines =
         {
             "End of the line: Whale Cove. Mind your step on the gangplank, the boards are slick.",
-            "Off to the Hunter Exam, are you? You and every other kid with a dream this year.",
-            "Hunters go where nobody else can. But the Exam weeds out the weak before it even starts. Plenty never come home.",
-            "If you're serious, take the road up past the village to the old training grounds. Lift, run, jump. Build a body worth testing.",
-            "When you're strong enough, the registration booth in the plaza takes applications. Good luck, kid. You'll need it.",
+            "Come to make something of yourself, have you? Whale Cove's a fine place to start. Nobody here knows your name yet.",
+            "Take the road up past the village to the old training grounds. Lift, run, jump. Build a body worth something.",
+            "There's a fighting post up there too. Locals test themselves against all comers, and the good ones get paid for it.",
+            "Some say the best fighters who pass through here can do things no ordinary body should. Keep your eyes open, kid.",
         };
 
         public static void Play(GameSession session)
