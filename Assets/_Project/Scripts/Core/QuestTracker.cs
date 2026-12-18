@@ -11,7 +11,8 @@ namespace HunterAwakening
     public class QuestTracker : MonoBehaviour
     {
         const float Interval = 0.5f;
-        const float NenPresence = 20f; // an opponent whose aura is this strong is plainly using Nen
+        /// <summary>An opponent whose aura is this strong is plainly using Nen: fighting one starts the Nen story.</summary>
+        public const float NenPresence = 20f;
 
         GameSession session;
         float timer;

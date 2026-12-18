@@ -938,6 +938,38 @@ end
         }
 
         [Test]
+        public void License_IsNeverNeededForNenOrTheAnts()
+        {
+            // The required story path, walked without ever taking the Hunter Exam.
+            var p = new ProgressionService(config, PlayerState.CreateNew());
+
+            // The Veteran Hunter at the arena post is strong enough in Nen to be noticed (QuestTracker.WatchForNen).
+            var veteran = System.Array.Find(RivalTier.Defaults(), t => t.id == "veteran");
+            Assert.GreaterOrEqual(veteran.presence, QuestTracker.NenPresence, "fighting the Veteran starts the Nen story");
+
+            p.MarkStory(Quests.SawNen); // what fighting the Veteran marks
+            Assert.IsTrue(Quests.Find("nen").Value.trigger(p), "the Nen quest starts");
+            Assert.IsTrue(Quests.KitePresent(p), "Kite appears");
+            Assert.IsTrue(Mentor.BeatReady("nen_intro", p), "Kite explains Nen");
+
+            p.MarkStory(Quests.KiteTaught);
+            p.AwakenAura(100f);
+            Assert.IsTrue(Quests.Find("type").Value.trigger(p), "Water Divination follows");
+
+            var ants = Quests.Find("ants").Value;
+            Assert.IsFalse(ants.trigger(p), "the rumour waits for the Veteran to be beaten");
+            p.State.Record(ProgressionService.SparringRecordId("veteran")).bestMetric = 60f;
+            Assert.IsTrue(ants.trigger(p), "an awakened fighter who beat the Veteran hears the rumour");
+
+            p.State.quests.Add(new QuestEntry { id = "ants" });
+            Assert.IsTrue(Mentor.BeatReady("hunt", p), "Kite sends you to the woods");
+            p.MarkStory(Quests.AntsArc); // what Kite's "hunt" beat marks
+            Assert.IsTrue(Quests.AntsAwake(p), "the ant camps appear");
+
+            Assert.IsFalse(p.HasHeardStory(Quests.Licensed), "all of it without a License");
+        }
+
+        [Test]
         public void Arena_NewFightersJoinTheLadderInTheirPlace()
         {
             // A scene built before the Boxer and the Champion: its own (tuned) values stay, the new ones slot in.

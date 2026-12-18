@@ -17,7 +17,9 @@ namespace HunterAwakening
     /// </list>
     /// Run out of time or get knocked out and you fail: you're sent home and can apply again whenever you like — only
     /// your strength decides. Passing grants the Hunter License (story mark <see cref="Quests.Licensed"/>): the quest
-    /// pays out, the post-exam Nen path and the ants' rumour open, and licensed Hunters earn 10% more XP.
+    /// pays out and licensed Hunters earn 10% more XP. The License is a bonus, never a gate: Nen and the ants' rumour
+    /// also open without it (the Veteran Hunter at the arena post), and it only opens them early for a Hunter who
+    /// took the exam first.
     /// The exam is not saved midway: leaving the game during it counts as withdrawing (the save stays in the hometown).
     /// </summary>
     public class HunterExam : MonoBehaviour

@@ -165,16 +165,51 @@ Task template:
 - **Done when:** The specific observed grind or dead stretch is removed without bypassing the physical training progression.
 
 ### P1.3 — Audit Hunter License dependencies
-- **Status:** Todo
+- **Status:** [~] In progress: the code audit is finished and found no gate; the new regression test compiles but has not run yet, and nothing has been played (18 Dec 2026).
 - **Owner:** Claude Code
 - **Location:** Quest prerequisites, villager dialogue conditions, ferry, shops and Nen/ants story path
 - **Existing building block:** Existing quest conditions and dialogue/access checks
 - **Steps:**
-  - [ ] Search code for License ownership checks and identify each use.
-  - [ ] Classify each as optional reward/content or required progression.
-  - [ ] Fix any required story path that incorrectly depends on the License.
-  - [ ] Add regression tests for the required path without a License.
+  - [x] Search code for License ownership checks and identify each use.
+        Searched `Assets/_Project/Scripts` and `Editor` for `Quests.Licensed`, the unqualified `Licensed` inside
+        `Quests.cs`, `licensed` and `LicenseXpBonus`. Also followed the story marks the Nen and ants path depends on
+        (`SawNen`, `KiteTaught`, `AntsArc`) to where they are set.
+  - [x] Classify each as optional reward/content or required progression.
+
+        | Use | What it does | Class |
+        |---|---|---|
+        | `Combat/Encounter.cs:344` | +10% Hunter XP from fights (`HunterExam.LicenseXpBonus`) | Bonus |
+        | `Core/Quests.cs` "hunter" quest (trigger and steps) | The optional exam side quest itself | Optional content |
+        | `Core/Quests.cs` "nen" trigger: `SawNen \|\| Licensed \|\| IsAuraAwakened` | Licensed is an extra way in; `SawNen` comes from fighting the Veteran | Bonus (early entry) |
+        | `Core/Quests.cs` "ants" trigger: `Licensed \|\| (aura && Veteran beaten) \|\| camp cleared` | Licensed is an extra way in | Bonus (early entry) |
+        | `Core/Quests.cs` `KitePresent`: `SawNen \|\| KiteTaught \|\| Licensed \|\| aura` | Licensed is an extra way in | Bonus (early entry) |
+        | `World/Villager.cs` (fisherman, captain, elder, generic pool) | Different lines for licensed Hunters | Flavour only |
+        | `World/ExamBooth.cs`, `World/HunterExam.cs` | The booth prompt; no re-taking the exam once licensed | Optional content |
+        | `UI/CheatMenu.cs` | Grant or remove the License for testing | Test tool |
+
+        Indirect gates checked, none found:
+        - The Hometown scene's Veteran Hunter has presence 25, above `QuestTracker.NenPresence` (20), so fighting him
+          marks `SawNen`.
+        - Kite's "nen_intro" beat needs `KitePresent`.
+        - The Meditation Stone needs `KiteTaught`, which Kite sets.
+        - Kite's "hunt" beat needs the ants quest active, and it sets `AntsArc`, which makes the camps appear.
+        - The ferry routes (`Editor/PrototypeSceneBuilder.*.cs`) only charge a fare.
+        - `Shop.cs` checks only Jenny.
+  - [x] Fix any required story path that incorrectly depends on the License.
+        Nothing to fix: no required path depends on it. Corrected the outdated class comment in
+        `World/HunterExam.cs` that said passing the exam opens Nen and the ants.
+  - [~] Add regression tests for the required path without a License.
+        Added `License_IsNeverNeededForNenOrTheAnts` to `Tests/EditMode/ProgressionTests.cs`. It walks Veteran
+        presence ≥ threshold → SawNen → Nen quest, Kite present, Kite's intro → aura awakened → the type quest → the
+        ants rumour (only after the Veteran is beaten) → Kite's "hunt" beat → the camps awake, with no License at any
+        point.
+        To make Kite's beats and the threshold reachable from tests, added `Mentor.BeatReady(id, p)` and made
+        `QuestTracker.NenPresence` public. Neither changes behaviour.
+        **Evidence:** `dotnet build HunterAwakening.Tests.EditMode.csproj` succeeded. **Not run:** the Unity Test Runner,
+        because the Unity editor connection was unavailable this session.
+        To finish: run the EditMode tests in Unity (68 passed before this change, 69 expected).
 - **Done when:** Main Nen and ants progression can be completed without passing the Hunter Exam; optional License benefits still work.
+  The code says yes; P0.8 is where a playthrough confirms it.
 
 ### P1.4 — Tune early Jenny economy if playtest confirms a problem
 - **Status:** Blocked until P0.9
@@ -241,3 +276,14 @@ At the end of each Claude Code session, update:
 - The next single task to pick up.
 
 Never claim a Play Mode or standalone-build check was performed unless a human actually ran it and recorded the result here.
+
+### 18 Dec 2026 — Claude Code
+- **Picked:** P1.3. All P0 tasks need a human in Play Mode, and P1.1, P1.2 and P1.4 are blocked until P0.9.
+- **Done:** the License audit (see P1.3). No progression gate was found; one outdated comment was corrected.
+- **Changed:** `Core/QuestTracker.cs` (`NenPresence` is now public), `World/Mentor.cs` (added `BeatReady`),
+  `World/HunterExam.cs` (comment only), `Tests/EditMode/ProgressionTests.cs` (one new test).
+- **Tests:** compiled with `dotnet build`. Not run in the Unity Test Runner, because the editor connection was unavailable.
+- **Save risk:** none; no save data or quest steps changed.
+- **Next:** run the EditMode tests in Unity to close P1.3. After that, every open task Claude Code could do alone
+  sits below the open P0 tasks (P2.1, inspecting the build configuration, is the first). Working rule 1 says to wait,
+  so P2.1 only starts with the developer's OK. Otherwise the next step is the developer's P0.1–P0.2 playthrough.

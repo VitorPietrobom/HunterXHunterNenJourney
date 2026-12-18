@@ -27,6 +27,14 @@ namespace HunterAwakening
             }
         }
 
+        /// <summary>Whether Kite's story beat <paramref name="id"/> has come up for this save (for tests).</summary>
+        public static bool BeatReady(string id, ProgressionService p)
+        {
+            foreach (var beat in Beats)
+                if (beat.id == id) return beat.ready(p);
+            return false;
+        }
+
         static readonly Beat[] Beats =
         {
             // "nen_intro", not the old "intro": saves that heard his old opening greeting must still hear this.

@@ -53,7 +53,8 @@
 - [ ] **Verify the earlier visual/audio fixes in Play Mode.**
   - Check inventory pictures, camera sliding past an intervening opponent, opponent label height, recorded sound slots, and volume balance.
   - Done when: each item is checked in context and any failure is recorded with reproduction steps.
-- [ ] **Audit that the Hunter License is never a progression gate.**
+- [ ] **Audit that the Hunter License is never a progression gate.** *Code audit done 18 Dec: no gate found; regression
+  test written, still to run in Unity (see TASKS.md P1.3).*
   - Inspect quests, villager dialogue, ferry access, shops, and the Nen/ants story path.
   - Building blocks: existing quest prerequisites, dialogue conditions and area access.
   - Done when: every required story path works without the License; License rewards remain bonuses only.
