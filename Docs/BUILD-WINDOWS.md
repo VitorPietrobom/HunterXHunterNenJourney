@@ -50,6 +50,16 @@ build has been made from it yet; that is P2.2.*
    materials from code. If URP strips a shader variant they use, they can render wrong (for example pink) in the
    build while looking fine in the editor. Check them during P2.2.
 
+## First build (18 December 2026)
+
+- The first attempt failed: `UI/HudGui.cs` used `GUIStyleState.scaledBackgrounds`, which only exists in the editor.
+  It's now inside `#if UNITY_EDITOR`.
+- The second attempt succeeded: 0 errors, 299 MB, about 11 minutes, in `M:\UnityGames\Builds\HunterAwakening\`.
+  The build includes the Unity AI inference package (Sentis, DirectML). The game doesn't seem to use it, so removing
+  it could make builds smaller; check before removing.
+- It launches to the title screen, and the log has no errors. Closing it saves the active slot, which is normal
+  save-on-quit.
+
 ## What P2.2 should check in the build
 
 - It launches from a folder outside the project, and the title screen shows.

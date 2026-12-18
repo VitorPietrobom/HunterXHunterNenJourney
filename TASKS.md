@@ -247,16 +247,30 @@ Task template:
         See [Docs/BUILD-WINDOWS.md](Docs/BUILD-WINDOWS.md).
   - [ ] **Developer decision:** commit `ProjectSettings/EditorBuildSettings.asset` and `Assets/Settings/Build Profiles/`
         (issues 1–2), so a fresh clone builds the right scenes. Until now these were deliberately left uncommitted.
+        **Done 18 Dec** with the developer's go-ahead ("do what you can"): commit `5161b05`. Its message wrongly repeats
+        the P2.1 description, but the content is the scene list and the build profile.
 - **Done when:** A reproducible build procedure is documented and any code/configuration blockers are identified.
 
 ### P2.2 — Produce and test the Windows build
-- **Status:** Blocked until P2.1
+- **Status:** [~] In progress. Claude Code built it and checked it launches on the dev machine (18 Dec 2026). The
+  rest needs the developer.
 - **Owner:** Developer (Unity build) + Claude Code (fixes)
 - **Location:** Windows standalone player
 - **Uses:** Existing scenes, save/load and audio systems
 - **Steps:**
-  - [ ] Build outside the Editor.
-  - [ ] Launch on a clean test environment.
+  - [x] Build outside the Editor.
+        Built 18 Dec 20:29 to `M:\UnityGames\Builds\HunterAwakening\` with `BuildPipeline.BuildPlayer`
+        (StandaloneWindows64, the three scenes): **succeeded**, 0 errors, 299 MB, 10 min 54 s.
+        The first attempt failed to compile: `UI/HudGui.cs` used the editor-only `GUIStyleState.scaledBackgrounds`. It is
+        now under `#if UNITY_EDITOR`; that skin art only exists in the editor anyway.
+        The 512 warnings are package shader noise (Sentis/AI inference), obsolete `FindObjectsSortMode` calls
+        (`QuestTargets.cs`, `Ragdoll.cs`), and notes about Read/Write and collision pre-baking. None are errors.
+  - [~] Launch on a clean test environment.
+        Launched on the **dev machine only**, windowed at 1280×720. The title screen rendered correctly (scene, toon
+        shading, menu, the active slot's card). The process kept responding, and Player.log has no errors or exceptions.
+        **Not done:** a clean machine.
+        Closing the build saved slot 1 (only the timestamp and +0.02 s play time). That's the normal save-on-quit, and
+        the slot was restored from `M:\UnityGames\SaveBackups\2026-12-18\`.
   - [ ] Start a new save, travel between areas, save and reload.
   - [ ] Check audio and performance, especially the player model/hair.
 - **Done when:** The standalone build launches and completes the tested loop without relying on the Unity Editor.
@@ -300,6 +314,9 @@ Never claim a Play Mode or standalone-build check was performed unless a human a
   `World/HunterExam.cs` (comment only), `Tests/EditMode/ProgressionTests.cs` (one new test).
 - **Tests:** compiled with `dotnet build`; later, once the editor was back, the Unity EditMode run passed 69/69 (19:42).
 - **Save risk:** none; no save data or quest steps changed.
+- **Also done:** the build itself (P2.2, first two steps): fixed the editor-only `scaledBackgrounds` call in
+  `UI/HudGui.cs` that stopped any build compiling. The build succeeded and launches to the title screen. Saves were
+  backed up to `M:\UnityGames\SaveBackups\2026-12-18\`, and slot 1 was restored after the launch check.
 - **Also done:** P2.1 (build configuration inspected, procedure in `Docs/BUILD-WINDOWS.md`), with the developer's OK
   while P0 was open. Committing the scene list and build profile awaits the developer's decision.
 - **Next:** P1.3 is closed. Every open task Claude Code could do alone

@@ -380,9 +380,13 @@ namespace HunterAwakening
 
         static void NoScaledArt(GUIStyle s)
         {
+#if UNITY_EDITOR
+            // GUIStyleState.scaledBackgrounds only exists in the editor (a build doesn't compile with it), and only the
+            // editor's skin carries the high-DPI copies, so there's nothing to clear in a build.
             if (s == null) return;
             foreach (var st in new[] { s.normal, s.hover, s.active, s.focused, s.onNormal, s.onHover, s.onActive, s.onFocused })
                 st.scaledBackgrounds = System.Array.Empty<Texture2D>();
+#endif
         }
 
         /// <summary>
