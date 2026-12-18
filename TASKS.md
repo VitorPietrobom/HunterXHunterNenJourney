@@ -222,14 +222,31 @@ Task template:
 ## P2 — Build and verify a standalone Windows version
 
 ### P2.1 — Inspect current build configuration
-- **Status:** Todo
+- **Status:** [x] Done by inspection (18 Dec 2026), started with the developer's OK while P0 was open. Two
+  configuration issues need the developer's go-ahead to commit (see below). No build has been made; that is P2.2.
 - **Owner:** Claude Code
 - **Location:** Existing Unity project/build settings
 - **Uses:** Existing Unity build configuration
 - **Steps:**
-  - [ ] Inspect scenes included in the build and current platform settings.
-  - [ ] Identify missing configuration or assets; do not introduce a new deployment framework.
-  - [ ] Document the exact Editor steps needed to produce a Windows build.
+  - [x] Inspect scenes included in the build and current platform settings.
+        Checked in the editor: active target StandaloneWindows64, active build profile `Windows` (it uses the global
+        scene list), backend Mono, scenes Hometown → TheWoods → ExamSite all enabled, Windows build support installed.
+  - [x] Identify missing configuration or assets; do not introduce a new deployment framework.
+        No new framework. Found:
+        (1) The committed `ProjectSettings/EditorBuildSettings.asset` lists the old `TrainingSandbox` and `SampleScene`;
+            only the uncommitted local copy has the right scenes.
+        (2) `Assets/Settings/Build Profiles/` is untracked.
+        (3) The build and the editor share the same save folder.
+        (4) The git-ignored soundtrack (55 MB) is included in local builds.
+        (5) The cheat menu ships in builds.
+        (6) Runtime-created materials could be hit by shader-variant stripping.
+        Checked and fine: no `UnityEditor` use in game scripts, editor and test assemblies are Editor-only, custom
+        shaders load from `Resources`, the URP shaders found by name are used by materials, and file paths use
+        `persistentDataPath`.
+  - [x] Document the exact Editor steps needed to produce a Windows build.
+        See [Docs/BUILD-WINDOWS.md](Docs/BUILD-WINDOWS.md).
+  - [ ] **Developer decision:** commit `ProjectSettings/EditorBuildSettings.asset` and `Assets/Settings/Build Profiles/`
+        (issues 1–2), so a fresh clone builds the right scenes. Until now these were deliberately left uncommitted.
 - **Done when:** A reproducible build procedure is documented and any code/configuration blockers are identified.
 
 ### P2.2 — Produce and test the Windows build
@@ -283,6 +300,8 @@ Never claim a Play Mode or standalone-build check was performed unless a human a
   `World/HunterExam.cs` (comment only), `Tests/EditMode/ProgressionTests.cs` (one new test).
 - **Tests:** compiled with `dotnet build`; later, once the editor was back, the Unity EditMode run passed 69/69 (19:42).
 - **Save risk:** none; no save data or quest steps changed.
+- **Also done:** P2.1 (build configuration inspected, procedure in `Docs/BUILD-WINDOWS.md`), with the developer's OK
+  while P0 was open. Committing the scene list and build profile awaits the developer's decision.
 - **Next:** P1.3 is closed. Every open task Claude Code could do alone
   sits below the open P0 tasks (P2.1, inspecting the build configuration, is the first). Working rule 1 says to wait,
   so P2.1 only starts with the developer's OK. Otherwise the next step is the developer's P0.1–P0.2 playthrough.
