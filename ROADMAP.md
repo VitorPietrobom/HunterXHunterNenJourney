@@ -69,7 +69,8 @@ not the first thing the game asks of you.
       They still use the default body.*
 - [ ] **Odd jobs and the job board** paying enough Jenny to make the Trader, outfitter and ferry matter early.
 - [ ] **The Woods earlier and richer** (wildlife, the hermit, the glade, wolves at night) as the first trip away
-      from home, before the ants rumour starts.
+      from home, before the ants rumour starts. *Started: "Across the Water" sends you to the hermit once you've
+      beaten the Dock Brawler, and the ferry captain mentions him.*
 - [ ] Small **rewards for exploring**: hidden pouches, viewpoints, a villager who comments on what you've done.
 
 **Pacing targets** (to check in the playthrough):

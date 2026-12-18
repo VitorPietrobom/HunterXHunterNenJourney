@@ -187,6 +187,7 @@ namespace HunterAwakening
                         : new[]
                         {
                             "The ferry runs to the woods and wherever the Exam's being held this year. Step up to the post when you're ready.",
+                            "There's an old hermit out in the Woods, by the lake. Odd fellow, but he knows the wild better than anyone alive. Worth the fare.",
                             "Every year I carry a boatload of hopefuls out. Fewer come back than you'd think. Don't go before you're ready.",
                         };
 

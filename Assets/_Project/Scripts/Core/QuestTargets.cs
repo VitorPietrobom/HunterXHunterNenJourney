@@ -36,6 +36,7 @@ namespace HunterAwakening
                 "street" or "tomo" when !(quest == "tomo" && step == 1) => Find<ArenaController>(),
                 "tomo" => Person(HunterAwakening.Villager.Role.Kid),
                 "oddjobs" => Find<JobBoard>(),
+                "crossing" => Find<Ferry>(),
                 "fishing" => Find<FishingSpot>(),
                 "hermit" => step == 0 ? NextHerb(p) : Person(HunterAwakening.Villager.Role.Hermit),
                 "quietfeet" => NearestDeer(),

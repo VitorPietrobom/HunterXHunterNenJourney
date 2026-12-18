@@ -149,6 +149,16 @@ namespace HunterAwakening
                         p => p.State.fishCaught >= 6, jenny: 300, xp: 20f),
                 }),
 
+            new Quest("crossing", "Across the Water", false,
+                "The ferry at the end of the pier sails to the Woods. The captain says an old hermit lives out there by the lake, and that he knows things no gym can teach.",
+                p => p.BestSparringTime("brawler") > 0f || p.HasHeardStory(Villager.HermitMet), new[]
+                {
+                    new Step(p => "Take the ferry at the end of the pier to the Woods (500 Jenny). Arena wins and odd jobs pay for the trip.",
+                        p => Areas.Current == Areas.Woods || p.HasHeardStory(Villager.HermitMet), xp: 10f),
+                    new Step(p => "Find the hermit's camp by the lake in the Woods. Mind the wolves after dark.",
+                        p => p.HasHeardStory(Villager.HermitMet)),
+                }, jenny: 300, xp: 15f),
+
             new Quest("hermit", "Moon-Herbs for the Hermit", false,
                 "The hermit who lives by the lake in the woods wants five moon-herbs: pale plants that glow, brightest after dark.",
                 p => p.HasHeardStory(Villager.HermitMet), new[]
