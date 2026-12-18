@@ -315,7 +315,9 @@ namespace HunterAwakening
             float hintH = hintStyle.CalcHeight(new GUIContent(hints), w - pad * 2f);
             // The fatigue meters only take room once there's some fatigue to show.
             bool tired = f.Overall >= 1f;
-            float height = 14f + 38f + 30f + 30f + (awakened ? 32f + 28f : 0f) + 30f + (tired ? 30f : 0f) + hintH + 14f;
+            // No Hunter XP bar until there is some to show (the first quest step or fight).
+            bool fought = p.HunterXp > 0f;
+            float height = 14f + 38f + 30f + 30f + (awakened ? 32f + 28f : 0f) + (fought ? 30f : 0f) + (tired ? 30f : 0f) + hintH + 14f;
             var panel = new Rect(x0, y0, w, height);
             HudGui.Panel(panel);
             float x = x0 + pad, y = y0 + 14f;
@@ -361,9 +363,12 @@ namespace HunterAwakening
             }
 
             // Hunter Level: experience from beaten opponents.
-            var (into, needed) = StatEffects.LevelProgress(p.HunterXp);
-            HudGui.Meter(new Rect(x, y, inner, 22f), $"HUNTER XP · LV {p.HunterLevel}", $"{into:0} / {needed:0}", (float)(into / needed), HudGui.Bronze);
-            y += 30f;
+            if (fought)
+            {
+                var (into, needed) = StatEffects.LevelProgress(p.HunterXp);
+                HudGui.Meter(new Rect(x, y, inner, 22f), $"HUNTER XP · LV {p.HunterLevel}", $"{into:0} / {needed:0}", (float)(into / needed), HudGui.Bronze);
+                y += 30f;
+            }
 
             // Fatigue, once you've tired yourself: one meter (a bench clears most of it, sleep the rest).
             if (tired)

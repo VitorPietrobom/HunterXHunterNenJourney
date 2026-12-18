@@ -37,8 +37,8 @@ Before anything else, the game has to work start to finish for someone who has n
 - [ ] **Full new-save playthrough** (in a spare slot) from the pier to the first Nen fight and beyond. Note every
       confusing moment, stall and bug here. Repeat after each phase below.
 - [ ] Keep up the bug-and-polish sweep: text that doesn't fit, labels, camera, sounds. (Ongoing since the fix wave.)
-- [ ] **The HUD shows only what matters right now.** Nen is already hidden until it's discovered. Do the same for
-      the rest: the aura gauge, fatigue, XP and technique tabs appear when they first come into play.
+- [x] **The HUD shows only what matters right now.** Nen (aura gauge, technique chips, Ko/Hatsu keys) is hidden until
+      it's discovered, fatigue until you're tired, strain until it builds, and the XP bar until there's some XP.
 - [ ] Verify in play the fixes made "on paper": inventory pictures, camera sliding past a foe, foe label height,
       the recorded sound slots and their volumes.
 - [ ] A **Windows build** that runs outside the editor, so others can play it. Check performance there
