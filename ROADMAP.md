@@ -85,10 +85,13 @@ but nothing you can't progress without.
 
 - [x] **Raise the bar to apply**: Strength, Speed and Endurance 36 (was 28; about 15 perfect sessions each) and a win
       over the Sparring Rival (was the Street Scrapper).
-- [ ] **Harder phases, built from what's there:**
+- [x] **Harder phases, built from what's there** *(first pass, not yet played)*:
   - The Marathon: a tighter clock, the tunnel and swamp as obstacles, candidates who drop out around you.
+    *The clock follows the entry bar's running speed, so the higher bar already tightened it.*
   - The Wilds: more beasts and tougher groups (existing beast and wolf encounters), maybe at night.
+    *Done: a second wave behind a Swamp Alpha (bigger, power strikes), +75 s on the clock.*
   - The Final Duel: a real rival with a full move set (feints, guard breaks, Ren).
+    *Done: the examinee strings three-hit combos and throws guard-crushing power strikes.*
   - Optionally a fourth trial from existing pieces, such as a survival round in the tower, or a duel against
     another candidate's Nen.
 - [ ] **What the License gives** stays a bonus, not a gate: more XP from fights, better pay from jobs, villagers'

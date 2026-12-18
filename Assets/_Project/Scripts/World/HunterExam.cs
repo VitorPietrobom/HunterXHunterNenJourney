@@ -10,8 +10,10 @@ namespace HunterAwakening
     /// <list type="number">
     /// <item><b>The Marathon</b>: run the examiner's route — checkpoints down the long tunnel and up the stairs — before
     /// time runs out. The limit comes from the running speed the entry bar implies, so a candidate at the bar has to keep moving.</item>
-    /// <item><b>The Wilds</b>: beasts of the swamp attack; defeat them all in time.</item>
-    /// <item><b>The Final Duel</b>: one on one against a seasoned examinee on top of the tower.</item>
+    /// <item><b>The Wilds</b>: beasts of the swamp attack; defeat them all in time. When the first wave falls, a second
+    /// comes in behind its alpha, and the clock gets a little more time.</item>
+    /// <item><b>The Final Duel</b>: one on one against a seasoned examinee on top of the tower, who strings attacks
+    /// together and throws power strikes that crush a guard.</item>
     /// </list>
     /// Run out of time or get knocked out and you fail: you're sent home and can apply again whenever you like — only
     /// your strength decides. Passing grants the Hunter License (story mark <see cref="Quests.Licensed"/>): the quest
@@ -23,6 +25,9 @@ namespace HunterAwakening
         public enum Stage { None, Marathon, Wilds, Duel }
 
         const float WildsSeconds = 120f;
+        /// <summary>Seconds added to the clock when the second wave arrives.</summary>
+        const float SecondWaveSeconds = 75f;
+        int wildsWave;
         public const float LicenseXpBonus = 1.1f;
 
         public static HunterExam Instance { get; private set; }
@@ -156,6 +161,7 @@ namespace HunterAwakening
         void StartWilds()
         {
             Current = Stage.Wilds;
+            wildsWave = 1;
             ClearMarkers();
             timeLeft = WildsSeconds;
             timerRunning = false;
@@ -167,16 +173,40 @@ namespace HunterAwakening
             {
                 timerRunning = true;
                 foreach (var point in course.BeastSpawns)
-                {
-                    var beast = Spawn("Exam Beast", Ground(point.position), new RivalTier
-                    {
-                        id = "exam_beast", displayName = "Exam Beast", maxHealth = 210f, moveSpeed = 4.2f, attackDamage = 16f,
-                        telegraphTime = 0.68f, recoveryTime = 0.9f, attackCooldown = 1.3f, baseGuardChance = 0.08f,
-                        damageReduction = 0f, presence = 8f, attackRange = 2.2f, xp = 15f,
-                    }, Beast);
-                    foes.Add(beast);
-                }
+                    foes.Add(Spawn("Exam Beast", Ground(point.position), ExamBeast(), Beast));
             });
+        }
+
+        static RivalTier ExamBeast() => new RivalTier
+        {
+            id = "exam_beast", displayName = "Exam Beast", maxHealth = 210f, moveSpeed = 4.2f, attackDamage = 16f,
+            telegraphTime = 0.68f, recoveryTime = 0.9f, attackCooldown = 1.3f, baseGuardChance = 0.08f,
+            damageReduction = 0f, presence = 8f, attackRange = 2.2f, xp = 15f,
+        };
+
+        /// <summary>The second wave: the pack comes back behind a bigger beast that hits harder and lunges with power strikes.</summary>
+        void SecondWave()
+        {
+            wildsWave = 2;
+            timeLeft += SecondWaveSeconds;
+            session.PushNotice($"A howl from deeper in the swamp. More of them, and something bigger. (+{SecondWaveSeconds:0}s)", 4f);
+            var spawns = course.BeastSpawns;
+            for (int i = 0; i < spawns.Length; i++)
+            {
+                if (i == 0)
+                {
+                    var alpha = Spawn("Swamp Alpha", Ground(spawns[i].position), new RivalTier
+                    {
+                        id = "exam_alpha", displayName = "Swamp Alpha", maxHealth = 460f, moveSpeed = 4f, attackDamage = 26f,
+                        telegraphTime = 0.75f, recoveryTime = 1f, attackCooldown = 1.2f, baseGuardChance = 0.1f,
+                        damageReduction = 0.15f, presence = 14f, attackRange = 2.6f, xp = 45f, chain = 2, powerChance = 0.3f,
+                    }, Beast);
+                    alpha.transform.localScale = Vector3.one * 1.3f;
+                    Physics.SyncTransforms();
+                    foes.Add(alpha);
+                }
+                else if (i < 3) foes.Add(Spawn("Exam Beast", Ground(spawns[i].position), ExamBeast(), Beast));
+            }
         }
 
         void StartDuel()
@@ -194,9 +224,9 @@ namespace HunterAwakening
                 Vector3 at = course.ExamineeSpot != null ? course.ExamineeSpot.position : player.transform.position + player.transform.forward * 8f;
                 foes.Add(Spawn("Examinee", Ground(at, player.transform.position.y), new RivalTier
                 {
-                    id = "examinee", displayName = "Seasoned Examinee", maxHealth = 520f, moveSpeed = 4.5f, attackDamage = 26f,
+                    id = "examinee", displayName = "Seasoned Examinee", maxHealth = 560f, moveSpeed = 4.5f, attackDamage = 28f,
                     telegraphTime = 0.56f, recoveryTime = 0.72f, attackCooldown = 0.85f, baseGuardChance = 0.4f,
-                    damageReduction = 0.2f, presence = 12f, attackRange = 2.1f, xp = 60f,
+                    damageReduction = 0.2f, presence = 18f, attackRange = 2.1f, xp = 80f, chain = 3, powerChance = 0.2f,
                 }, null));
             });
         }
@@ -290,6 +320,12 @@ namespace HunterAwakening
             if (!Running) return;
             foreach (var f in foes)
                 if (f != null && !f.IsDefeated) return;
+            if (Current == Stage.Wilds && wildsWave < 2 && course.BeastSpawns.Length > 0)
+            {
+                ClearFoes(3f); // the first wave's bodies, after a moment
+                SecondWave();
+                return;
+            }
             ClearFoes(0.8f);
             if (Current == Stage.Wilds) StartDuel();
             else if (Current == Stage.Duel) Pass();
